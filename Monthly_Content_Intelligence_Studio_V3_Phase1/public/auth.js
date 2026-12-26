@@ -20,6 +20,7 @@
     const config = await (await fetch('/api/public-config')).json();
     if (!config.supabaseConfigured) throw new Error('ยังไม่ได้ตั้งค่า Supabase ใน Vercel');
     const client = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey);
+    window.sb = client;
 
     const logout = document.createElement('button');
     logout.textContent = 'ออกจากระบบ';
