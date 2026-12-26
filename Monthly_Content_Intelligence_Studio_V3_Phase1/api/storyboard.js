@@ -29,9 +29,12 @@ export default async function handler(req, res) {
     const prompt = b.step === 'storyboard'
       ? `${info}
 ทำ storyboard ของไอเดียนี้: ${clean(b.idea)}
-รูปแบบ: {"scenes":[{"seconds":"0-3","action":"ภาพ ท่าทาง มุมกล้อง","script":"บทพูด","text":"ข้อความบนจอ"}]}`
+รูปแบบ: {"scenes":[{"seconds":"0-3","action":"ภาพ ท่าทาง มุมกล้อง","script":"บทพูด","text":"ข้อความบนจอ","image_prompt":"English description of the still frame: same main character described identically in every scene, place, pose, camera angle, lighting; no text or logo"}]}`
       : `${info}
-เสนอ 3 ไอเดีย และเลือกอันที่แนะนำ ถ้ามีข้อมูลโพสต์ ให้สรุปด้วยว่าโพสต์แบบไหนได้ผล ถ้าข้อมูลน้อยให้บอกว่าน้อย
+เสนอ 3 ไอเดียใหม่ และเลือกอันที่แนะนำ
+กติกา: ใช้โพสต์เก่าเพื่อเรียนรู้ว่าคนสนใจอะไรเท่านั้น ห้ามทำหัวข้อ Hook หรือรูปแบบซ้ำโพสต์เก่า
+ทั้ง 3 ไอเดียต้องต่างกันชัดเจน: (1) ต่อยอดสิ่งที่ได้ผลด้วยมุมใหม่ (2) รูปแบบที่เพจยังไม่เคยทำ เช่น ละครสั้น การทดลอง ท้าพิสูจน์ (3) ไอเดียกล้าแหวกแนวแต่ยังเหมาะกับแบรนด์
+ใน reason ให้บอกว่าต่างจากของเดิมอย่างไร ถ้ามีข้อมูลโพสต์ ให้สรุปด้วยว่าโพสต์แบบไหนได้ผล ถ้าข้อมูลน้อยให้บอกว่าน้อย
 รูปแบบ: {"insight":"...","ideas":[{"title":"...","hook":"...","reason":"..."}],"recommended":0,"why":"..."}`;
 
     // ถ้ามี GEMINI_API_KEY จะใช้ Gemini ก่อน
