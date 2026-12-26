@@ -89,7 +89,7 @@ ${recentHistoryText}
    - ดึงสิทธิประโยชน์/บริการจริงจากข้อมูล Brief มาใส่ ห้ามนำ Headline มาพิมพ์ซ้ำในป้ายด้านล่าง
    - **ห้าม** นำรหัส/ชื่อแคมเปญภายใน (เช่น "JAN 2026" หรือข้อความในวงเล็บปี) มาใส่ในรูป
    - **ห้าม** ใส่ปุ่ม CTA ลงในภาพถ้าช่องข้อความปุ่ม CTA ด้านบนว่างเปล่า
-   - ระบุข้อห้ามท้าย Prompt เสมอ: "No gibberish text, no misspelled Thai, no text engraved on gold bars or products, no double outer gold border, no flat spiky starburst sticker, no unrequested English wall signs (use the real brand name only)."
+   - ห้ามใส่ประโยคข้อห้ามยาว ๆ (เช่น "no double outer gold border...") ลงใน image_prompt เพราะโมเดลเจนภาพบางตัวจะเผลอพิมพ์คำเหล่านั้นลงบนรูป ให้เขียนบรรยายเฉพาะสิ่งที่ต้องการให้เห็นจริงอย่างชัดเจนเท่านั้น
 5. เสนอ search_words เป็นคำค้นภาพอ้างอิงภาษาอังกฤษ 3 ชุดคั่นด้วย , ที่ตรงกับสินค้า/สถานการณ์จริง (เช่น gold bar close up, luxury jewelry storefront, hand opening ring box)
 6. เสนอ font_suggestions เป็นชื่อฟอนต์ไทยและอังกฤษที่เหมาะกับอารมณ์คอนเทนต์นี้ (เลือกให้หลากหลายตามสไตล์ ไม่ล็อกแค่ Prompt)
 
