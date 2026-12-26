@@ -15,10 +15,12 @@
   const file = (n, label, multi) => `<label>${label} <input type="file" accept="image/png,image/jpeg" data-file="${n}" ${multi ? 'multiple' : ''}></label>`;
   box.innerHTML = `<button data-close style="float:right;${btn}">ปิด</button><h2 style="margin-top:0">Mockup</h2><div style="display:grid;gap:8px">
     ${input('product', 'สินค้า')}${input('customer', 'กลุ่มลูกค้า')}${input('goal', 'วัตถุประสงค์')}${input('brand', 'ชื่อแบรนด์')}${input('price', 'ราคา (ถ้ามี)')}
+    <textarea data-f="need" rows="3" placeholder="รายละเอียด / ความต้องการ" style="${css}"></textarea>
     ${select('concept', Object.keys(STYLES))}${select('layout', LAYOUTS)}${select('ratio', Object.keys(RATIOS))}
     <label>สี พื้นหลัง / เน้น / ตัวอักษร <input type="color" data-c="0"><input type="color" data-c="1"><input type="color" data-c="2"></label>
     ${file('product', 'รูปสินค้า', true)}${file('bg', 'ภาพพื้นหลัง')}${file('logo', 'โลโก้')}${file('ref', 'Reference (ดูประกอบ)')}
-    ${input('url', 'วางลิงก์ Reference และแหล่งที่มา')}<img data-ref hidden style="max-width:180px">
+    ${input('url', 'วางลิงก์ Reference และแหล่งที่มา')}<img data-ref hidden style="max-width:180px"><details><summary>หา Reference</summary><div data-refs>สร้าง Mockup ก่อน แล้วลิงก์จะขึ้น</div></details>
+    <label style="padding:8px;background:#f3e8ff;border-radius:8px"><input type="checkbox" data-ai> <b>AI</b> สร้างรูปพื้นหลังให้ (ถ้าไม่มีรูปสินค้า จะสร้างภาพสินค้าตัวอย่างด้วย)</label>
     <button data-make style="${btn}">สร้าง Mockup</button>
     ${input('edit', 'สั่งแก้ เช่น พาดหัวให้สั้นลง สีอุ่นขึ้น')}<button data-fix style="${btn}">ให้ AI แก้</button>
     <p role="status" data-status></p><canvas width="1080" height="1080" style="max-width:100%;max-height:70vh;margin:auto;border:1px solid #cbd5e1;touch-action:none"></canvas>
@@ -49,10 +51,48 @@
     } catch { say('เปิดรูปไม่ได้'); }
   }; });
 
-  function draw() {
+  let aiImage;
+  const rgba = (hex, a) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',')},${a})`;
+  function decorate(W, H) {
+    const hasPhoto = items.some((i) => i.fixed);
+    const glow = g.createRadialGradient(W * 0.5, H * 0.55, 50, W * 0.5, H * 0.55, W * 0.75);
+    glow.addColorStop(0, rgba(colors[1], hasPhoto ? 0 : 0.3));
+    glow.addColorStop(1, rgba(colors[1], 0));
+    g.fillStyle = glow;
+    g.fillRect(0, 0, W, H);
+    // ไล่สีด้านบนและล่างให้ตัวหนังสืออ่านง่าย
+    [[0, H * 0.42], [H, H * 0.66]].forEach(([from, to]) => {
+      const fade = g.createLinearGradient(0, from, 0, to);
+      fade.addColorStop(0, rgba(colors[0], 0.92));
+      fade.addColorStop(1, rgba(colors[0], 0));
+      g.fillStyle = fade;
+      g.fillRect(0, Math.min(from, to), W, Math.abs(to - from));
+    });
+    g.strokeStyle = colors[1];
+    g.lineWidth = 3;
+    g.strokeRect(24, 24, W - 48, H - 48);
+    g.lineWidth = 1;
+    g.strokeRect(36, 36, W - 72, H - 72);
+    g.fillStyle = colors[1];
+    [[60, H - 60, 6], [W - 60, H - 60, 6], [W * 0.12, H * 0.34, 4], [W * 0.88, H * 0.62, 5]].forEach(([x, y, r]) => {
+      g.beginPath();
+      g.moveTo(x, y - r * 3); g.quadraticCurveTo(x, y, x + r * 3, y); g.quadraticCurveTo(x, y, x, y + r * 3);
+      g.quadraticCurveTo(x, y, x - r * 3, y); g.quadraticCurveTo(x, y, x, y - r * 3);
+      g.fill();
+    });
+  }
+
+  function draw(onlyBack) {
+    const W = canvas.width, H = canvas.height;
+    g.shadowColor = 'transparent';
     g.fillStyle = colors[0];
-    g.fillRect(0, 0, canvas.width, canvas.height);
-    items.forEach((it) => {
+    g.fillRect(0, 0, W, H);
+    const back = items.filter((i) => i.fixed), front = items.filter((i) => !i.fixed);
+    [...back, null, ...(onlyBack === true ? [] : front)].forEach((it) => {
+      if (!it) return decorate(W, H);
+      g.shadowColor = it.fixed ? 'transparent' : it.img ? 'rgba(0,0,0,.35)' : rgba(colors[0], 0.9);
+      g.shadowBlur = it.img ? 30 : 12;
+      g.shadowOffsetY = it.img ? 16 : 0;
       if (it.img) {
         const k = it.cover ? Math.max(it.w / it.img.width, it.h / it.img.height) : Math.min(it.w / it.img.width, it.h / it.img.height);
         const sw = Math.min(it.img.width, it.w / k), sh = Math.min(it.img.height, it.h / k);
@@ -74,7 +114,8 @@
     const split = layout === 'Split Layout', minimal = layout === 'Minimal Editorial';
     const text = (value, x, y, w, size, extra = {}) => value && items.push({ text: value, x, y, w, h: size * 1.6, size, color: colors[2], ...extra });
     items = [];
-    if (files.bg?.[0]) items.push({ img: files.bg[0], x: 0, y: 0, w: W, h: H, cover: true, fixed: true });
+    const background = files.bg?.[0] || aiImage;
+    if (background) items.push({ img: background, x: 0, y: 0, w: W, h: H, cover: true, fixed: true });
     const area = split ? [520, H * 0.15, 520, H * 0.7] : minimal ? [290, H * 0.35, 500, H * 0.35] : [140, H * 0.28, 800, H * 0.45];
     const pics = files.product || [];
     const cols = layout === 'Grid / Collage' && pics.length > 1 ? 2 : 1;
@@ -86,7 +127,6 @@
     text(copy.headline, x, H * (split ? 0.25 : 0.12), w, size, { bold: true });
     text(copy.sub, x, H * (split ? 0.42 : 0.21), w, size * 0.5);
     text(f('price'), x, H * 0.76, w, size * 0.8, { bold: true, color: colors[1] });
-    text(copy.cta, split ? 90 : 340, H * 0.86, split ? 360 : 400, size * 0.55, { bold: true, fill: colors[1], color: colors[0] });
     items.copy = copy;
     draw();
   }
@@ -97,13 +137,39 @@
     button.disabled = true;
     say('กำลังสร้าง...');
     try {
-      const d = await window.studioAI({ step: 'mockup', brand: f('brand') || f('product'), topic: f('product'), audience: f('customer'), goal: f('goal'), concept: f('concept'), edit: edit ? f('edit') : '', current: JSON.stringify(items.copy || {}) });
+      const d = await window.studioAI({ step: 'mockup', brand: f('brand') || f('product'), topic: `${f('product')} ${f('need')}`, audience: f('customer'), goal: f('goal'), concept: f('concept'), edit: edit ? f('edit') : '', current: JSON.stringify(items.copy || {}) });
       if (f('concept') !== 'Custom' || edit) { colors = [d.bg, d.accent, d.ink].map((c, i) => (/^#[0-9a-f]{6}$/i.test(c) ? c : colors[i])); syncColors(); }
       await document.fonts.load('700 40px Prompt').catch(() => {});
+      aiImage = undefined;
+      if ($('[data-ai]').checked && !files.bg?.[0]) {
+        say('AI กำลังสร้างรูป...');
+        const session = (await window.sb.auth.getSession()).data.session;
+        const scene = files.product?.[0] ? `empty elegant backdrop with blank center for product placement, mood of: ${d.image_prompt}` : d.image_prompt;
+        const r = await fetch('/api/image', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` },
+          body: JSON.stringify({ prompt: `${scene}. ${f('concept')} style, professional advertising photography, soft studio lighting, no text, no logo` }) });
+        const out = await r.json();
+        if (r.ok) aiImage = await new Promise((ok, fail) => { const im = new Image(); im.onload = () => ok(im); im.onerror = fail; im.src = out.image; });
+        else alert(`สร้างรูปไม่สำเร็จ: ${out.error}`);
+      }
       build(d);
+      $('[data-refs]').innerHTML = window.refLinks(d.image_prompt.split(/[,.]/)[0], f('product'));
       say('ลากข้อความหรือรูปเพื่อย้ายตำแหน่งได้');
     } catch (e) { say(e.message); }
     button.disabled = false;
+  };
+  window.openMockup = (c) => {
+    const set = (n, v) => { $(`[data-f="${n}"]`).value = v && v !== '-' ? v : ''; };
+    set('product', c.title);
+    set('brand', c.project);
+    set('goal', c.objective);
+    set('need', c.need);
+    set('customer', '');
+    set('price', '');
+    set('edit', '');
+    items = [];
+    $('[data-ai]').checked = true;
+    box.showModal();
+    $('[data-make]').click();
   };
   $('[data-make]').onclick = askCopy($('[data-make]'), false);
   $('[data-fix]').onclick = askCopy($('[data-fix]'), true);
@@ -138,7 +204,10 @@
       deck.layout = 'M';
       const slide = deck.addSlide();
       slide.background = { color: colors[0].slice(1) };
-      items.forEach((it) => {
+      draw(true);
+      slide.addImage({ data: canvas.toDataURL('image/png'), x: 0, y: 0, w: 10, h: canvas.height / 108 });
+      draw();
+      items.filter((i) => !i.fixed).forEach((it) => {
         const pos = { x: it.x / 108, y: it.y / 108, w: it.w / 108, h: it.h / 108 };
         if (it.img) {
           // วาดเฉพาะชิ้นนี้ลง canvas เพื่อรักษาสัดส่วนภาพ

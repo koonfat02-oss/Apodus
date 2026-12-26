@@ -10,6 +10,8 @@
   box.style.cssText = 'width:min(900px,94vw);max-height:90vh;border:0;border-radius:14px;padding:20px;background:#fff;color:#0f172a';
   box.innerHTML = `
     <button type="button" data-close style="float:right;${btn}">ปิด</button><h2 style="margin-top:0">AI Storyboard</h2>
+    <div style="border:2px dashed #0f7c8c;border-radius:10px;padding:10px;margin-bottom:12px">
+      <b>Import ไฟล์แผนงาน</b> (PPTX, PDF, TXT, CSV) <input type="file" accept=".pptx,.pdf,.txt,.csv,.md" data-import><div data-projects></div></div>
     <form style="display:grid;gap:8px">
       <input name="brand" required placeholder="ชื่อแบรนด์" style="${css}">
       <input name="audience" placeholder="กลุ่มเป้าหมาย" style="${css}">
@@ -62,12 +64,100 @@
     if (!r.ok) throw new Error(data.error);
     let parsed;
     try { parsed = JSON.parse(data.text.replace(/^```(json)?|```$/g, '').trim()); } catch { /* ตรวจด้านล่าง */ }
-    const key = { storyboard: 'scenes', recommend: 'goal', mockup: 'headline' }[body.step] || 'ideas';
+    const key = { import: 'contents', storyboard: 'scenes', recommend: 'goal', mockup: 'headline' }[body.step] || 'ideas';
     if (!parsed?.[key]?.length) throw new Error('AI ตอบไม่ครบ กรุณากดใหม่อีกครั้ง');
     return parsed;
   }
 
   window.studioAI = ask;
+
+  // ลิงก์หน้าค้นหาจริง ไม่ใช่ URL ที่ AI แต่งขึ้น
+  window.refLinks = (words, title) => [
+    ['Pinterest', 'https://www.pinterest.com/search/pins/?q=', `${words} ad design`],
+    ['Behance', 'https://www.behance.net/search/projects?search=', `${words} social media`],
+    ['Meta Ad Library', 'https://www.facebook.com/ads/library/?active_status=all&ad_type=all&country=TH&q=', title],
+    ['TikTok', 'https://www.tiktok.com/search?q=', title],
+    ['Google Images', 'https://www.google.com/search?tbm=isch&q=', `${words} advertising`]
+  ].map(([name, base, q]) => {
+    const url = base + encodeURIComponent(q);
+    return `<div style="margin:4px 0"><a href="${url}" target="_blank" rel="noopener">${name}</a> <button type="button" data-url="${url}">คัดลอก URL</button></div>`;
+  }).join('');
+  document.addEventListener('click', async (e) => {
+    const url = e.target.dataset?.url;
+    if (!url) return;
+    try { await navigator.clipboard.writeText(url); e.target.textContent = 'คัดลอกแล้ว'; }
+    catch { window.prompt('คัดลอก URL', url); }
+  });
+
+  const lib = (name, src) => window[name] ? null : new Promise((ok, fail) => {
+    const el = document.createElement('script');
+    el.src = src;
+    el.onload = ok;
+    el.onerror = () => fail(new Error('โหลดตัวอ่านไฟล์ไม่ได้'));
+    document.head.appendChild(el);
+  });
+
+  async function readText(file) {
+    const ext = file.name.split('.').pop().toLowerCase();
+    if (ext === 'pptx') {
+      await lib('JSZip', 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js');
+      const zip = await window.JSZip.loadAsync(file);
+      const num = (n) => Number(n.match(/\d+/)[0]);
+      const names = Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a, b) => num(a) - num(b));
+      const pages = await Promise.all(names.map(async (n, i) => {
+        const xml = new DOMParser().parseFromString(await zip.file(n).async('string'), 'text/xml');
+        return `[สไลด์ ${i + 1}] ` + [...xml.getElementsByTagName('a:p')].map((q) => [...q.getElementsByTagName('a:t')].map((t) => t.textContent).join('')).filter(Boolean).join(' | ');
+      }));
+      return pages.join('\n');
+    }
+    if (ext === 'pdf') {
+      await lib('pdfjsLib', 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js');
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+      const pdfDoc = await window.pdfjsLib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
+      let all = '', blank = 0;
+      for (let i = 1; i <= pdfDoc.numPages; i++) {
+        const text = (await (await pdfDoc.getPage(i)).getTextContent()).items.map((x) => x.str).join(' ').trim();
+        if (text.length < 20) blank++;
+        all += `[หน้า ${i}] ${text}\n`;
+      }
+      if (blank) all += `(มี ${blank} หน้าที่แทบไม่มีข้อความ อาจเป็นรูป ยังอ่านไม่ได้)`;
+      return all;
+    }
+    return file.text();
+  }
+
+  $('[data-import]').onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const area = $('[data-projects]');
+    area.innerHTML = 'กำลังอ่านไฟล์...';
+    try {
+      const full = await readText(file);
+      const d = await ask({ step: 'import', brand: file.name, doc: full.slice(0, 60000) });
+      const notes = [full.length > 60000 ? 'ไฟล์ยาว AI อ่านเฉพาะช่วงต้น' : '', (full.match(/\(มี \d+ หน้าที่.*\)/) || [''])[0]].join(' ');
+      area.innerHTML = `<p>${esc(d.summary)} ${esc(notes)}</p><p><b>พบ ${d.contents.length} คอนเทนต์</b> กดเลือกที่ต้องการทำ storyboard</p>` +
+        d.contents.map((c, i) => `<div style="border:1px solid #cbd5e1;border-radius:8px;padding:8px;margin:4px 0"><b>${esc(c.project)}</b> | ${esc(c.date)} | ${esc(c.format)}<br>${esc(c.title)}<br><small>${esc(c.need)}</small><br><button type="button" data-make="${i}" style="${btn}">คิด Storyboard</button> <button type="button" data-mock="${i}" style="${btn}">สร้าง Mockup + รูป</button><details><summary>Reference</summary>${window.refLinks(c.keywords, c.title)}</details></div>`).join('');
+      area.querySelectorAll('[data-mock]').forEach((b) => { b.onclick = () => {
+        if (!window.openMockup) return say('ยังโหลด Mockup ไม่เสร็จ');
+        box.close();
+        window.openMockup(d.contents[b.dataset.mock]);
+      }; });
+      area.querySelectorAll('[data-make]').forEach((b) => { b.onclick = () => run(b, async () => {
+        const c = d.contents[b.dataset.make];
+        input = { brand: c.project, topic: c.title, duration: $('[name=duration]').value, goal: c.objective, type: c.format };
+        const result = await ask({ ...input, step: 'storyboard', idea: `${c.title} | สิ่งที่ต้องการ: ${c.need}` });
+        idea = { title: c.title };
+        scenes = result.scenes;
+        caption = result.caption || '';
+        meta.date = c.date;
+        images = [];
+        bases = [];
+        $('[data-ideas]').innerHTML = '';
+        draw();
+        $('[data-board]').scrollIntoView();
+      }); });
+    } catch (err) { area.textContent = err.message; }
+  };
 
   async function run(button, job) {
     button.disabled = true;
