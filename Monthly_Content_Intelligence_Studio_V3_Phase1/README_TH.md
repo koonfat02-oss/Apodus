@@ -90,3 +90,4 @@
 - ทดสอบว่า anon user อ่านตารางลูกค้าไม่ได้
 - ทดสอบว่า browser อ่าน `social_account_secrets` ไม่ได้
 - ทดสอบ Backup/Restore ก่อนนำข้อมูลจริงเข้า Cloud
+
