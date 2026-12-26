@@ -35,7 +35,13 @@
   };
 
   // แยกชื่อแบรนด์จริงออกจากรหัสแคมเปญ เช่น "bling (JAN) 2026" -> "bling"
-  const cleanBrandName = (raw) => String(raw || '').replace(/\([^)]*\)/g, '').replace(/\b20\d{2}\b/g, '').trim();
+  const cleanBrandName = (raw) => String(raw || '')
+    .replace(/\.(pptx|pdf|csv|txt|md)$/i, '')
+    .replace(/\s*-\s*communication.*$/i, '')
+    .replace(/\([^)]*\)/g, '')
+    .replace(/\b20\d{2}\b/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 
   const open = document.createElement('button');
   open.textContent = '🖼 Mockup';
@@ -88,8 +94,8 @@
       <details><summary>ลิงก์ค้นหา Reference เพิ่มเติม (Google Images / Pinterest / Behance)</summary><div data-refs>สร้าง Mockup ก่อน แล้วลิงก์จะขึ้น</div></details>
 
       <div style="padding:10px 12px;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:10px;display:flex;flex-wrap:wrap;gap:12px;align-items:center">
-        <label><input type="radio" name="genMode" value="ready3" checked> <b>สร้างภาพพร้อมโพสต์ 3 แบบพร้อมกัน</b> (Art Director คิดสไตล์ไม่ซ้ำกัน)</label>
-        <label><input type="radio" name="genMode" value="clean2step"> โหมด 2 สเต็ป (เจนภาพพื้นหลังสะอาด -> วางข้อความ/ลากย้ายบน Canvas เอง)</label>
+        <label><input type="radio" name="genMode" value="clean2step" checked> <b>แนะนำ: โหมด 2 สเต็ป</b> (AI เจนพื้นหลังเปล่า -> Canvas วางข้อความไทยคมกริบ 100%)</label>
+        <label><input type="radio" name="genMode" value="ready3"> ให้ AI เจนข้อความลงรูปตรง ๆ (ต้องใช้โมเดลที่รองรับภาษาไทยสูง)</label>
       </div>
 
       <div style="display:flex;flex-wrap:wrap;gap:8px">
@@ -394,22 +400,39 @@
   function buildCleanCanvas(v) {
     canvas.height = RATIOS[f('ratio')];
     const W = 1080, H = canvas.height;
-    const text = (value, x, y, w, size, extra = {}) => value && items.push({ text: value, x, y, w, h: size * 1.55, size, color: colors[2], ...extra });
+    const text = (value, x, y, w, size, extra = {}) => value && items.push({ text: value, x, y, w, h: extra.h || size * 1.5, size, color: colors[2], ...extra });
     items = [];
     const background = files.bg?.[0] || aiImage;
     if (background) items.push({ img: background, x: 0, y: 0, w: W, h: H, cover: true, fixed: true });
-    if (files.logo?.[0]) items.push({ img: files.logo[0], x: 48, y: 40, w: 150, h: H * 0.08 });
-    (files.product || []).forEach((img, i) => items.push({ img, x: 240 + i * 30, y: H * 0.36, w: 600, h: H * 0.4 }));
-    // ใช้เฉพาะชื่อแบรนด์จริง ไม่เอาชื่อแคมเปญภายในมาแปะ
-    if (f('displayBrand')) text(f('displayBrand'), W - 260, 42, 210, 32, { bold: true, color: colors[1] });
-    text(v.headline || f('product'), 60, H * 0.13, W - 120, Math.min(72, H * 0.072), { bold: true });
-    text(v.sub || '', 60, H * 0.23, W - 120, 34);
-    const benefitLines = f('benefits').split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 4);
+    if (files.logo?.[0]) items.push({ img: files.logo[0], x: 48, y: 38, w: 150, h: H * 0.08 });
+    (files.product || []).forEach((img, i) => items.push({ img, x: 240 + i * 30, y: H * 0.35, w: 600, h: H * 0.42 }));
+
+    const brandText = cleanBrandName(f('displayBrand'));
+    if (brandText) text(brandText, 48, 44, 190, 32, { bold: true, fill: 'rgba(10,12,16,0.78)', color: colors[1], h: 60 });
+
+    const goalShort = String(f('goal') || '').split(/[–-]/)[0].trim();
+    if (goalShort && goalShort.length <= 24) text(goalShort, W * 0.33, H * 0.055, W * 0.34, 24, { bold: true, fill: rgba(colors[1], 0.92), color: '#111111', h: 46 });
+
+    text(v.headline || f('product'), 60, H * 0.13, W - 120, Math.min(70, H * 0.068), { bold: true });
+    if (v.sub) text(v.sub, 72, H * 0.225, W - 144, 30, { color: rgba(colors[2], 0.92) });
+
+    // ดึงจุดเด่นจากช่อง benefits ก่อน ถ้าว่างให้แยกจากข้อความ brief สั้น ๆ
+    let benefitLines = f('benefits').split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 3);
+    if (!benefitLines.length && f('need').trim()) {
+      benefitLines = f('need').split(/[\n|•]+/).map((s) => s.trim()).filter((s) => s.length > 3 && s.length <= 36).slice(0, 3);
+    }
     benefitLines.forEach((line, i) => {
-      const colW = (W - 120) / benefitLines.length;
-      text(line, 60 + i * colW + 8, H * 0.84, colW - 16, 26, { bold: true, fill: rgba(colors[0], 0.82), color: colors[2], h: 74 });
+      const gap = 18;
+      const colW = (W - 120 - gap * (benefitLines.length - 1)) / benefitLines.length;
+      const cardY = f('cta').trim() ? H * 0.785 : H * 0.83;
+      text(line, 60 + i * (colW + gap), cardY, colW, 25, {
+        bold: true,
+        fill: rgba('#0d1016', 0.78),
+        color: '#ffffff',
+        h: 92
+      });
     });
-    if (f('cta').trim()) text(f('cta').trim(), W * 0.3, H * 0.92, W * 0.4, 28, { bold: true, fill: colors[1], color: colors[0], h: 60 });
+    if (f('cta').trim()) text(f('cta').trim(), W * 0.29, H * 0.905, W * 0.42, 28, { bold: true, fill: colors[1], color: '#111111', h: 62 });
     draw();
   }
 
@@ -417,7 +440,7 @@
   const makeVariations = (button, isEdit) => async () => {
     if (!f('product').trim()) return say('กรุณาใส่ชื่อสินค้าหรือหัวข้อก่อน');
     if (!window.studioAI) return say('ยังโหลดระบบ AI ไม่เสร็จ');
-    const mode = box.querySelector('input[name="genMode"]:checked')?.value || 'ready3';
+    const mode = box.querySelector('input[name="genMode"]:checked')?.value || 'clean2step';
     button.disabled = true;
     say('Art Director กำลังออกแบบ 3 สไตล์ที่ไม่ซ้ำเดิม...');
     try {
