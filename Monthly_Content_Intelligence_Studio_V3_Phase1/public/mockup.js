@@ -1,0 +1,156 @@
+// Mockup: ตั้งค่า → สร้าง → ลากย้าย → export
+(() => {
+  const css = 'width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font:inherit';
+  const btn = 'padding:9px 14px;border:0;border-radius:8px;background:#7c3aed;color:#fff;cursor:pointer';
+  const STYLES = { 'Minimal / Clean': ['#ffffff', '#111111', '#111111'], 'Luxury / Premium': ['#111111', '#c9a227', '#ffffff'], 'Bold / High-Contrast': ['#ed1f26', '#ffe600', '#ffffff'], 'Warm / Lifestyle': ['#f4e5d3', '#b5651d', '#4a2c14'], 'Playful / Trendy': ['#ffd6e8', '#7c3aed', '#1f1147'], 'Tech / Futuristic': ['#07122b', '#00e5ff', '#ffffff'], Custom: ['#ffffff', '#0f7c8c', '#111111'] };
+  const RATIOS = { '1:1': 1080, '4:5': 1350, '9:16': 1920, '16:9': 608 };
+  const LAYOUTS = ['Center Hero', 'Split Layout', 'Top Headline + Bottom CTA', 'Grid / Collage', 'Minimal Editorial'];
+  const open = document.createElement('button');
+  open.textContent = '🖼 Mockup';
+  open.style.cssText = `${btn};position:fixed;left:190px;bottom:12px;z-index:9999`;
+  const box = document.createElement('dialog');
+  box.style.cssText = 'width:min(900px,94vw);max-height:92vh;border:0;border-radius:14px;padding:20px;background:#fff;color:#0f172a';
+  const input = (n, ph) => `<input data-f="${n}" placeholder="${ph}" style="${css}">`;
+  const select = (n, list) => `<label>${n}<select data-f="${n}" style="${css}">${list.map((v) => `<option>${v}</option>`).join('')}</select></label>`;
+  const file = (n, label, multi) => `<label>${label} <input type="file" accept="image/png,image/jpeg" data-file="${n}" ${multi ? 'multiple' : ''}></label>`;
+  box.innerHTML = `<button data-close style="float:right;${btn}">ปิด</button><h2 style="margin-top:0">Mockup</h2><div style="display:grid;gap:8px">
+    ${input('product', 'สินค้า')}${input('customer', 'กลุ่มลูกค้า')}${input('goal', 'วัตถุประสงค์')}${input('brand', 'ชื่อแบรนด์')}${input('price', 'ราคา (ถ้ามี)')}
+    ${select('concept', Object.keys(STYLES))}${select('layout', LAYOUTS)}${select('ratio', Object.keys(RATIOS))}
+    <label>สี พื้นหลัง / เน้น / ตัวอักษร <input type="color" data-c="0"><input type="color" data-c="1"><input type="color" data-c="2"></label>
+    ${file('product', 'รูปสินค้า', true)}${file('bg', 'ภาพพื้นหลัง')}${file('logo', 'โลโก้')}${file('ref', 'Reference (ดูประกอบ)')}
+    ${input('url', 'วางลิงก์ Reference และแหล่งที่มา')}<img data-ref hidden style="max-width:180px">
+    <button data-make style="${btn}">สร้าง Mockup</button>
+    ${input('edit', 'สั่งแก้ เช่น พาดหัวให้สั้นลง สีอุ่นขึ้น')}<button data-fix style="${btn}">ให้ AI แก้</button>
+    <p role="status" data-status></p><canvas width="1080" height="1080" style="max-width:100%;max-height:70vh;margin:auto;border:1px solid #cbd5e1;touch-action:none"></canvas>
+    <div><button data-pptx style="${btn}">PPTX</button> <button data-pdf style="${btn}">PDF</button></div></div>`;
+  document.body.append(open, box);
+  const $ = (q) => box.querySelector(q);
+  const f = (n) => $(`[data-f="${n}"]`).value;
+  const say = (t) => { $('[data-status]').textContent = t; };
+  const canvas = $('canvas');
+  const g = canvas.getContext('2d');
+  const files = {};
+  let colors = [...STYLES['Minimal / Clean']], items = [], drag;
+  const syncColors = () => colors.forEach((c, i) => { $(`[data-c="${i}"]`).value = c; });
+  syncColors();
+  open.onclick = () => box.showModal();
+  $('[data-close]').onclick = () => box.close();
+  $('[data-f="concept"]').onchange = () => { colors = [...STYLES[f('concept')]]; syncColors(); draw(); };
+  box.querySelectorAll('[data-c]').forEach((el) => { el.oninput = () => { colors[el.dataset.c] = el.value; draw(); }; });
+  const read = (file) => new Promise((ok, fail) => {
+    const r = new FileReader();
+    r.onload = () => { const img = new Image(); img.onload = () => ok(img); img.onerror = fail; img.src = r.result; };
+    r.readAsDataURL(file);
+  });
+  box.querySelectorAll('[data-file]').forEach((el) => { el.onchange = async () => {
+    try {
+      files[el.dataset.file] = await Promise.all([...el.files].slice(0, 4).map(read));
+      if (el.dataset.file === 'ref' && files.ref[0]) { $('[data-ref]').src = files.ref[0].src; $('[data-ref]').hidden = false; }
+    } catch { say('เปิดรูปไม่ได้'); }
+  }; });
+
+  function draw() {
+    g.fillStyle = colors[0];
+    g.fillRect(0, 0, canvas.width, canvas.height);
+    items.forEach((it) => {
+      if (it.img) {
+        const k = it.cover ? Math.max(it.w / it.img.width, it.h / it.img.height) : Math.min(it.w / it.img.width, it.h / it.img.height);
+        const sw = Math.min(it.img.width, it.w / k), sh = Math.min(it.img.height, it.h / k);
+        g.drawImage(it.img, (it.img.width - sw) / 2, (it.img.height - sh) / 2, sw, sh, it.x + (it.w - sw * k) / 2, it.y + (it.h - sh * k) / 2, sw * k, sh * k);
+        return;
+      }
+      if (it.fill) { g.fillStyle = it.fill; g.fillRect(it.x, it.y, it.w, it.h); }
+      g.fillStyle = it.color;
+      g.font = `${it.bold ? 700 : 400} ${it.size}px Prompt, sans-serif`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(it.text, it.x + it.w / 2, it.y + it.h / 2, it.w);
+    });
+  }
+
+  function build(copy) {
+    canvas.height = RATIOS[f('ratio')];
+    const W = 1080, H = canvas.height, layout = f('layout');
+    const split = layout === 'Split Layout', minimal = layout === 'Minimal Editorial';
+    const text = (value, x, y, w, size, extra = {}) => value && items.push({ text: value, x, y, w, h: size * 1.6, size, color: colors[2], ...extra });
+    items = [];
+    if (files.bg?.[0]) items.push({ img: files.bg[0], x: 0, y: 0, w: W, h: H, cover: true, fixed: true });
+    const area = split ? [520, H * 0.15, 520, H * 0.7] : minimal ? [290, H * 0.35, 500, H * 0.35] : [140, H * 0.28, 800, H * 0.45];
+    const pics = files.product || [];
+    const cols = layout === 'Grid / Collage' && pics.length > 1 ? 2 : 1;
+    const rows = Math.ceil(pics.length / cols);
+    pics.forEach((img, i) => items.push({ img, x: area[0] + (i % cols) * area[2] / cols, y: area[1] + Math.floor(i / cols) * area[3] / rows, w: area[2] / cols, h: area[3] / rows }));
+    const x = split ? 40 : 60, w = split ? 460 : 960, size = Math.min(72, H * 0.075);
+    if (files.logo?.[0]) items.push({ img: files.logo[0], x: 40, y: 30, w: 160, h: H * 0.09 });
+    text(f('brand'), 780, 30, 260, size * 0.45, { bold: true });
+    text(copy.headline, x, H * (split ? 0.25 : 0.12), w, size, { bold: true });
+    text(copy.sub, x, H * (split ? 0.42 : 0.21), w, size * 0.5);
+    text(f('price'), x, H * 0.76, w, size * 0.8, { bold: true, color: colors[1] });
+    text(copy.cta, split ? 90 : 340, H * 0.86, split ? 360 : 400, size * 0.55, { bold: true, fill: colors[1], color: colors[0] });
+    items.copy = copy;
+    draw();
+  }
+
+  const askCopy = (button, edit) => async () => {
+    if (!f('product').trim()) return say('กรุณาใส่ชื่อสินค้าก่อน');
+    if (!window.studioAI) return say('ยังโหลดระบบ AI ไม่เสร็จ');
+    button.disabled = true;
+    say('กำลังสร้าง...');
+    try {
+      const d = await window.studioAI({ step: 'mockup', brand: f('brand') || f('product'), topic: f('product'), audience: f('customer'), goal: f('goal'), concept: f('concept'), edit: edit ? f('edit') : '', current: JSON.stringify(items.copy || {}) });
+      if (f('concept') !== 'Custom' || edit) { colors = [d.bg, d.accent, d.ink].map((c, i) => (/^#[0-9a-f]{6}$/i.test(c) ? c : colors[i])); syncColors(); }
+      await document.fonts.load('700 40px Prompt').catch(() => {});
+      build(d);
+      say('ลากข้อความหรือรูปเพื่อย้ายตำแหน่งได้');
+    } catch (e) { say(e.message); }
+    button.disabled = false;
+  };
+  $('[data-make]').onclick = askCopy($('[data-make]'), false);
+  $('[data-fix]').onclick = askCopy($('[data-fix]'), true);
+
+  const point = (e) => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) * canvas.width / r.width, (e.clientY - r.top) * canvas.height / r.height]; };
+  canvas.onpointerdown = (e) => {
+    const [x, y] = point(e);
+    const it = [...items].reverse().find((i) => !i.fixed && x >= i.x && x <= i.x + i.w && y >= i.y && y <= i.y + i.h);
+    if (it) { drag = { it, dx: x - it.x, dy: y - it.y }; canvas.setPointerCapture(e.pointerId); }
+  };
+  canvas.onpointermove = (e) => { if (!drag) return; const [x, y] = point(e); drag.it.x = x - drag.dx; drag.it.y = y - drag.dy; draw(); };
+  canvas.onpointerup = canvas.onpointercancel = () => { drag = null; };
+
+  $('[data-pdf]').onclick = () => {
+    const w = window.open('', '_blank');
+    if (!w) return say('กรุณาอนุญาต pop-up');
+    w.document.write(`<title>mockup</title><style>@page{margin:8mm}img{display:block;margin:auto;max-width:100%;max-height:96vh}</style><img src="${canvas.toDataURL('image/png')}">`);
+    w.document.close();
+    setTimeout(() => w.print(), 800);
+  };
+  $('[data-pptx]').onclick = async () => {
+    try {
+      if (!window.PptxGenJS) await new Promise((ok, fail) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js';
+        s.onload = ok;
+        s.onerror = () => fail(new Error('โหลดตัวสร้าง PPTX ไม่ได้'));
+        document.head.appendChild(s);
+      });
+      const deck = new window.PptxGenJS();
+      deck.defineLayout({ name: 'M', width: 10, height: canvas.height / 108 });
+      deck.layout = 'M';
+      const slide = deck.addSlide();
+      slide.background = { color: colors[0].slice(1) };
+      items.forEach((it) => {
+        const pos = { x: it.x / 108, y: it.y / 108, w: it.w / 108, h: it.h / 108 };
+        if (it.img) {
+          // วาดเฉพาะชิ้นนี้ลง canvas เพื่อรักษาสัดส่วนภาพ
+          const c = document.createElement('canvas');
+          c.width = it.w;
+          c.height = it.h;
+          const k = it.cover ? Math.max(it.w / it.img.width, it.h / it.img.height) : Math.min(it.w / it.img.width, it.h / it.img.height);
+          c.getContext('2d').drawImage(it.img, (it.w - it.img.width * k) / 2, (it.h - it.img.height * k) / 2, it.img.width * k, it.img.height * k);
+          slide.addImage({ data: c.toDataURL('image/png'), ...pos });
+        } else slide.addText(it.text, { ...pos, fontFace: 'Prompt', fontSize: it.size * 2 / 3, bold: !!it.bold, color: it.color.slice(1), align: 'center', valign: 'middle', margin: 0, fit: 'shrink', ...(it.fill ? { fill: { color: it.fill.slice(1) } } : {}) });
+      });
+      await deck.writeFile({ fileName: 'mockup.pptx' });
+    } catch (e) { say(e.message); }
+  };
+})();

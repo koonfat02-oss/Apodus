@@ -11,15 +11,12 @@
   box.innerHTML = `
     <button type="button" data-close style="float:right;${btn}">ปิด</button><h2 style="margin-top:0">AI Storyboard</h2>
     <form style="display:grid;gap:8px">
-      <details><summary>ดึงโพสต์จาก Facebook มาให้ AI วิเคราะห์</summary>
-        <input data-page placeholder="Page ID" style="${css}">
-        <input data-token type="password" placeholder="Page Access Token (ไม่บันทึก)" style="${css}">
-        <button type="button" data-fetch style="${btn}">ดึงโพสต์</button></details>
       <input name="brand" required placeholder="ชื่อแบรนด์" style="${css}">
       <input name="audience" placeholder="กลุ่มเป้าหมาย" style="${css}">
       <input name="tone" placeholder="น้ำเสียง เช่น เป็นกันเอง" style="${css}">
-      <textarea name="topic" required rows="2" placeholder="โจทย์" style="${css}"></textarea>
-      <textarea name="history" rows="4" placeholder="ข้อมูลโพสต์ที่ได้ผล (ดึงจาก Facebook หรือวางเอง)" style="${css}"></textarea>
+      <input name="topic" required placeholder="ชื่อสินค้า หรือสิ่งที่อยากให้คิดคอนเทนต์" style="${css}">
+      <div data-goals></div><button type="button" data-unsure style="${btn}">ไม่แน่ใจ / ให้ AI ช่วยวิเคราะห์แนะนำ</button><div data-rec></div>
+      <b>ประเภทคอนเทนต์</b><div data-types></div>
       <label>ความยาวคลิป (วินาที)<select name="duration" style="${css}"><option>15</option><option selected>30</option><option>60</option></select></label>
       <button style="${btn}">คิดไอเดีย</button>
     </form>
@@ -32,23 +29,29 @@
   open.onclick = () => box.showModal();
   $('[data-close]').onclick = () => box.close();
 
-  $('[data-fetch]').onclick = async () => {
-    const page = $('[data-page]').value.trim();
-    const token = $('[data-token]').value.trim();
-    if (!/^\d+$/.test(page) || !token) return say('กรุณาใส่ Page ID (ตัวเลข) และ Token');
-    say('กำลังดึงโพสต์...');
-    try {
-      const fields = 'message,created_time,shares,reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0)';
-      const r = await (await fetch(`https://graph.facebook.com/v25.0/${page}/posts?fields=${fields}&limit=100&access_token=${encodeURIComponent(token)}`)).json();
-      if (r.error) throw new Error(r.error.message);
-      const posts = r.data.map((p) => ({
-        date: p.created_time.slice(0, 10), title: (p.message || '(ไม่มีข้อความ)').replace(/\s+/g, ' ').slice(0, 120),
-        like: p.reactions?.summary?.total_count || 0, comment: p.comments?.summary?.total_count || 0, share: p.shares?.count || 0
-      })).sort((a, b) => (b.like + b.comment + b.share) - (a.like + a.comment + a.share));
-      $('[name=history]').value = `จาก ${posts.length} โพสต์ล่าสุด เรียงตาม engagement สูงสุด\n` +
-        posts.slice(0, 10).map((p) => `${p.date} | ${p.title} | ไลก์ ${p.like} คอมเมนต์ ${p.comment} แชร์ ${p.share}`).join('\n');
-      say(`ดึงมา ${posts.length} โพสต์ ใส่ 10 อันดับแรกให้แล้ว`);
-    } catch (e) { say(`ดึงไม่สำเร็จ: ${e.message}`); }
+  const GOALS = {
+    'Awareness – ทำให้คนรู้จัก': ['Educational Idea', 'Tips & Tricks', 'Mistakes', 'Myth Busting', 'Relatable Content', 'Trend & Entertainment'],
+    'Interest – ทำให้คนสนใจ': ['Product Review', 'Comparison', 'Behind the Scenes', 'Social Proof', 'FAQ', 'Use Case', 'Demonstration', 'Case Study / Story'],
+    'Consideration – ทำให้คนตัดสินใจ': ['พิจารณาว่าสินค้าตอบโจทย์ไหม'],
+    'Conversion – ทำให้เกิดยอดขาย': ['Product Spotlight', 'Promotion', 'Bundle Offer']
+  };
+  const TYPES = ['ให้ AI เลือก', 'Educational Content', 'Entertainment Content', 'Trust-Building Content', 'Promotional Content'];
+  const pick = { goal: '', type: TYPES[0] };
+  const chip = (k, v) => `<button type="button" data-${k}="${esc(v)}" style="margin:3px;padding:6px 10px;border:1px solid #0f7c8c;border-radius:20px;cursor:pointer;background:${pick[k] === v ? '#0f7c8c' : '#fff'};color:${pick[k] === v ? '#fff' : '#0f7c8c'}">${esc(v)}</button>`;
+  function chips() {
+    $('[data-goals]').innerHTML = Object.entries(GOALS).map(([g, list]) => `<b>${g}</b><div>${list.map((t) => chip('goal', `${g.split(' ')[0]}: ${t}`)).join('')}</div>`).join('');
+    $('[data-types]').innerHTML = TYPES.map((t) => chip('type', t)).join('');
+    ['goal', 'type'].forEach((k) => box.querySelectorAll(`[data-${k}]`).forEach((b) => { b.onclick = () => { pick[k] = b.dataset[k]; chips(); }; }));
+  }
+  chips();
+  $('[data-unsure]').onclick = (e) => {
+    const form = Object.fromEntries(new FormData($('form')));
+    if (!form.topic.trim()) return say('กรุณาใส่ชื่อสินค้าหรือหัวข้อก่อน');
+    run(e.target, async () => {
+      const d = await ask({ ...form, brand: form.brand || form.topic, step: 'recommend', options: Object.entries(GOALS).flatMap(([g, l]) => l.map((t) => `${g.split(' ')[0]}: ${t}`)).join(', ') });
+      $('[data-rec]').innerHTML = `<p>แนะนำ: <b>${esc(d.goal)}</b> / ${esc(d.type)}<br>${esc(d.reason)}</p><button type="button" data-use style="${btn}">ใช้งานตามที่แนะนำ</button>`;
+      $('[data-use]').onclick = () => { pick.goal = d.goal; pick.type = d.type; chips(); };
+    });
   };
 
   async function ask(body) {
@@ -59,10 +62,12 @@
     if (!r.ok) throw new Error(data.error);
     let parsed;
     try { parsed = JSON.parse(data.text.replace(/^```(json)?|```$/g, '').trim()); } catch { /* ตรวจด้านล่าง */ }
-    const items = parsed?.[body.step === 'storyboard' ? 'scenes' : 'ideas'];
-    if (!Array.isArray(items) || !items.length) throw new Error('AI ตอบไม่ครบ กรุณากดใหม่อีกครั้ง');
+    const key = { storyboard: 'scenes', recommend: 'goal', mockup: 'headline' }[body.step] || 'ideas';
+    if (!parsed?.[key]?.length) throw new Error('AI ตอบไม่ครบ กรุณากดใหม่อีกครั้ง');
     return parsed;
   }
+
+  window.studioAI = ask;
 
   async function run(button, job) {
     button.disabled = true;
@@ -74,12 +79,14 @@
   $('form').onsubmit = (e) => {
     e.preventDefault();
     input = Object.fromEntries(new FormData(e.target));
+    if (!pick.goal) return say('กรุณาเลือกเป้าหมาย หรือให้ AI ช่วยแนะนำ');
+    Object.assign(input, pick);
     run(e.submitter, async () => {
       const d = await ask(input);
       $('[data-board]').innerHTML = '';
-      $('[data-ideas]').innerHTML = `<p><b>วิเคราะห์:</b> ${esc(d.insight)}</p>` + d.ideas.map((x, i) =>
+      $('[data-ideas]').innerHTML = d.ideas.map((x, i) =>
         `<div style="border:2px solid ${i === d.recommended ? '#0f7c8c' : '#e2e8f0'};border-radius:10px;padding:12px;margin-bottom:8px">
-          <b>${i === d.recommended ? '⭐ แนะนำ: ' : ''}${esc(x.title)}</b><br>Hook: ${esc(x.hook)}<br>${esc(x.reason)}
+          <b>${i === d.recommended ? '⭐ แนะนำ: ' : ''}${esc(x.title)}</b><br>${[['audience', 'Audience'], ['pain', 'Pain Point'], ['angle', 'Content Angle'], ['hook', 'Hook'], ['objective', 'Objective']].map(([k, n]) => `<b>${n}:</b> ${esc(x[k])}`).join('<br>')}
           ${i === d.recommended ? `<br><i>${esc(d.why)}</i>` : ''}<br><button data-pick="${i}" style="${btn}">เลือกไอเดียนี้</button></div>`).join('');
       box.querySelectorAll('[data-pick]').forEach((b) => { b.onclick = () => run(b, async () => {
         idea = d.ideas[b.dataset.pick];
@@ -97,7 +104,7 @@
     $('[data-board]').innerHTML = `<h3>${esc(idea.title)}</h3><p>กดแก้ข้อความได้ และใส่รูปประกอบแต่ละซีนได้</p><label>รูปสินค้า (PNG พื้นหลังโปร่งใสจะสวยสุด) <input type="file" accept="image/png,image/jpeg" data-product></label><label>ชื่อเอเจนซี่<input data-meta="agency" value="${esc(meta.agency)}" style="${css}"></label><label>วันที่โพสต์<input data-meta="date" value="${esc(meta.date)}" placeholder="05.01.2570" style="${css}"></label><label>โลโก้ <input type="file" accept="image/png,image/jpeg" data-logo></label><label>Caption<textarea rows="4" data-caption style="${css}">${esc(caption)}</textarea></label>` +
       scenes.map((s, i) => `<fieldset style="border:1px solid #cbd5e1;border-radius:10px;margin-bottom:8px">
         <legend>SCENE ${i + 1} (${esc(s.seconds)} วิ)</legend><input type="file" accept="image/png,image/jpeg" data-img="${i}"> <button type="button" data-gen="${i}" style="${btn}">สร้างภาพ</button> <button type="button" data-add="${i}" style="${btn}">ใส่สินค้า</button> <img data-view="${i}" ${images[i] ? `src="${images[i]}"` : 'hidden'} style="display:block;max-width:180px;border-radius:8px;margin:6px 0"> <button type="button" data-copy="${i}" style="${btn}">คัดลอกคำสั่งสร้างภาพ</button>
-        ${[['action', 'Action'], ['script', 'บท'], ['text', 'Text']].map(([k, n]) => `<label>${n}<textarea rows="2" data-i="${i}" data-k="${k}" style="${css}">${esc(s[k])}</textarea></label>`).join('')}
+        ${[['visual', 'Visual / Frame'], ['action', 'Action'], ['shot', 'Shot / Camera Angle'], ['script', 'Dialogue / Voiceover'], ['text', 'On-screen Text'], ['seconds', 'Duration (วินาที)']].map(([k, n]) => `<label>${n}<textarea rows="2" data-i="${i}" data-k="${k}" style="${css}">${esc(s[k])}</textarea></label>`).join('')}
       </fieldset>`).join('') + `<button data-pptx style="${btn}">บันทึก PPTX</button> <button data-pdf style="${btn}">บันทึก PDF</button>`;
     box.querySelectorAll('[data-k]').forEach((t) => { t.oninput = () => { scenes[t.dataset.i][t.dataset.k] = t.value; }; });
     box.querySelectorAll('[data-img]').forEach((f) => { f.onchange = () => {
@@ -192,13 +199,16 @@
     for (let start = 0; start < scenes.length; start += 5) {
       const slide = page(true);
       scenes.slice(start, start + 5).forEach((s, j) => {
-        frame(slide, start + j, xs[j], 1.61, 2.39, 3.54);
+        frame(slide, start + j, xs[j], 1.55, 2.39, 2.9);
         slide.addText([
           { text: `SCENE ${start + j + 1}`, options: { bold: true, color: 'ED1F26', fontSize: 12, breakLine: true } },
+          { text: `Visual : ${s.visual}`, options: { breakLine: true } },
+          { text: `Shot : ${s.shot}`, options: { breakLine: true } },
+          { text: `Time : ${s.seconds} วิ`, options: { breakLine: true } },
           { text: `Action : ${s.action}`, options: { breakLine: true } },
           { text: `บท : ${s.script}`, options: { breakLine: true } },
           { text: `Text : ${s.text}` }
-        ], { shape: deck.ShapeType.roundRect, rectRadius: 0.08, x: xs[j], y: 5.25, w: 2.39, h: 2.14, fill: { color: 'FFFFFF' }, color: '111111', fontFace: font, fontSize: 10, italic: true, valign: 'top', fit: 'shrink' });
+        ], { shape: deck.ShapeType.roundRect, rectRadius: 0.08, x: xs[j], y: 4.55, w: 2.39, h: 2.85, fill: { color: 'FFFFFF' }, color: '111111', fontFace: font, fontSize: 10, italic: true, valign: 'top', fit: 'shrink' });
       });
     }
     if (caption) {
@@ -215,7 +225,7 @@
     if (!w) return say('เบราว์เซอร์บล็อกหน้าต่างใหม่ กรุณาอนุญาต pop-up');
     w.document.write(`<meta charset="utf-8"><title>storyboard</title><link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;700&display=swap" rel="stylesheet"><style>@page{size:A4 landscape;margin:8mm}body{font-family:Prompt,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact;background:#ed1c24;margin:0;padding:8px}
       h2{color:#fff}.g{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.c{background:#fff;border-radius:10px;padding:8px;font-size:11px;break-inside:avoid}img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px}</style>
-      <h2>${esc(meta.agency)} | STORY BOARD<br>${esc(idea.title)} ${esc(meta.date)}</h2><div class="g">${scenes.map((s, i) => `<div class="c">${images[i] ? `<img src="${images[i]}">` : ''}<b style="color:#ed1c24">SCENE ${i + 1} (${esc(s.seconds)} วิ)</b><p>Action : ${esc(s.action)}</p><p>บท : ${esc(s.script)}</p><p>Text : ${esc(s.text)}</p></div>`).join('')}</div>${caption ? `<div class="c" style="margin-top:8px;white-space:pre-wrap">Caption :\n${esc(caption)}</div>` : ''}`);
+      <h2>${esc(meta.agency)} | STORY BOARD<br>${esc(idea.title)} ${esc(meta.date)}</h2><div class="g">${scenes.map((s, i) => `<div class="c">${images[i] ? `<img src="${images[i]}">` : ''}<b style="color:#ed1c24">SCENE ${i + 1} (${esc(s.seconds)} วิ)</b><p>Visual : ${esc(s.visual)}</p><p>Shot : ${esc(s.shot)}</p><p>Action : ${esc(s.action)}</p><p>บท : ${esc(s.script)}</p><p>Text : ${esc(s.text)}</p></div>`).join('')}</div>${caption ? `<div class="c" style="margin-top:8px;white-space:pre-wrap">Caption :\n${esc(caption)}</div>` : ''}`);
     w.document.close();
     setTimeout(() => w.print(), 1500);
   }
