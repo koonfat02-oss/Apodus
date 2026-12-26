@@ -28,6 +28,7 @@
   const $ = (q) => box.querySelector(q);
   const say = (t) => { $('[data-status]').textContent = t; };
   let input, scenes = [], idea, images = [];
+  let product, bases = [];
   open.onclick = () => box.showModal();
   $('[data-close]').onclick = () => box.close();
 
@@ -81,25 +82,73 @@
         idea = d.ideas[b.dataset.pick];
         scenes = (await ask({ ...input, step: 'storyboard', idea: `${idea.title} / ${idea.hook}` })).scenes;
         images = [];
+        bases = [];
         draw();
       }); });
     });
   };
 
   function draw() {
-    $('[data-board]').innerHTML = `<h3>${esc(idea.title)}</h3><p>กดแก้ข้อความได้ และใส่รูปประกอบแต่ละซีนได้</p>` +
+    $('[data-board]').innerHTML = `<h3>${esc(idea.title)}</h3><p>กดแก้ข้อความได้ และใส่รูปประกอบแต่ละซีนได้</p><label>รูปสินค้า (PNG พื้นหลังโปร่งใสจะสวยสุด) <input type="file" accept="image/png,image/jpeg" data-product></label>` +
       scenes.map((s, i) => `<fieldset style="border:1px solid #cbd5e1;border-radius:10px;margin-bottom:8px">
-        <legend>SCENE ${i + 1} (${esc(s.seconds)} วิ)</legend><input type="file" accept="image/png,image/jpeg" data-img="${i}">
+        <legend>SCENE ${i + 1} (${esc(s.seconds)} วิ)</legend><input type="file" accept="image/png,image/jpeg" data-img="${i}"> <button type="button" data-gen="${i}" style="${btn}">สร้างภาพ</button> <button type="button" data-add="${i}" style="${btn}">ใส่สินค้า</button> <img data-view="${i}" ${images[i] ? `src="${images[i]}"` : 'hidden'} style="display:block;max-width:180px;border-radius:8px;margin:6px 0"> <button type="button" data-copy="${i}" style="${btn}">คัดลอกคำสั่งสร้างภาพ</button>
         ${[['action', 'Action'], ['script', 'บท'], ['text', 'Text']].map(([k, n]) => `<label>${n}<textarea rows="2" data-i="${i}" data-k="${k}" style="${css}">${esc(s[k])}</textarea></label>`).join('')}
       </fieldset>`).join('') + `<button data-pptx style="${btn}">บันทึก PPTX</button> <button data-pdf style="${btn}">บันทึก PDF</button>`;
     box.querySelectorAll('[data-k]').forEach((t) => { t.oninput = () => { scenes[t.dataset.i][t.dataset.k] = t.value; }; });
     box.querySelectorAll('[data-img]').forEach((f) => { f.onchange = () => {
       const reader = new FileReader();
-      reader.onload = () => { images[f.dataset.img] = reader.result; };
+      reader.onload = () => show(f.dataset.img, reader.result);
       if (f.files[0]) reader.readAsDataURL(f.files[0]);
     }; });
+    box.querySelectorAll('[data-copy]').forEach((b) => { b.onclick = async () => {
+      const p = `สร้างภาพนิ่งแนวตั้ง 9:16 สมจริง สำหรับ storyboard โฆษณา แบรนด์ ${input.brand}. ภาพในฉาก: ${scenes[b.dataset.copy].action}. ไม่ต้องมีตัวหนังสือหรือโลโก้ในภาพ`;
+      try { await navigator.clipboard.writeText(p); say('คัดลอกแล้ว นำไปวางในแอป Gemini เพื่อสร้างภาพ'); }
+      catch { window.prompt('คัดลอกข้อความนี้', p); }
+    }; });
+    box.querySelectorAll('[data-gen]').forEach((b) => { b.onclick = () => run(b, async () => {
+      const s = scenes[b.dataset.gen];
+      const session = window.sb && (await window.sb.auth.getSession()).data.session;
+      if (!session) throw new Error('กรุณาเข้าสู่ระบบก่อน');
+      const r = await fetch('/api/image', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ prompt: `photorealistic advertising storyboard frame, ${s.image_prompt || s.action}. no text, no logo` }) });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error);
+      show(b.dataset.gen, data.image);
+    }); });
+    $('[data-product]').onchange = (e) => {
+      const reader = new FileReader();
+      reader.onload = () => { product = reader.result; say('เพิ่มรูปสินค้าแล้ว กด "ใส่สินค้า" ในซีนที่ต้องการ'); };
+      if (e.target.files[0]) reader.readAsDataURL(e.target.files[0]);
+    };
+    box.querySelectorAll('[data-add]').forEach((b) => { b.onclick = () => addProduct(b.dataset.add).catch(() => say('เปิดรูปไม่ได้')); });
     $('[data-pptx]').onclick = () => pptx().catch((e) => say(e.message));
     $('[data-pdf]').onclick = pdf;
+  }
+
+  const load = (src) => new Promise((ok, fail) => { const im = new Image(); im.onload = () => ok(im); im.onerror = fail; im.src = src; });
+
+  async function addProduct(i) {
+    if (!product || !images[i]) return say('ต้องมีทั้งรูปสินค้า และรูปของซีนนี้ก่อน');
+    const bg = await load(bases[i] || images[i]);
+    const item = await load(product);
+    const c = document.createElement('canvas');
+    c.width = bg.width;
+    c.height = bg.height;
+    const g = c.getContext('2d');
+    g.drawImage(bg, 0, 0);
+    const k = Math.min((c.width * 0.4) / item.width, (c.height * 0.4) / item.height);
+    g.drawImage(item, (c.width - item.width * k) / 2, c.height * 0.95 - item.height * k, item.width * k, item.height * k);
+    const base = bases[i] || images[i];
+    show(i, c.toDataURL('image/jpeg', 0.9));
+    bases[i] = base;
+  }
+
+  function show(i, src) {
+    images[i] = src;
+    bases[i] = undefined;
+    const view = box.querySelector(`[data-view="${i}"]`);
+    view.src = src;
+    view.hidden = false;
   }
 
   async function pptx() {
