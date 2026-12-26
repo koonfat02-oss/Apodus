@@ -29,7 +29,8 @@ export default async function handler(req, res) {
     const prompt = b.step === 'storyboard'
       ? `${info}
 ทำ storyboard ของไอเดียนี้: ${clean(b.idea)}
-รูปแบบ: {"scenes":[{"seconds":"0-3","action":"ภาพ ท่าทาง มุมกล้อง","script":"บทพูด","text":"ข้อความบนจอ","image_prompt":"English description of the still frame: same main character described identically in every scene, place, pose, camera angle, lighting; no text or logo"}]}`
+เขียน caption สำหรับโพสต์พร้อม hashtag ด้วย
+รูปแบบ: {"caption":"...","scenes":[{"seconds":"0-3","action":"ภาพ ท่าทาง มุมกล้อง","script":"บทพูด","text":"ข้อความบนจอ","image_prompt":"English description of the still frame: same main character described identically in every scene, place, pose, camera angle, lighting; no text or logo"}]}`
       : `${info}
 เสนอ 3 ไอเดียใหม่ และเลือกอันที่แนะนำ
 กติกา: ใช้โพสต์เก่าเพื่อเรียนรู้ว่าคนสนใจอะไรเท่านั้น ห้ามทำหัวข้อ Hook หรือรูปแบบซ้ำโพสต์เก่า
@@ -37,13 +38,24 @@ export default async function handler(req, res) {
 ใน reason ให้บอกว่าต่างจากของเดิมอย่างไร ถ้ามีข้อมูลโพสต์ ให้สรุปด้วยว่าโพสต์แบบไหนได้ผล ถ้าข้อมูลน้อยให้บอกว่าน้อย
 รูปแบบ: {"insight":"...","ideas":[{"title":"...","hook":"...","reason":"..."}],"recommended":0,"why":"..."}`;
 
+    // บังคับโครงสร้างคำตอบของ Gemini
+    const str = { type: 'STRING' };
+    const obj = (keys, extra = {}) => {
+      const properties = { ...Object.fromEntries(keys.map((k) => [k, str])), ...extra };
+      return { type: 'OBJECT', properties, required: Object.keys(properties) };
+    };
+    const list = (items) => ({ type: 'ARRAY', items, minItems: 1 });
+    const schema = b.step === 'storyboard'
+      ? obj(['caption'], { scenes: list(obj(['seconds', 'action', 'script', 'text', 'image_prompt'])) })
+      : obj(['insight', 'why'], { ideas: list(obj(['title', 'hook', 'reason'])), recommended: { type: 'INTEGER' } });
+
     // ถ้ามี GEMINI_API_KEY จะใช้ Gemini ก่อน
     if (GEMINI_API_KEY) {
       const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
       const g = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST',
         headers: { 'x-goog-api-key': GEMINI_API_KEY, 'content-type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json' } })
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json', responseSchema: schema } })
       });
       const out = await g.json();
       if (g.status === 429) return res.status(429).json({ error: 'ใช้โควตาฟรีเกินแล้ว รอสักครู่หรือลองพรุ่งนี้' });
