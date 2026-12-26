@@ -19,7 +19,7 @@
     ${select('concept', Object.keys(STYLES))}${select('layout', LAYOUTS)}${select('ratio', Object.keys(RATIOS))}
     <label>สี พื้นหลัง / เน้น / ตัวอักษร <input type="color" data-c="0"><input type="color" data-c="1"><input type="color" data-c="2"></label>
     ${file('product', 'รูปสินค้า', true)}${file('bg', 'ภาพพื้นหลัง')}${file('logo', 'โลโก้')}${file('ref', 'Reference ของคุณ (เลือกได้หลายรูป)', true)}
-    ${input('url', 'วางลิงก์ Reference และแหล่งที่มา')}<div data-mine></div><button type="button" data-search style="${btn}">หา Reference จากเน็ต</button><div data-web></div><small>ติ๊กรูปที่ชอบ (ใช้ได้สูงสุด 4 รูป) แล้วกดสร้าง Mockup</small><details><summary>หา Reference</summary><div data-refs>สร้าง Mockup ก่อน แล้วลิงก์จะขึ้น</div></details>
+    ${input('url', 'วางลิงก์ Reference และแหล่งที่มา')}<div data-mine></div>${input('query', 'คำค้น Ref ภาษาอังกฤษ คั่นด้วย , เช่น gold bar, gold jewelry gift')}<button type="button" data-search style="${btn}">หา Reference จากเน็ต</button><div data-web></div><small>ติ๊กรูปที่ชอบ (ใช้ได้สูงสุด 4 รูป) แล้วกดสร้าง Mockup</small><details><summary>หา Reference</summary><div data-refs>สร้าง Mockup ก่อน แล้วลิงก์จะขึ้น</div></details>
     <label style="padding:8px;background:#f3e8ff;border-radius:8px"><input type="checkbox" data-ai> <b>AI</b> สร้างรูปพื้นหลังให้ (ถ้าไม่มีรูปสินค้า จะสร้างภาพสินค้าตัวอย่างด้วย)</label>
     <button data-make style="${btn}">สร้าง Mockup</button>
     ${input('edit', 'สั่งแก้ เช่น พาดหัวให้สั้นลง สีอุ่นขึ้น')}<button data-fix style="${btn}">ให้ AI แก้</button>
@@ -84,17 +84,26 @@
 
   const thumb = (src, link, checked) => `<label style="display:inline-block;margin:4px;text-align:center"><img src="${src}" ${link ? 'crossorigin="anonymous"' : ''} data-pic style="width:140px;height:140px;object-fit:cover;border-radius:8px;display:block"><input type="checkbox" data-use ${checked ? 'checked' : ''}> ใช้${link ? ` <a href="${link}" target="_blank" rel="noopener">ที่มา</a> <button type="button" data-url="${link}">คัดลอก</button>` : ''}</label>`;
 
-  let keywords = '';
   $('[data-search]').onclick = async () => {
     const area = $('[data-web]');
-    const q = keywords || f('product');
-    if (!q) return say('กรุณาใส่ชื่อสินค้าก่อน');
+    if (!f('query').trim() && !f('product').trim()) return say('กรุณาใส่ชื่อสินค้าก่อน');
     area.textContent = 'กำลังค้น...';
     try {
       const session = (await window.sb.auth.getSession()).data.session;
-      const r = await fetch(`/api/refs?q=${encodeURIComponent(q)}`, { headers: { Authorization: `Bearer ${session?.access_token}` } });
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.error);
+      if (!f('query').trim()) {
+        const words = await window.studioAI({ step: 'mockup', brand: f('brand') || f('product'), topic: `${f('product')} ${f('need')}` });
+        $('[data-f="query"]').value = words.search_words || f('product');
+      }
+      const results = await Promise.all(f('query').split(',').map((w) => w.trim()).filter(Boolean).slice(0, 3).map(async (word) => {
+        const r = await fetch(`/api/refs?q=${encodeURIComponent(word)}`, { headers: { Authorization: `Bearer ${session?.access_token}` } });
+        const out = await r.json();
+        if (!r.ok) throw new Error(out.error);
+        return out.photos;
+      }));
+      // สลับผลของแต่ละคำค้น และตัดรูปซ้ำ
+      const mixed = [];
+      for (let n = 0; n < 18; n++) for (const list of results) if (list[n] && !mixed.some((p) => p.url === list[n].url)) mixed.push(list[n]);
+      const d = { photos: mixed.slice(0, 18) };
       const cards = d.photos.map((p) => `<span style="display:inline-block">${thumb(p.src, p.url)}<small style="display:block">โดย ${String(p.by).replace(/[<>&"]/g, '')}</small></span>`);
       area.innerHTML = cards.length ? `<b>แนะนำ 3 รูปแรก</b><div>${cards.slice(0, 3).join('')}</div><details><summary>ดูเพิ่มเติม</summary>${cards.slice(3).join('')}</details><small>ภาพจาก <a href="https://unsplash.com/?utm_source=content_studio&utm_medium=referral" target="_blank" rel="noopener">Unsplash</a> และ <a href="https://pixabay.com" target="_blank" rel="noopener">Pixabay</a></small>` : 'ไม่พบภาพ ลองเปลี่ยนชื่อสินค้าเป็นภาษาอังกฤษ';
     } catch (e) { area.textContent = e.message; }
@@ -181,7 +190,7 @@
     say('กำลังสร้าง...');
     try {
       const d = await window.studioAI({ step: 'mockup', brand: f('brand') || f('product'), topic: `${f('product')} ${f('need')}`, audience: f('customer'), goal: f('goal'), concept: f('concept'), edit: edit ? f('edit') : '', current: JSON.stringify(items.copy || {}), refs: selectedRefs() });
-      keywords = d.image_prompt.split(/[,.]/)[0].slice(0, 60);
+      if (!f('query').trim()) $('[data-f="query"]').value = d.search_words || '';
       if (f('concept') !== 'Custom' || edit) { colors = [d.bg, d.accent, d.ink].map((c, i) => (/^#[0-9a-f]{6}$/i.test(c) ? c : colors[i])); syncColors(); }
       await document.fonts.load('700 40px Prompt').catch(() => {});
       aiImage = undefined;
@@ -196,7 +205,7 @@
         else alert(`สร้างรูปไม่สำเร็จ: ${out.error}`);
       }
       build(d);
-      $('[data-refs]').innerHTML = window.refLinks(d.image_prompt.split(/[,.]/)[0], f('product'));
+      $('[data-refs]').innerHTML = window.refLinks((f('query') || f('product')).split(',')[0], f('product'));
       say('ลากข้อความหรือรูปเพื่อย้ายตำแหน่งได้');
     } catch (e) { say(e.message); }
     button.disabled = false;
@@ -211,7 +220,7 @@
     set('price', '');
     set('edit', '');
     items = [];
-    keywords = c.keywords || '';
+    set('query', '');
     $('[data-web]').innerHTML = '';
     $('[data-ai]').checked = true;
     box.showModal();
