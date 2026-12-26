@@ -18,8 +18,8 @@
     <textarea data-f="need" rows="3" placeholder="รายละเอียด / ความต้องการ" style="${css}"></textarea>
     ${select('concept', Object.keys(STYLES))}${select('layout', LAYOUTS)}${select('ratio', Object.keys(RATIOS))}
     <label>สี พื้นหลัง / เน้น / ตัวอักษร <input type="color" data-c="0"><input type="color" data-c="1"><input type="color" data-c="2"></label>
-    ${file('product', 'รูปสินค้า', true)}${file('bg', 'ภาพพื้นหลัง')}${file('logo', 'โลโก้')}${file('ref', 'Reference (ดูประกอบ)')}
-    ${input('url', 'วางลิงก์ Reference และแหล่งที่มา')}<img data-ref hidden style="max-width:180px"><details><summary>หา Reference</summary><div data-refs>สร้าง Mockup ก่อน แล้วลิงก์จะขึ้น</div></details>
+    ${file('product', 'รูปสินค้า', true)}${file('bg', 'ภาพพื้นหลัง')}${file('logo', 'โลโก้')}${file('ref', 'Reference ของคุณ (เลือกได้หลายรูป)', true)}
+    ${input('url', 'วางลิงก์ Reference และแหล่งที่มา')}<div data-mine></div><button type="button" data-search style="${btn}">หา Reference จากเน็ต</button><div data-web></div><small>ติ๊กรูปที่ชอบ (ใช้ได้สูงสุด 4 รูป) แล้วกดสร้าง Mockup</small><details><summary>หา Reference</summary><div data-refs>สร้าง Mockup ก่อน แล้วลิงก์จะขึ้น</div></details>
     <label style="padding:8px;background:#f3e8ff;border-radius:8px"><input type="checkbox" data-ai> <b>AI</b> สร้างรูปพื้นหลังให้ (ถ้าไม่มีรูปสินค้า จะสร้างภาพสินค้าตัวอย่างด้วย)</label>
     <button data-make style="${btn}">สร้าง Mockup</button>
     ${input('edit', 'สั่งแก้ เช่น พาดหัวให้สั้นลง สีอุ่นขึ้น')}<button data-fix style="${btn}">ให้ AI แก้</button>
@@ -46,8 +46,8 @@
   });
   box.querySelectorAll('[data-file]').forEach((el) => { el.onchange = async () => {
     try {
-      files[el.dataset.file] = await Promise.all([...el.files].slice(0, 4).map(read));
-      if (el.dataset.file === 'ref' && files.ref[0]) { $('[data-ref]').src = files.ref[0].src; $('[data-ref]').hidden = false; }
+      files[el.dataset.file] = await Promise.all([...el.files].slice(0, 8).map(read));
+      if (el.dataset.file === 'ref') $('[data-mine]').innerHTML = files.ref.map((im) => thumb(im.src, '', true)).join('');
     } catch { say('เปิดรูปไม่ได้'); }
   }; });
 
@@ -82,6 +82,34 @@
     });
   }
 
+  const thumb = (src, link, checked) => `<label style="display:inline-block;margin:4px;text-align:center"><img src="${src}" ${link ? 'crossorigin="anonymous"' : ''} data-pic style="width:140px;height:140px;object-fit:cover;border-radius:8px;display:block"><input type="checkbox" data-use ${checked ? 'checked' : ''}> ใช้${link ? ` <a href="${link}" target="_blank" rel="noopener">ที่มา</a> <button type="button" data-url="${link}">คัดลอก</button>` : ''}</label>`;
+
+  let keywords = '';
+  $('[data-search]').onclick = async () => {
+    const area = $('[data-web]');
+    const q = keywords || f('product');
+    if (!q) return say('กรุณาใส่ชื่อสินค้าก่อน');
+    area.textContent = 'กำลังค้น...';
+    try {
+      const session = (await window.sb.auth.getSession()).data.session;
+      const r = await fetch(`/api/refs?q=${encodeURIComponent(q)}`, { headers: { Authorization: `Bearer ${session?.access_token}` } });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error);
+      const cards = d.photos.map((p) => `<span style="display:inline-block">${thumb(p.src, p.url)}<small style="display:block">โดย ${String(p.by).replace(/[<>&"]/g, '')}</small></span>`);
+      area.innerHTML = cards.length ? `<b>แนะนำ 3 รูปแรก</b><div>${cards.slice(0, 3).join('')}</div><details><summary>ดูเพิ่มเติม</summary>${cards.slice(3).join('')}</details><small>ภาพจาก <a href="https://unsplash.com/?utm_source=content_studio&utm_medium=referral" target="_blank" rel="noopener">Unsplash</a> และ <a href="https://pixabay.com" target="_blank" rel="noopener">Pixabay</a></small>` : 'ไม่พบภาพ ลองเปลี่ยนชื่อสินค้าเป็นภาษาอังกฤษ';
+    } catch (e) { area.textContent = e.message; }
+  };
+
+  const selectedRefs = () => [...box.querySelectorAll('[data-use]:checked')].slice(0, 4).map((c) => {
+    const im = c.closest('label').querySelector('[data-pic]');
+    const k = Math.min(1, 512 / Math.max(im.naturalWidth, im.naturalHeight));
+    const small = document.createElement('canvas');
+    small.width = im.naturalWidth * k;
+    small.height = im.naturalHeight * k;
+    small.getContext('2d').drawImage(im, 0, 0, small.width, small.height);
+    try { return small.toDataURL('image/jpeg', 0.8).split(',')[1]; } catch { return null; }
+  }).filter(Boolean);
+
   function draw(onlyBack) {
     const W = canvas.width, H = canvas.height;
     g.shadowColor = 'transparent';
@@ -99,12 +127,24 @@
         g.drawImage(it.img, (it.img.width - sw) / 2, (it.img.height - sh) / 2, sw, sh, it.x + (it.w - sw * k) / 2, it.y + (it.h - sh * k) / 2, sw * k, sh * k);
         return;
       }
-      if (it.fill) { g.fillStyle = it.fill; g.fillRect(it.x, it.y, it.w, it.h); }
+      if (it.fill) {
+        g.fillStyle = it.fill;
+        g.beginPath();
+        if (it.badge) {
+          for (let n = 0; n < 40; n++) {
+            const r = (it.w / 2) * (n % 2 ? 0.86 : 1), a = (n * Math.PI) / 20;
+            g.lineTo(it.x + it.w / 2 + r * Math.cos(a), it.y + it.h / 2 + r * Math.sin(a));
+          }
+        } else if (g.roundRect) g.roundRect(it.x, it.y, it.w, it.h, it.h / 2);
+        else g.rect(it.x, it.y, it.w, it.h);
+        g.fill();
+        g.shadowColor = 'transparent';
+      }
       g.fillStyle = it.color;
       g.font = `${it.bold ? 700 : 400} ${it.size}px Prompt, sans-serif`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillText(it.text, it.x + it.w / 2, it.y + it.h / 2, it.w);
+      g.fillText(it.text, it.x + it.w / 2, it.y + it.h / 2, it.fill ? it.w * 0.85 : it.w);
     });
   }
 
@@ -127,6 +167,9 @@
     text(copy.headline, x, H * (split ? 0.25 : 0.12), w, size, { bold: true });
     text(copy.sub, x, H * (split ? 0.42 : 0.21), w, size * 0.5);
     text(f('price'), x, H * 0.76, w, size * 0.8, { bold: true, color: colors[1] });
+    const clean = (v) => (v && v !== '-' ? v.trim() : '');
+    if (clean(copy.badge)) text(clean(copy.badge), W - 300, H * 0.29, 250, 44, { bold: true, fill: colors[1], color: colors[0], badge: true, h: 250 });
+    String(copy.points || '').split('|').map(clean).filter(Boolean).slice(0, 3).forEach((point, i) => text(point, 50 + i * 335, H * 0.89, 310, 28, { bold: true, fill: colors[1], color: colors[0], h: 66 }));
     items.copy = copy;
     draw();
   }
@@ -137,7 +180,8 @@
     button.disabled = true;
     say('กำลังสร้าง...');
     try {
-      const d = await window.studioAI({ step: 'mockup', brand: f('brand') || f('product'), topic: `${f('product')} ${f('need')}`, audience: f('customer'), goal: f('goal'), concept: f('concept'), edit: edit ? f('edit') : '', current: JSON.stringify(items.copy || {}) });
+      const d = await window.studioAI({ step: 'mockup', brand: f('brand') || f('product'), topic: `${f('product')} ${f('need')}`, audience: f('customer'), goal: f('goal'), concept: f('concept'), edit: edit ? f('edit') : '', current: JSON.stringify(items.copy || {}), refs: selectedRefs() });
+      keywords = d.image_prompt.split(/[,.]/)[0].slice(0, 60);
       if (f('concept') !== 'Custom' || edit) { colors = [d.bg, d.accent, d.ink].map((c, i) => (/^#[0-9a-f]{6}$/i.test(c) ? c : colors[i])); syncColors(); }
       await document.fonts.load('700 40px Prompt').catch(() => {});
       aiImage = undefined;
@@ -167,6 +211,8 @@
     set('price', '');
     set('edit', '');
     items = [];
+    keywords = c.keywords || '';
+    $('[data-web]').innerHTML = '';
     $('[data-ai]').checked = true;
     box.showModal();
     $('[data-make]').click();
@@ -217,7 +263,7 @@
           const k = it.cover ? Math.max(it.w / it.img.width, it.h / it.img.height) : Math.min(it.w / it.img.width, it.h / it.img.height);
           c.getContext('2d').drawImage(it.img, (it.w - it.img.width * k) / 2, (it.h - it.img.height * k) / 2, it.img.width * k, it.img.height * k);
           slide.addImage({ data: c.toDataURL('image/png'), ...pos });
-        } else slide.addText(it.text, { ...pos, fontFace: 'Prompt', fontSize: it.size * 2 / 3, bold: !!it.bold, color: it.color.slice(1), align: 'center', valign: 'middle', margin: 0, fit: 'shrink', ...(it.fill ? { fill: { color: it.fill.slice(1) } } : {}) });
+        } else slide.addText(it.text, { ...pos, fontFace: 'Prompt', fontSize: it.size * 2 / 3, bold: !!it.bold, color: it.color.slice(1), align: 'center', valign: 'middle', margin: 0, fit: 'shrink', ...(it.fill ? { shape: it.badge ? 'ellipse' : 'roundRect', fill: { color: it.fill.slice(1) } } : {}) });
       });
       await deck.writeFile({ fileName: 'mockup.pptx' });
     } catch (e) { say(e.message); }
