@@ -28,7 +28,7 @@
   const $ = (q) => box.querySelector(q);
   const say = (t) => { $('[data-status]').textContent = t; };
   let input, scenes = [], idea, images = [];
-  let product, bases = [];
+  let product, bases = [], caption = '', logo, meta = { agency: 'JUST MAKE IT', date: '' };
   open.onclick = () => box.showModal();
   $('[data-close]').onclick = () => box.close();
 
@@ -57,8 +57,11 @@
     const r = await fetch('/api/storyboard', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify(body) });
     const data = await r.json();
     if (!r.ok) throw new Error(data.error);
-    try { return JSON.parse(data.text.replace(/^```(json)?|```$/g, '').trim()); }
-    catch { throw new Error('AI ตอบผิดรูปแบบ ลองกดใหม่อีกครั้ง'); }
+    let parsed;
+    try { parsed = JSON.parse(data.text.replace(/^```(json)?|```$/g, '').trim()); } catch { /* ตรวจด้านล่าง */ }
+    const items = parsed?.[body.step === 'storyboard' ? 'scenes' : 'ideas'];
+    if (!Array.isArray(items) || !items.length) throw new Error('AI ตอบไม่ครบ กรุณากดใหม่อีกครั้ง');
+    return parsed;
   }
 
   async function run(button, job) {
@@ -80,7 +83,9 @@
           ${i === d.recommended ? `<br><i>${esc(d.why)}</i>` : ''}<br><button data-pick="${i}" style="${btn}">เลือกไอเดียนี้</button></div>`).join('');
       box.querySelectorAll('[data-pick]').forEach((b) => { b.onclick = () => run(b, async () => {
         idea = d.ideas[b.dataset.pick];
-        scenes = (await ask({ ...input, step: 'storyboard', idea: `${idea.title} / ${idea.hook}` })).scenes;
+        const result = await ask({ ...input, step: 'storyboard', idea: `${idea.title} / ${idea.hook}` });
+        scenes = result.scenes;
+        caption = result.caption || '';
         images = [];
         bases = [];
         draw();
@@ -89,7 +94,7 @@
   };
 
   function draw() {
-    $('[data-board]').innerHTML = `<h3>${esc(idea.title)}</h3><p>กดแก้ข้อความได้ และใส่รูปประกอบแต่ละซีนได้</p><label>รูปสินค้า (PNG พื้นหลังโปร่งใสจะสวยสุด) <input type="file" accept="image/png,image/jpeg" data-product></label>` +
+    $('[data-board]').innerHTML = `<h3>${esc(idea.title)}</h3><p>กดแก้ข้อความได้ และใส่รูปประกอบแต่ละซีนได้</p><label>รูปสินค้า (PNG พื้นหลังโปร่งใสจะสวยสุด) <input type="file" accept="image/png,image/jpeg" data-product></label><label>ชื่อเอเจนซี่<input data-meta="agency" value="${esc(meta.agency)}" style="${css}"></label><label>วันที่โพสต์<input data-meta="date" value="${esc(meta.date)}" placeholder="05.01.2570" style="${css}"></label><label>โลโก้ <input type="file" accept="image/png,image/jpeg" data-logo></label><label>Caption<textarea rows="4" data-caption style="${css}">${esc(caption)}</textarea></label>` +
       scenes.map((s, i) => `<fieldset style="border:1px solid #cbd5e1;border-radius:10px;margin-bottom:8px">
         <legend>SCENE ${i + 1} (${esc(s.seconds)} วิ)</legend><input type="file" accept="image/png,image/jpeg" data-img="${i}"> <button type="button" data-gen="${i}" style="${btn}">สร้างภาพ</button> <button type="button" data-add="${i}" style="${btn}">ใส่สินค้า</button> <img data-view="${i}" ${images[i] ? `src="${images[i]}"` : 'hidden'} style="display:block;max-width:180px;border-radius:8px;margin:6px 0"> <button type="button" data-copy="${i}" style="${btn}">คัดลอกคำสั่งสร้างภาพ</button>
         ${[['action', 'Action'], ['script', 'บท'], ['text', 'Text']].map(([k, n]) => `<label>${n}<textarea rows="2" data-i="${i}" data-k="${k}" style="${css}">${esc(s[k])}</textarea></label>`).join('')}
@@ -121,6 +126,13 @@
       if (e.target.files[0]) reader.readAsDataURL(e.target.files[0]);
     };
     box.querySelectorAll('[data-add]').forEach((b) => { b.onclick = () => addProduct(b.dataset.add).catch(() => say('เปิดรูปไม่ได้')); });
+    box.querySelectorAll('[data-meta]').forEach((f) => { f.oninput = () => { meta[f.dataset.meta] = f.value; }; });
+    $('[data-caption]').oninput = (e) => { caption = e.target.value; };
+    $('[data-logo]').onchange = (e) => {
+      const reader = new FileReader();
+      reader.onload = () => { logo = reader.result; };
+      if (e.target.files[0]) reader.readAsDataURL(e.target.files[0]);
+    };
     $('[data-pptx]').onclick = () => pptx().catch((e) => say(e.message));
     $('[data-pdf]').onclick = pdf;
   }
@@ -161,22 +173,39 @@
     });
     const deck = new window.PptxGenJS();
     deck.layout = 'LAYOUT_WIDE';
-    for (let start = 0; start < scenes.length; start += 5) {
+    const font = 'Prompt';
+    const white = { fontFace: font, color: 'FFFFFF', bold: true, margin: 0 };
+    const page = (board) => {
       const slide = deck.addSlide();
-      slide.background = { color: 'ED1C24' };
-      slide.addText(idea.title, { x: 0.2, y: 0.05, w: 12.9, h: 0.45, color: 'FFFFFF', bold: true, fontSize: 18 });
+      slide.background = { color: 'ED1F26' };
+      if (logo) slide.addImage({ data: logo, x: 0.15, y: 0.2, w: 0.85, h: 0.85, sizing: { type: 'contain', w: 0.85, h: 0.85 } });
+      slide.addText(meta.agency, { ...white, x: 1.07, y: 0.27, w: 1.9, h: 0.7, fontSize: 16 });
+      if (board) slide.addText('STORY\nBOARD', { ...white, x: 2.95, y: 0.15, w: 1.9, h: 1, fontSize: 28, lineSpacingMultiple: 0.8 });
+      slide.addText(`${idea.title}${meta.date ? `\nPOST DATE : ${meta.date}` : ''}`, { ...white, bold: false, x: 4.9, y: 0.25, w: 8.2, h: 1.15, fontSize: 18, align: 'right', fit: 'shrink' });
+      return slide;
+    };
+    const xs = [0.35, 2.9, 5.43, 7.96, 10.51];
+    const frame = (slide, i, x, y, w, h) => {
+      if (images[i]) slide.addImage({ data: images[i], x, y, w, h, sizing: { type: 'cover', w, h } });
+      else slide.addText('ใส่รูป', { shape: deck.ShapeType.roundRect, x, y, w, h, fill: { color: 'FCE4E4' }, color: 'ED1F26', align: 'center', fontFace: font });
+    };
+    for (let start = 0; start < scenes.length; start += 5) {
+      const slide = page(true);
       scenes.slice(start, start + 5).forEach((s, j) => {
-        const x = 0.15 + j * 2.64;
-        const img = images[start + j];
-        if (img) slide.addImage({ data: img, x, y: 0.6, w: 2.45, h: 3.6, sizing: { type: 'cover', w: 2.45, h: 3.6 } });
-        else slide.addText('ใส่รูป', { shape: deck.ShapeType.roundRect, x, y: 0.6, w: 2.45, h: 3.6, fill: { color: 'FCE4E4' }, color: 'ED1C24', align: 'center' });
+        frame(slide, start + j, xs[j], 1.61, 2.39, 3.54);
         slide.addText([
-          { text: `SCENE ${start + j + 1} (${s.seconds} วิ)`, options: { bold: true, color: 'ED1C24', breakLine: true } },
+          { text: `SCENE ${start + j + 1}`, options: { bold: true, color: 'ED1F26', fontSize: 12, breakLine: true } },
           { text: `Action : ${s.action}`, options: { breakLine: true } },
           { text: `บท : ${s.script}`, options: { breakLine: true } },
           { text: `Text : ${s.text}` }
-        ], { shape: deck.ShapeType.roundRect, rectRadius: 0.1, x, y: 4.35, w: 2.45, h: 3.05, fill: { color: 'FFFFFF' }, color: '111111', fontSize: 10, valign: 'top', fit: 'shrink' });
+        ], { shape: deck.ShapeType.roundRect, rectRadius: 0.08, x: xs[j], y: 5.25, w: 2.39, h: 2.14, fill: { color: 'FFFFFF' }, color: '111111', fontFace: font, fontSize: 10, italic: true, valign: 'top', fit: 'shrink' });
       });
+    }
+    if (caption) {
+      const slide = page(false);
+      slide.addShape(deck.ShapeType.rect, { x: 0.35, y: 1.6, w: 12.6, h: 5.65, fill: { color: 'FFFFFF' } });
+      frame(slide, 0, 0.8, 1.95, 3.3, 4.95);
+      slide.addText(`Caption :\n\n${caption}`, { x: 4.6, y: 1.95, w: 8, h: 4.95, fontFace: font, fontSize: 13, color: '111111', valign: 'top', fit: 'shrink' });
     }
     await deck.writeFile({ fileName: 'storyboard.pptx' });
   }
@@ -184,10 +213,10 @@
   function pdf() {
     const w = window.open('', '_blank');
     if (!w) return say('เบราว์เซอร์บล็อกหน้าต่างใหม่ กรุณาอนุญาต pop-up');
-    w.document.write(`<meta charset="utf-8"><title>storyboard</title><style>@page{size:A4 landscape;margin:8mm}body{font-family:sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact;background:#ed1c24;margin:0;padding:8px}
+    w.document.write(`<meta charset="utf-8"><title>storyboard</title><link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;700&display=swap" rel="stylesheet"><style>@page{size:A4 landscape;margin:8mm}body{font-family:Prompt,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact;background:#ed1c24;margin:0;padding:8px}
       h2{color:#fff}.g{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.c{background:#fff;border-radius:10px;padding:8px;font-size:11px;break-inside:avoid}img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px}</style>
-      <h2>${esc(idea.title)}</h2><div class="g">${scenes.map((s, i) => `<div class="c">${images[i] ? `<img src="${images[i]}">` : ''}<b style="color:#ed1c24">SCENE ${i + 1} (${esc(s.seconds)} วิ)</b><p>Action : ${esc(s.action)}</p><p>บท : ${esc(s.script)}</p><p>Text : ${esc(s.text)}</p></div>`).join('')}</div>`);
+      <h2>${esc(meta.agency)} | STORY BOARD<br>${esc(idea.title)} ${esc(meta.date)}</h2><div class="g">${scenes.map((s, i) => `<div class="c">${images[i] ? `<img src="${images[i]}">` : ''}<b style="color:#ed1c24">SCENE ${i + 1} (${esc(s.seconds)} วิ)</b><p>Action : ${esc(s.action)}</p><p>บท : ${esc(s.script)}</p><p>Text : ${esc(s.text)}</p></div>`).join('')}</div>${caption ? `<div class="c" style="margin-top:8px;white-space:pre-wrap">Caption :\n${esc(caption)}</div>` : ''}`);
     w.document.close();
-    setTimeout(() => w.print(), 500);
+    setTimeout(() => w.print(), 1500);
   }
 })();
