@@ -1,0 +1,47 @@
+// ค้นภาพอ้างอิงจริงจาก Unsplash
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  const { SUPABASE_URL, SUPABASE_ANON_KEY, ALLOWED_EMAILS, UNSPLASH_ACCESS_KEY, PIXABAY_API_KEY } = process.env;
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !ALLOWED_EMAILS || !(UNSPLASH_ACCESS_KEY || PIXABAY_API_KEY)) return res.status(500).json({ error: 'ยังไม่ได้ตั้ง UNSPLASH_ACCESS_KEY / PIXABAY_API_KEY หรือตัวแปรอื่น' });
+  try {
+    const who = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: SUPABASE_ANON_KEY, Authorization: req.headers.authorization || '' } });
+    if (!who.ok) return res.status(401).json({ error: 'กรุณาเข้าสู่ระบบใหม่' });
+    const email = ((await who.json()).email || '').toLowerCase();
+    if (!ALLOWED_EMAILS.split(',').map((e) => e.trim().toLowerCase()).includes(email)) return res.status(403).json({ error: 'บัญชีนี้ไม่มีสิทธิ์' });
+    const q = encodeURIComponent(String(req.query.q || '').slice(0, 100));
+    const [unsplash, pixabay] = await Promise.all([
+      UNSPLASH_ACCESS_KEY ? fromUnsplash(q, UNSPLASH_ACCESS_KEY).catch(() => null) : null,
+      PIXABAY_API_KEY ? fromPixabay(q, PIXABAY_API_KEY).catch(() => null) : null
+    ]);
+    if (!unsplash && !pixabay) return res.status(502).json({ error: 'ค้นภาพไม่สำเร็จ ตรวจ key หรือโควตา' });
+    const photos = [];
+    for (let n = 0; n < 9; n++) for (const list of [unsplash, pixabay]) if (list?.[n]) photos.push(list[n]);
+    return res.status(200).json({ photos });
+  } catch {
+    return res.status(502).json({ error: 'ติดต่อบริการค้นภาพไม่ได้' });
+  }
+}
+
+async function fromUnsplash(q, key) {
+  const r = await fetch(`https://api.unsplash.com/search/photos?query=${q}&per_page=9`, { headers: { Authorization: `Client-ID ${key}` } });
+  if (!r.ok) throw new Error('unsplash');
+  return (await r.json()).results.map((p) => ({ src: p.urls.small, url: `${p.links.html}?utm_source=content_studio&utm_medium=referral`, by: `${p.user.name} / Unsplash` }));
+}
+
+// Pixabay กำหนดให้แคชผล 24 ชั่วโมง และไม่ให้ลิงก์รูปตรง จึงดาวน์โหลดที่เซิร์ฟเวอร์
+const cache = new Map();
+async function fromPixabay(q, key) {
+  const saved = cache.get(q);
+  if (saved && Date.now() - saved.at < 86400000) return saved.list;
+  const r = await fetch(`https://pixabay.com/api/?key=${key}&q=${q}&per_page=9&safesearch=true&image_type=all`);
+  if (!r.ok) throw new Error('pixabay');
+  const list = await Promise.all((await r.json()).hits.map(async (p) => {
+    const img = await fetch(p.webformatURL.replace('_640', '_340'));
+    if (!img.ok) return null;
+    const data = Buffer.from(await img.arrayBuffer()).toString('base64');
+    return { src: `data:${img.headers.get('content-type') || 'image/jpeg'};base64,${data}`, url: p.pageURL, by: `${p.user} / Pixabay` };
+  }));
+  const found = list.filter(Boolean);
+  cache.set(q, { at: Date.now(), list: found });
+  return found;
+}
