@@ -175,10 +175,14 @@
               </select>
             </label>
           </div>
-          <label style="${S.label}"><span>โหมดการสร้าง</span>
-            <select data-f="genMode" style="${S.input}">
-              <option value="clean2step">2 สเต็ป: พื้นหลัง AI + ข้อความ Canvas (ไทยถูก 100%)</option>
-              <option value="ready3">ให้ AI เจนพร้อมโพสต์ (แนะนำใช้กับ Nano Banana)</option>
+          <label style="${S.label}">
+            <span style="display:flex;justify-content:space-between;align-items:center">
+              <span>🔒 โหมดการสร้าง (ล็อก Hybrid ไว้กันไทยเพี้ยน)</span>
+              <label style="font-weight:400;font-size:11px;cursor:pointer"><input type="checkbox" data-unlock-mode> ปลดล็อก</label>
+            </span>
+            <select data-f="genMode" disabled style="${S.input};background:#f1f5f9">
+              <option value="clean2step" selected>🔒 Hybrid: ภาพ/Element AI (ไร้ตัวหนังสือ) + เลเยอร์ข้อความย้ายจัดเรียงได้ (ไทยคม 100%)</option>
+              <option value="ready3">ให้ AI เจนพร้อมโพสต์ในภาพเดียว (ใช้กับ Nano Banana แบบเปิด Billing)</option>
             </select>
           </label>
           <div style="display:flex;gap:10px;align-items:center;font-size:12px">
@@ -234,10 +238,18 @@
             <summary style="cursor:pointer;font-weight:600">ดู / คัดลอก Prompt ที่สร้าง (ซ่อนไว้กันรก)</summary>
             <textarea readonly rows="7" data-claude-preview style="${S.input};margin-top:6px;font-family:monospace;font-size:11px;background:#fff"></textarea>
           </details>
-          <div style="display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;padding-top:4px;border-top:1px solid #cbd5e1">
-            <input data-f="canvaUrl" placeholder="วางลิงก์งาน Canva ที่สร้างเสร็จแล้ว เพื่อเก็บไว้กดเปิดดูจากเว็บนี้" style="${S.input}">
+          <div style="display:grid;grid-template-columns:1fr auto auto auto;gap:6px;align-items:center;padding-top:4px;border-top:1px solid #cbd5e1">
+            <input data-f="canvaUrl" placeholder="วางลิงก์งาน Canva ที่สร้างเสร็จแล้ว เพื่อพรีวิวหรือกดเปิดดูจากเว็บนี้" style="${S.input}">
             <button type="button" data-canva-save style="${S.btnGhost}">บันทึกลิงก์</button>
-            <a data-canva-open href="https://www.canva.com/" target="_blank" rel="noopener" style="${S.btnGhost};text-decoration:none;display:inline-flex;align-items:center">เปิดดูใน Canva</a>
+            <button type="button" data-canva-embed-btn style="${S.btnGhost}">พรีวิวในเว็บ</button>
+            <a data-canva-open href="https://www.canva.com/" target="_blank" rel="noopener" style="${S.btnGhost};text-decoration:none;display:inline-flex;align-items:center">↗ เปิดดูใน Canva</a>
+          </div>
+          <div data-canva-embed-wrap hidden style="border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;background:#fff">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;background:#f8fafc;border-bottom:1px solid #e2e8f0;font-size:12px">
+              <b>พรีวิวงาน Canva ในเว็บ</b>
+              <button type="button" data-canva-embed-close style="border:0;background:transparent;cursor:pointer;font-weight:600;color:#64748b">ซ่อน</button>
+            </div>
+            <iframe data-canva-iframe loading="lazy" allowfullscreen style="width:100%;height:420px;border:0;display:block"></iframe>
           </div>
         </div>
         <div class="mk-card" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
@@ -913,7 +925,7 @@
     }
 
     return [
-      `ช่วยออกแบบโพสต์ Facebook ใน Canva ที่แก้เลเยอร์ได้จริง พร้อมส่งลิงก์งานกลับมาให้ด้วย`,
+      `ช่วยออกแบบโพสต์ Facebook แบบ **Hybrid Layer** ใน Canva ที่ทุกองค์ประกอบแยกชิ้น เคลื่อนย้ายและจัดเรียงใหม่ได้ พร้อมส่งลิงก์งานกลับมาให้ด้วย`,
       ``,
       `ข้อมูลงาน:`,
       `- ชื่อแบรนด์ที่แสดงบนรูป: ${brand} (ห้ามนำชื่อไฟล์/รหัสเดือนปีภายในมาใส่บนรูปเด็ดขาด)`,
@@ -934,7 +946,10 @@
       `- ฟอนต์ไทยแนะนำ: ${fontFace} (อ่านง่าย คมชัดบนมือถือ)`,
       extra ? `- คำสั่งปรับแต่งเพิ่มเติมจากผู้ใช้: ${extra}` : '',
       ``,
-      `กติกาสำคัญ: สะกดภาษาไทยทุกคำให้ตรงตัว จัดลำดับสายตาให้อ่านง่ายใน 0.5 วินาที และส่งลิงก์ไฟล์ Canva กลับมาเมื่อเสร็จ`
+      `โครงสร้าง Hybrid บังคับ (สำคัญมาก):`,
+      `1. สร้างภาพ AI เฉพาะพื้นหลังและ Element ตกแต่ง/สินค้า (เช่น ฉาก แสง พร็อพ ไอคอน) แบบ **ห้ามมีตัวหนังสือ โลโก้ หรือตัวเลขฝังอยู่ในภาพ AI เด็ดขาด**`,
+      `2. วางข้อความภาษาไทยทั้งหมด (พาดหัว, คำโปรย, สิทธิประโยชน์แต่ละข้อ, ราคา, ชื่อแบรนด์, CTA ถ้ามี) เป็น **Text Layer / Card Layer แยกชิ้น** บน Canva ที่คลิกแก้คำ ย้ายตำแหน่ง และจัดเรียงใหม่ได้อิสระ`,
+      `3. สะกดภาษาไทยทุกคำให้ตรงตัว จัดลำดับสายตาให้อ่านง่ายใน 0.5 วินาที และส่งลิงก์ไฟล์ Canva กลับมาเมื่อเสร็จ`
     ].filter((l) => l !== '').join('\n');
   }
 
@@ -999,4 +1014,39 @@
     if (pv && pv.closest('details')?.open) pv.value = buildClaudePrompt(false);
   });
   setTimeout(updateClaudePreview, 80);
+
+  // ล็อกโหมด Hybrid เป็นค่าเริ่มต้น (กันเผลอกดสลับกลับไปเจนตัวหนังสือไทยเพี้ยน)
+  const modeSel = $('[data-f="genMode"]');
+  const unlockCb = $('[data-unlock-mode]');
+  if (modeSel && unlockCb) {
+    modeSel.value = 'clean2step';
+    unlockCb.onchange = () => {
+      modeSel.disabled = !unlockCb.checked;
+      modeSel.style.background = unlockCb.checked ? '#fff' : '#f1f5f9';
+      if (!unlockCb.checked) modeSel.value = 'clean2step';
+    };
+  }
+
+  // พรีวิวงาน Canva ในกรอบ iframe ภายในหน้าเว็บ (ไม่ต้องสลับแท็บ)
+  const toCanvaEmbedUrl = (u) => {
+    try {
+      const url = new URL(u);
+      if (!/canva\.com$/i.test(url.hostname) && !/\.canva\.com$/i.test(url.hostname)) return '';
+      if (!url.searchParams.has('embed')) url.searchParams.set('embed', '');
+      return url.toString();
+    } catch { return ''; }
+  };
+  if ($('[data-canva-embed-btn]')) {
+    $('[data-canva-embed-btn]').onclick = () => {
+      const raw = ($('[data-f="canvaUrl"]')?.value || '').trim();
+      const embedUrl = toCanvaEmbedUrl(raw);
+      if (!embedUrl) { say('กรุณาวางลิงก์ Canva (เช่น https://www.canva.com/design/.../view) ก่อนกดพรีวิว'); return; }
+      $('[data-canva-iframe]').src = embedUrl;
+      $('[data-canva-embed-wrap]').hidden = false;
+      say('กำลังโหลดพรีวิวงาน Canva ในเว็บ...');
+    };
+  }
+  if ($('[data-canva-embed-close]')) {
+    $('[data-canva-embed-close]').onclick = () => { $('[data-canva-embed-wrap]').hidden = true; };
+  }
 })();
