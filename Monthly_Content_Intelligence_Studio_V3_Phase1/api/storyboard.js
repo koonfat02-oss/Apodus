@@ -40,7 +40,8 @@ export default async function handler(req, res) {
 กฎเหล็กเรื่องจำนวนคอนเทนต์ (ห้ามผิดพลาดเด็ดขาด):
 - นับเฉพาะรายการคอนเทนต์จริงที่มีอยู่ในเอกสารเท่านั้น ห้ามแต่งเพิ่ม ห้ามแยก 1 คอนเทนต์ออกเป็นหลายรายการ และห้ามนับซ้ำ
 - ห้ามนับแถวหัวตาราง (Header), ท้ายตาราง (Footer), สรุปยอด, หมายเหตุ, หรือแถวว่างเป็นคอนเทนต์
-- (x,y) คือตำแหน่งบนสไลด์ ในตารางข้อความที่ x ใกล้กันคือคอลัมน์เดียวกัน เป็นคอนเทนต์ชิ้นเดียวกัน ห้ามสลับวันที่ข้ามคอลัมน์
+- หากมีภาพหน้าเอกสารแนบมา (Gemini Vision) ให้อ่านจาก **ภาพหน้าเอกสารจริงเป็นหลัก** (ไม่สนข้อความที่สระเพี้ยนหรือกล่องที่ซ้อนซ่อนอยู่ข้างหลังภาพ) อ่านเรียงคอลัมน์ ซ้าย → กลาง → ขวา ตามตาเห็น
+- ป้าย Format (Static, Album, Reel, Video) และวันที่ (เช่น 22 JAN, 24 JAN) ต้องตรงกับ **คอลัมน์เดียวกันเป๊ะ** ห้ามสลับข้ามคอลัมน์ และห้ามข้ามการ์ดใดๆ
 - ช่องที่ไม่มีข้อมูลให้ใส่ -
 - ตรวจสอบจำนวน total_found ให้ตรงกับจำนวน elements ใน contents เป๊ะ 100%
 
@@ -105,6 +106,30 @@ ${recentHistoryText}
 - font_suggestions คือชื่อฟอนต์ไทย/อังกฤษที่เข้ากับอารมณ์คอนเทนต์
 รูปแบบ JSON: {"headline":"...","sub":"...","image_prompt":"...","badge":"...","search_words":"a, b, c","font_suggestions":["..."],"points":"a|b|c","bg":"#...","accent":"#...","ink":"#..."}`,
 
+      audit: `คุณคือ Senior Thai Proofreader, Brand Compliance Checker และ Performance Ads Reviewer
+ตรวจสอบงานโฆษณาต่อไปนี้ทั้งด้านความถูกต้อง (Auto Proofreader & Fact-Checker) และความแรงในการหยุดนิ้ว (Hook & Scroll-Stop Scorer 1–10)
+
+ข้อมูลที่ต้องตรวจ:
+- ชื่อแบรนด์ที่จะแสดงบนรูป: ${clean(b.displayBrand || b.brand)}
+- รหัส/ชื่อแคมเปญภายใน (ห้ามหลุดไปอยู่ในข้อความโพสต์หรือบนรูปเด็ดขาด): ${clean(b.campaignInternal || '-')}
+- เป้าหมาย/Objective: ${clean(b.goal)}
+- รูปแบบงาน: ${clean(b.type || 'Static/Reel')}
+- พาดหัวหลัก (Headline): ${clean(b.headline || b.topic)}
+- คำโปรยรอง (Subheadline): ${clean(b.sub)}
+- สิทธิประโยชน์/รายละเอียดบนรูป: ${clean(b.benefits || b.need)}
+- ราคา: ${clean(b.price)}
+- ปุ่ม CTA: ${clean(b.cta)}
+- บทพูด/ฉาก (ถ้าเป็น Storyboard): ${clean(b.scriptText, 4000)}
+
+เช็กลิสต์บังคับ:
+1. ตรวจคำสะกดภาษาไทย วรรณยุกต์ การเว้นวรรค และคำซ้ำผิดปกติ
+2. ตรวจความสอดคล้องของตัวเลข โปรโมชัน ราคา และคำอ้าง (เช่น ตัวเลขไม่ตรงกัน หรืออ้างเกินจริงโดยไม่มีข้อมูลรองรับ)
+3. ตรวจว่ารหัสภายใน/ชื่อไฟล์/เดือนปีภายใน (เช่น "(JAN) 2026", ".pptx", "Communication by") หลุดเข้ามาในพาดหัวหรือรายละเอียดหรือไม่
+4. ให้คะแนน Hook & Scroll-Stop (1–10) แยกเป็น 4 แกน: curiosity (ความน่าสงสัย/อยากรู้), clarity (อ่านเข้าใจทันทีใน 0.5 วิ), benefit (ชัดเรื่องประโยชน์ต่อคนดู), thumb_stop (พลังหยุดนิ้วบนฟีด FB)
+5. ให้คำแนะนำปรับแก้ที่ทำได้จริง และเสนอ better_headlines ที่คมขึ้น 2 ตัว (ห้ามแต่งตัวเลขโปรใหม่ที่ไม่มีในข้อมูลเดิม)
+
+รูปแบบ JSON: {"proofread_ok":true,"proofread_summary":"...","spelling_issues":[{"found":"...","fix":"...","reason":"..."}],"fact_warnings":["..."],"hook_score":8,"hook_verdict":"...","score_breakdown":{"curiosity":8,"clarity":9,"benefit":7,"thumb_stop":8},"improvements":["..."],"better_headlines":["...","..."]}`,
+
       ideas: `เสนอ 3 ไอเดียที่ต่างกันชัดเจนตามเป้าหมายและประเภท เลือกอันที่แนะนำ
 รูปแบบ JSON: {"ideas":[{"title":"...","audience":"...","pain":"...","angle":"...","hook":"...","objective":"..."}],"recommended":0,"why":"..."}`
     };
@@ -137,6 +162,24 @@ ${recentHistoryText}
       storyboard: obj(['caption'], {
         scenes: list(obj(['seconds', 'visual', 'action', 'shot', 'script', 'text', 'image_prompt']), 6)
       }),
+      audit: obj(['proofread_summary', 'hook_verdict'], {
+        proofread_ok: { type: 'BOOLEAN' },
+        spelling_issues: { type: 'ARRAY', items: obj(['found', 'fix', 'reason']) },
+        fact_warnings: { type: 'ARRAY', items: str },
+        hook_score: { type: 'INTEGER' },
+        score_breakdown: {
+          type: 'OBJECT',
+          properties: {
+            curiosity: { type: 'INTEGER' },
+            clarity: { type: 'INTEGER' },
+            benefit: { type: 'INTEGER' },
+            thumb_stop: { type: 'INTEGER' }
+          },
+          required: ['curiosity', 'clarity', 'benefit', 'thumb_stop']
+        },
+        improvements: { type: 'ARRAY', items: str },
+        better_headlines: { type: 'ARRAY', items: str }
+      }),
       ideas: obj(['why'], {
         ideas: list(obj(['title', 'audience', 'pain', 'angle', 'hook', 'objective']), 3),
         recommended: { type: 'INTEGER' }
@@ -153,7 +196,7 @@ ${recentHistoryText}
           contents: [{
             parts: [
               { text: prompt },
-              ...(Array.isArray(b.refs) ? b.refs.slice(0, 4) : []).map((d) => ({
+              ...(Array.isArray(b.refs) ? b.refs.slice(0, step === 'import' ? 12 : 4) : []).map((d) => ({
                 inline_data: { mime_type: 'image/jpeg', data: String(d) }
               }))
             ]
