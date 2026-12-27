@@ -214,6 +214,32 @@
 
       <!-- ฝั่งขวา: พื้นที่ทำงานหลัก -->
       <main style="display:grid;gap:12px">
+        <!-- โหมดหลักแนะนำ: Claude + Canva (ฟรี ฟอนต์ไทยคม แก้เลเยอร์ได้จริง) -->
+        <div class="mk-card" style="border:2px solid #00a2c7;background:linear-gradient(135deg,#f0fdfa,#f8fafc);display:grid;gap:8px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <div>
+              <b style="color:#0f766e">🎨 Claude + Canva Studio</b>
+              <small style="display:block;color:#475569">รวมข้อมูลทั้งหมดเป็นคำสั่งเดียว ส่งให้ Claude สร้างใน Canva (ไทยคม 100% แก้เลเยอร์ได้)</small>
+            </div>
+            <button type="button" data-toggle-aside style="${S.btnGhost}">ซ่อน/แสดง ข้อมูลงาน</button>
+          </div>
+          <input data-f="claudeExtra" placeholder="ข้อมูลปรับแก้เพิ่มเติม (ถ้ามี) เช่น เอาปุ่ม CTA ออก, โทนสีเขียวมรกต, ขยายตัวเลข 0.8%" style="${S.input}">
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
+            <button type="button" data-claude-copy style="${S.btnCanva}">📋 คัดลอกคำสั่งส่ง Claude</button>
+            <a href="https://claude.ai/new" target="_blank" rel="noopener" style="${S.btn};text-decoration:none;display:inline-flex;align-items:center">↗ เปิด Claude</a>
+            <button type="button" data-claude-edit-copy style="${S.btnGhost}">คัดลอกคำสั่งแก้ไขสั้นๆ</button>
+            <button type="button" data-audit-mk style="${S.btnGhost}">🔍 ตรวจคำผิด & คะแนน</button>
+          </div>
+          <details style="font-size:12px;color:#334155">
+            <summary style="cursor:pointer;font-weight:600">ดู / คัดลอก Prompt ที่สร้าง (ซ่อนไว้กันรก)</summary>
+            <textarea readonly rows="7" data-claude-preview style="${S.input};margin-top:6px;font-family:monospace;font-size:11px;background:#fff"></textarea>
+          </details>
+          <div style="display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;padding-top:4px;border-top:1px solid #cbd5e1">
+            <input data-f="canvaUrl" placeholder="วางลิงก์งาน Canva ที่สร้างเสร็จแล้ว เพื่อเก็บไว้กดเปิดดูจากเว็บนี้" style="${S.input}">
+            <button type="button" data-canva-save style="${S.btnGhost}">บันทึกลิงก์</button>
+            <a data-canva-open href="https://www.canva.com/" target="_blank" rel="noopener" style="${S.btnGhost};text-decoration:none;display:inline-flex;align-items:center">เปิดดูใน Canva</a>
+          </div>
+        </div>
         <div class="mk-card" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             <label style="font-size:12px;font-weight:600">จำนวน:
@@ -223,8 +249,7 @@
                 <option value="3" selected>3 แบบ</option>
               </select>
             </label>
-            <button type="button" data-make style="${S.btn}">✨ สร้าง Mockup</button>
-            <button type="button" data-audit-mk style="${S.btnGhost}">🔍 ตรวจคำผิด & คะแนน</button>
+            <button type="button" data-make style="${S.btn}">✨ เจนภาพ AI (ทางเลือก)</button>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button type="button" data-toggle-canvas style="${S.btnGhost}">Canvas ลากวาง</button>
@@ -844,4 +869,134 @@
       btnAudit.disabled = false;
     };
   }
+
+  // Claude + Canva Mode: รวมข้อมูลจากฟอร์มเป็นคำสั่งเดียว + ซ่อน/แสดงช่องข้อมูล + เก็บลิงก์ Canva ต่อโพสต์
+  const CANVA_KEY = 'mcis_canva_links_v1';
+  const getCanvaKey = () => `${(f('displayBrand') || f('brand') || 'default').trim()}|${(f('headline') || f('topic') || 'post').trim()}`.toLowerCase().slice(0, 120);
+  const loadCanvaMap = () => { try { return JSON.parse(localStorage.getItem(CANVA_KEY) || '{}'); } catch { return {}; } };
+  const saveCanvaMap = (m) => { try { localStorage.setItem(CANVA_KEY, JSON.stringify(m)); } catch {} };
+
+  function syncCanvaLinkUI() {
+    const map = loadCanvaMap();
+    const url = map[getCanvaKey()] || '';
+    const inp = $('[data-f="canvaUrl"]');
+    const aOpen = $('[data-canva-open]');
+    if (inp && document.activeElement !== inp) inp.value = url;
+    if (aOpen) aOpen.href = url && /^https?:\/\//i.test(url) ? url : 'https://www.canva.com/';
+  }
+
+  function buildClaudePrompt(editOnly = false) {
+    const brand = (f('displayBrand') || f('brand') || '').replace(/\.pptx|\.pdf|-\s*Communication\s*by.*/gi, '').trim() || 'แบรนด์';
+    const ratio = f('ratio') || '1:1';
+    const sizeMap = { '1:1': '1080×1080 px (สี่เหลี่ยมจัตุรัส Facebook)', '4:5': '1080×1350 px (แนวตั้ง Facebook Feed)', '9:16': '1080×1920 px (Story / Reel Cover)', '16:9': '1200×630 px (แนวนอน)' };
+    const size = sizeMap[ratio] || '1080×1080 px';
+    const headline = f('headline') || f('topic') || '-';
+    const sub = f('sub') || '';
+    const benefits = f('benefits') || '';
+    const need = f('need') || '';
+    const price = f('price') || '';
+    const cta = f('cta') || '';
+    const goal = f('goal') || '-';
+    const audience = f('audience') || '-';
+    const concept = f('concept') || 'Auto';
+    const layout = f('layout') || 'Auto';
+    const fontFace = f('fontFace') || 'IBM Plex Sans Thai';
+    const extra = f('claudeExtra') || f('edit') || '';
+    const chosenEls = [...box.querySelectorAll('.mk-chip.on')].map((el) => el.textContent.trim());
+    const bgHex = colors[0] || '#104538';
+    const accentHex = colors[1] || '#d4af37';
+    const inkHex = colors[2] || '#ffffff';
+
+    if (editOnly) {
+      return `ช่วยแก้ไขงาน Canva ล่าสุดของแบรนด์ "${brand}" (หัวข้อ: "${headline}") ตามนี้:\n${extra ? `- ${extra}` : '- ปรับการจัดวางให้เด่นขึ้นและอ่านง่ายบนมือถือ'}
+\nข้อกำหนด: ใช้ข้อความภาษาไทยสะกดตรงตัว, ห้ามใส่รหัสแคมเปญภายใน, และ${cta ? `ใช้ปุ่ม CTA ว่า "${cta}"` : 'ห้ามเพิ่มปุ่ม CTA เอง'}`;
+    }
+
+    return [
+      `ช่วยออกแบบโพสต์ Facebook ใน Canva ที่แก้เลเยอร์ได้จริง พร้อมส่งลิงก์งานกลับมาให้ด้วย`,
+      ``,
+      `ข้อมูลงาน:`,
+      `- ชื่อแบรนด์ที่แสดงบนรูป: ${brand} (ห้ามนำชื่อไฟล์/รหัสเดือนปีภายในมาใส่บนรูปเด็ดขาด)`,
+      `- ขนาดภาพ Canva: ${size}`,
+      `- เป้าหมาย (Objective): ${goal}`,
+      `- กลุ่มเป้าหมาย: ${audience}`,
+      `- พาดหัวหลัก (Headline): ${headline}`,
+      sub ? `- คำโปรยรอง (Subheadline): ${sub}` : '',
+      benefits ? `- จุดเด่น / สิทธิประโยชน์ (แยกข้อ ห้ามเขียนซ้ำ Headline):\n${benefits}` : '',
+      need ? `- รายละเอียดเพิ่มเติม: ${need}` : '',
+      price ? `- ราคา/ตัวเลขสำคัญ: ${price}` : '',
+      cta ? `- ปุ่ม CTA: ${cta}` : `- ปุ่ม CTA: ไม่ต้องใส่ปุ่ม CTA ลงในรูป`,
+      ``,
+      `แนวทางการออกแบบ:`,
+      `- สไตล์/เลย์เอาต์: ${concept} / ${layout}`,
+      chosenEls.length ? `- ลูกเล่น/องค์ประกอบที่อยากได้: ${chosenEls.join(', ')}` : '',
+      `- โทนสีแนะนำ: พื้นหลัง ${bgHex} · สีเน้น ${accentHex} · ตัวอักษร ${inkHex}`,
+      `- ฟอนต์ไทยแนะนำ: ${fontFace} (อ่านง่าย คมชัดบนมือถือ)`,
+      extra ? `- คำสั่งปรับแต่งเพิ่มเติมจากผู้ใช้: ${extra}` : '',
+      ``,
+      `กติกาสำคัญ: สะกดภาษาไทยทุกคำให้ตรงตัว จัดลำดับสายตาให้อ่านง่ายใน 0.5 วินาที และส่งลิงก์ไฟล์ Canva กลับมาเมื่อเสร็จ`
+    ].filter((l) => l !== '').join('\n');
+  }
+
+  function updateClaudePreview() {
+    const pv = $('[data-claude-preview]');
+    if (pv) pv.value = buildClaudePrompt(false);
+    syncCanvaLinkUI();
+  }
+
+  if ($('[data-toggle-aside]')) {
+    const asideEl = box.querySelector('aside');
+    const wrapEl = asideEl?.parentElement;
+    // ซ่อนฝั่งข้อมูลไว้ตั้งแต่เริ่มต้นให้หน้าจอโล่ง กดเปิดเมื่อต้องการแก้ไขได้ทันที
+    let asideHidden = false;
+    $('[data-toggle-aside]').onclick = () => {
+      asideHidden = !asideHidden;
+      if (asideEl) asideEl.hidden = asideHidden;
+      if (wrapEl) wrapEl.style.gridTemplateColumns = asideHidden ? '1fr' : '';
+      $('[data-toggle-aside]').textContent = asideHidden ? 'แสดงข้อมูลงาน (แก้ไขได้)' : 'ซ่อนข้อมูลงาน';
+    };
+  }
+
+  if ($('[data-claude-copy]')) {
+    $('[data-claude-copy]').onclick = async () => {
+      const txt = buildClaudePrompt(false);
+      updateClaudePreview();
+      try {
+        await navigator.clipboard.writeText(txt);
+        say('คัดลอกคำสั่งส่ง Claude แล้ว! กด "↗ เปิด Claude" แล้ววาง (Ctrl+V) ได้เลย');
+      } catch {
+        window.prompt('คัดลอกคำสั่งนี้ไปวางใน Claude', txt);
+      }
+    };
+  }
+
+  if ($('[data-claude-edit-copy]')) {
+    $('[data-claude-edit-copy]').onclick = async () => {
+      const txt = buildClaudePrompt(true);
+      try {
+        await navigator.clipboard.writeText(txt);
+        say('คัดลอกคำสั่งแก้ไขสั้นๆ แล้ว นำไปวางต่อในแชต Claude เดิมได้เลย');
+      } catch {
+        window.prompt('คัดลอกคำสั่งแก้ไขนี้', txt);
+      }
+    };
+  }
+
+  if ($('[data-canva-save]')) {
+    $('[data-canva-save]').onclick = () => {
+      const url = ($('[data-f="canvaUrl"]')?.value || '').trim();
+      const map = loadCanvaMap();
+      if (url) map[getCanvaKey()] = url;
+      else delete map[getCanvaKey()];
+      saveCanvaMap(map);
+      syncCanvaLinkUI();
+      say(url ? 'บันทึกลิงก์งาน Canva ของโพสต์นี้เรียบร้อย' : 'ลบลิงก์ Canva ของโพสต์นี้แล้ว');
+    };
+  }
+
+  box.addEventListener('input', () => {
+    const pv = $('[data-claude-preview]');
+    if (pv && pv.closest('details')?.open) pv.value = buildClaudePrompt(false);
+  });
+  setTimeout(updateClaudePreview, 80);
 })();
