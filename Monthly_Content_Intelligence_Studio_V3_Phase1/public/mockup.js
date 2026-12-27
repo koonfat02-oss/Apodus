@@ -486,6 +486,10 @@
     try { return small.toDataURL('image/jpeg', 0.8).split(',')[1]; } catch { return null; }
   }).filter(Boolean);
 
+  const refNote = (refs, mode) => !refs.length ? '' : mode === 'clean2step'
+    ? ' Follow the composition and layout of the attached reference images. Do not copy any text or logo.'
+    : ' Follow the layout of the attached reference images closely, but use only the text requested above. Do not copy their words or logos.';
+
   async function callImageAPI(promptText, session, refImages = []) {
     const provider = f('provider') || 'gemini';
     const makeReq = () => fetch('/api/image', {
@@ -560,7 +564,8 @@
           const session = (await window.sb.auth.getSession()).data.session;
           const elExtra = selectedElements.size ? ` Visual elements: ${[...selectedElements].join(', ')}.` : '';
           const p = (v.mode === 'clean2step' ? v.clean_bg_prompt : v.image_prompt) + elExtra;
-          const res = await callImageAPI(p, session);
+          const refs = selectedRefs();
+          const res = await callImageAPI(p + refNote(refs, v.mode), session, refs);
           v.image = res.image;
           addUsage({ images: 1, estThb: res.provider === 'gemini' ? 1.15 : 0 });
           renderUsage();
@@ -694,7 +699,8 @@
           const v = queue.shift();
           try {
             const p = (mode === 'clean2step' ? v.clean_bg_prompt : v.image_prompt) + elExtra;
-            const res = await callImageAPI(p, session);
+            const refs = selectedRefs();
+            const res = await callImageAPI(p + refNote(refs, mode), session, refs);
             v.image = res.image;
             addUsage({ images: 1, estThb: res.provider === 'gemini' ? 1.15 : 0 });
             renderUsage();
