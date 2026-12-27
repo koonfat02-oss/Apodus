@@ -106,6 +106,9 @@ ${recentHistoryText}
 - font_suggestions คือชื่อฟอนต์ไทย/อังกฤษที่เข้ากับอารมณ์คอนเทนต์
 รูปแบบ JSON: {"headline":"...","sub":"...","image_prompt":"...","badge":"...","search_words":"a, b, c","font_suggestions":["..."],"points":"a|b|c","bg":"#...","accent":"#...","ink":"#..."}`,
 
+      auto_layout: `เขียนข้อความสำหรับภาพโฆษณาจากโจทย์ ถ้ามีภาพแนบ ให้ดูเฉพาะโครงสร้าง layout (จำนวนบล็อก ลำดับชั้น การเปรียบเทียบ) ห้ามนำข้อความ ราคา เบอร์โทร หรือแบรนด์ในภาพมาใช้
+texts = ข้อความไทยสั้น กระชับ ทีละรายการ เรียงจากบนลงล่าง จำนวนใกล้เคียงช่องข้อความใน layout ไม่ต้องรวมข้อความท้ายภาพ
+art = คำอธิบายภาษาอังกฤษสั้น ๆ เรื่องการจัดวาง สี พื้นหลัง โดยระบุว่าข้อความลำดับใดอยู่ตำแหน่งใด`,
       audit: `คุณคือ Senior Thai Proofreader, Brand Compliance Checker และ Performance Ads Reviewer
 ตรวจสอบงานโฆษณาต่อไปนี้ทั้งด้านความถูกต้อง (Auto Proofreader & Fact-Checker) และความแรงในการหยุดนิ้ว (Hook & Scroll-Stop Scorer 1–10)
 
@@ -162,6 +165,7 @@ ${recentHistoryText}
       storyboard: obj(['caption'], {
         scenes: list(obj(['seconds', 'visual', 'action', 'shot', 'script', 'text', 'image_prompt']), 6)
       }),
+      auto_layout: obj([], { texts: list(str), art: str }),
       audit: obj(['proofread_summary', 'hook_verdict'], {
         proofread_ok: { type: 'BOOLEAN' },
         spelling_issues: { type: 'ARRAY', items: obj(['found', 'fix', 'reason']) },
@@ -187,6 +191,7 @@ ${recentHistoryText}
     }[step];
 
     // ถ้ามี GEMINI_API_KEY จะใช้ Gemini ก่อน
+    if (step === 'auto_layout' && !GEMINI_API_KEY) return res.status(500).json({ error: 'โหมดอัตโนมัติต้องตั้ง GEMINI_API_KEY' });
     if (GEMINI_API_KEY) {
       const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
       const call = () => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {

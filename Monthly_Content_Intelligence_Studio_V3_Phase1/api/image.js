@@ -32,7 +32,7 @@ export default async function handler(req, res) {
     if (!allowed.includes(email)) return res.status(403).json({ error: 'บัญชีนี้ไม่มีสิทธิ์สร้างภาพ' });
 
     const { prompt, provider = 'gemini', refs = [], aspect_ratio = '1:1' } = req.body || {};
-    const cleanPrompt = String(prompt || '').trim().slice(0, 4000);
+    const cleanPrompt = String(prompt || '').trim().slice(0, 8000);
     if (!cleanPrompt) return res.status(400).json({ error: 'กรุณาระบุ prompt สำหรับสร้างภาพ' });
 
     const hasGemini = Boolean(GEMINI_API_KEY);
@@ -107,7 +107,10 @@ export default async function handler(req, res) {
     // เลือกลำดับการทำงานตาม provider:
     // 'gemini' (ค่าเริ่มต้น): ใช้ Nano Banana ก่อน -> ถ้าพลาดและมี Cloudflare ค่อย Fallback
     // 'cloudflare': ใช้ Cloudflare ก่อน -> ถ้าโควตาหมด/พลาดและมี Gemini ค่อย Fallback
-    const order = provider === 'cloudflare'
+    // Cloudflare อ่านภาพอ้างอิงไม่ได้ จึงไม่ fallback ไปเมื่อมีเรฟ
+    const useRefs = Array.isArray(refs) && refs.length > 0;
+    if (useRefs && !hasGemini) return res.status(500).json({ error: 'การใช้ภาพอ้างอิงต้องตั้ง GEMINI_API_KEY' });
+    const order = useRefs ? [callGemini] : provider === 'cloudflare'
       ? [hasCF && callCloudflare, hasGemini && callGemini].filter(Boolean)
       : [hasGemini && callGemini, hasCF && callCloudflare].filter(Boolean);
 
