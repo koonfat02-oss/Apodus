@@ -230,6 +230,7 @@
           <input data-f="claudeExtra" placeholder="ข้อมูลปรับแก้เพิ่มเติม (ถ้ามี) เช่น เอาปุ่ม CTA ออก, โทนสีเขียวมรกต, ขยายตัวเลข 0.8%" style="${S.input}">
           <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
             <button type="button" data-claude-copy style="${S.btnCanva}">📋 คัดลอกคำสั่งส่ง Claude</button>
+<button type="button" data-claude-auto style="${S.btn};background:#dc2626">⚡ สร้างใน Claude อัตโนมัติ</button>
             <a href="https://claude.ai/new" target="_blank" rel="noopener" style="${S.btn};text-decoration:none;display:inline-flex;align-items:center">↗ เปิด Claude</a>
             <button type="button" data-claude-edit-copy style="${S.btnGhost}">คัดลอกคำสั่งแก้ไขสั้นๆ</button>
             <button type="button" data-audit-mk style="${S.btnGhost}">🔍 ตรวจคำผิด & คะแนน</button>
@@ -975,6 +976,17 @@
       if (asideEl) asideEl.hidden = asideHidden;
       if (wrapEl) wrapEl.style.gridTemplateColumns = asideHidden ? '1fr' : '';
       $('[data-toggle-aside]').textContent = asideHidden ? 'แสดงข้อมูลงาน (แก้ไขได้)' : 'ซ่อนข้อมูลงาน';
+    };
+  }
+
+  // เปิดแอป Claude พร้อมบรีฟในช่องพิมพ์ (ผู้ใช้กดส่งเอง)
+  if ($('[data-claude-auto]')) {
+    $('[data-claude-auto]').onclick = () => {
+      if (!f('product').trim()) return say('กรุณาใส่หัวข้อ / สินค้าก่อน');
+      const txt = `${buildClaudePrompt(false)}\n\nโหมดอัตโนมัติ: ลงมือสร้างใน Canva จนเสร็จโดยไม่ต้องถามยืนยัน เรื่องสไตล์ให้ตัดสินใจเอง ถ้าลบพื้นหลังภาพไม่ได้ให้วางภาพในกรอบแทน แล้วส่งลิงก์กลับมา`;
+      navigator.clipboard?.writeText(txt).catch(() => {});
+      window.location.href = `claude://claude.ai/new?q=${encodeURIComponent(txt)}`;
+      say('กำลังเปิดแอป Claude — กด Enter เพื่อเริ่มสร้าง (ถ้าแอปไม่เปิด ให้กด "เปิด Claude" แล้ววาง Ctrl+V)');
     };
   }
 
