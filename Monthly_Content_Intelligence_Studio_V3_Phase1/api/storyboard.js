@@ -109,6 +109,12 @@ ${recentHistoryText}
       auto_layout: `เขียนข้อความสำหรับภาพโฆษณาจากโจทย์ ถ้ามีภาพแนบ ให้ดูเฉพาะโครงสร้าง layout (จำนวนบล็อก ลำดับชั้น การเปรียบเทียบ) ห้ามนำข้อความ ราคา เบอร์โทร หรือแบรนด์ในภาพมาใช้
 texts = ข้อความไทยสั้น กระชับ ทีละรายการ เรียงจากบนลงล่าง จำนวนใกล้เคียงช่องข้อความใน layout ไม่ต้องรวมข้อความท้ายภาพ
 art = คำอธิบายภาษาอังกฤษสั้น ๆ เรื่องการจัดวาง สี พื้นหลัง โดยระบุว่าข้อความลำดับใดอยู่ตำแหน่งใด`,
+      compare: `เขียนข้อความภาพเปรียบเทียบสองทางเลือกจากโจทย์ สั้นและกระชับ rows = บรรทัดละ "หัวข้อ | ซ้าย | ขวา" สูงสุด 4 บรรทัด ช่องราคาและหมายเหตุให้เว้นว่างถ้าโจทย์ไม่ได้ให้มา
+layout = "compare" ถ้าเทียบสองทางเลือก หรือ "promo" ถ้าเป็นโปรโมชัน/จุดเด่น (rows 3 บรรทัด "หัวข้อ | รายละเอียด" และ h2 คือข้อเสนอหลัก)
+theme = "concrete" งานก่อสร้าง, "gold" ทอง/การเงินหรู, "fresh" อื่น ๆ
+bgPrompt, leftPrompt, rightPrompt = คำสั่งสร้างภาพภาษาอังกฤษตามสินค้าในโจทย์ (ฉากหลัง, สินค้าซ้ายหรือภาพหลัก, สินค้าขวา) ห้ามมีตัวหนังสือ โปรโมชันให้ rightPrompt ว่าง
+โปรโมชัน: คิดลูกเล่นการตลาดให้ดึงดูดสายตา rows = 3 บรรทัด "คุ้มที่ 1 | สิทธิประโยชน์" ถ้ามีตัวเลขเปอร์เซ็นต์จากโจทย์ให้ใส่ในข้อแรก, brand = ชื่อแบรนด์จากโจทย์, cta = ข้อความปุ่มสั้น ๆ, terms = เงื่อนไขเท่าที่โจทย์ให้
+โปรโมชันทอง: bgPrompt = dark red velvet curtain, flowing gold ribbons, black marble podium at bottom, warm spotlight, bokeh, และ leftPrompt = stack of blank gold bars`,
       audit: `คุณคือ Senior Thai Proofreader, Brand Compliance Checker และ Performance Ads Reviewer
 ตรวจสอบงานโฆษณาต่อไปนี้ทั้งด้านความถูกต้อง (Auto Proofreader & Fact-Checker) และความแรงในการหยุดนิ้ว (Hook & Scroll-Stop Scorer 1–10)
 
@@ -166,6 +172,7 @@ art = คำอธิบายภาษาอังกฤษสั้น ๆ เ
         scenes: list(obj(['seconds', 'visual', 'action', 'shot', 'script', 'text', 'image_prompt']), 6)
       }),
       auto_layout: obj([], { texts: list(str), art: str }),
+      compare: obj(['badge', 'h1', 'h2', 'nameL', 'nameR', 'rows', 'priceL', 'priceR', 'note', 'layout', 'theme', 'bgPrompt', 'leftPrompt', 'rightPrompt', 'brand', 'cta', 'terms']),
       audit: obj(['proofread_summary', 'hook_verdict'], {
         proofread_ok: { type: 'BOOLEAN' },
         spelling_issues: { type: 'ARRAY', items: obj(['found', 'fix', 'reason']) },
