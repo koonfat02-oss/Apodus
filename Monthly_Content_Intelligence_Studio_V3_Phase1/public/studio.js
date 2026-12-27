@@ -75,6 +75,10 @@
     if (!r.ok) throw new Error(data.error);
     let parsed;
     try { parsed = JSON.parse(data.text.replace(/^```(json)?|```$/g, '').trim()); } catch { /* ตรวจด้านล่าง */ }
+    if (body.step === 'audit') {
+      if (!parsed || typeof parsed.hook_score !== 'number') throw new Error('AI ตรวจผลไม่ครบ กรุณากดใหม่อีกครั้ง');
+      return parsed;
+    }
     const key = { import: 'contents', storyboard: 'scenes', recommend: 'goal', mockup: 'headline', art_director: 'variations' }[body.step] || 'ideas';
     if (!parsed?.[key]?.length) throw new Error('AI ตอบไม่ครบ กรุณากดใหม่อีกครั้ง');
     return parsed;
@@ -108,55 +112,251 @@
     document.head.appendChild(el);
   });
 
-  async function readText(file) {
+  function detectThaiBrokenEncoding(text) {
+    const sample = String(text || '');
+    const dupMarks = (sample.match(/[\u0E48-\u0E4B]{2,}|[\u0E31\u0E34-\u0E3A\u0E47]{2,}/g) || []).length;
+    const dupSyll = (sample.match(/([\u0E01-\u0E2E][\u0E31\u0E34-\u0E3A\u0E47-\u0E4E])[\u0E01-\u0E2E]?\1/g) || []).length;
+    return { broken: dupMarks >= 2 || dupSyll >= 3, dupMarks, dupSyll };
+  }
+
+  function boxesOverlap(a, b) {
+    if (!a || !b) return false;
+    const ax2 = a.x + a.cx, ay2 = a.y + a.cy;
+    const bx2 = b.x + b.cx, by2 = b.y + b.cy;
+    const ix = Math.max(0, Math.min(ax2, bx2) - Math.max(a.x, b.x));
+    const iy = Math.max(0, Math.min(ay2, by2) - Math.max(a.y, b.y));
+    const inter = ix * iy;
+    if (inter <= 0) return false;
+    const minArea = Math.min(Math.max(1, a.cx * a.cy), Math.max(1, b.cx * b.cy));
+    return (inter / minArea) >= 0.45;
+  }
+
+  async function readFileWithAudit(file) {
     const ext = file.name.split('.').pop().toLowerCase();
+    const issues = [];
+    const seenCT = new Map();
+    const seenLongText = new Map();
+    let hiddenSkipped = 0;
+
     if (ext === 'pptx') {
       await lib('JSZip', 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js');
       const zip = await window.JSZip.loadAsync(file);
       const num = (n) => Number(n.match(/\d+/)[0]);
       const names = Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a, b) => num(a) - num(b));
-      const pages = await Promise.all(names.map(async (n, i) => {
-        const xml = new DOMParser().parseFromString(await zip.file(n).async('string'), 'text/xml');
-        return `[สไลด์ ${i + 1}] ` + [...xml.getElementsByTagName('a:p')].map((q) => [...q.getElementsByTagName('a:t')].map((t) => t.textContent).join('')).filter(Boolean).join(' | ');
-      }));
-      return pages.join('\n');
+      const pages = [];
+
+      for (let i = 0; i < names.length; i++) {
+        const xml = new DOMParser().parseFromString(await zip.file(names[i]).async('string'), 'text/xml');
+        const spTree = xml.getElementsByTagName('p:spTree')[0];
+        const blocks = [];
+
+        if (spTree) {
+          [...spTree.children].forEach((el, zIdx) => {
+            const tag = el.tagName || '';
+            if (!tag.endsWith(':sp') && !tag.endsWith(':grpSp')) return;
+            const txt = [...el.getElementsByTagName('a:p')]
+              .map((q) => [...q.getElementsByTagName('a:t')].map((t) => t.textContent).join(''))
+              .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+            if (!txt) return;
+            const off = el.getElementsByTagName('a:off')[0];
+            const extEl = el.getElementsByTagName('a:ext')[0];
+            const box = (off && extEl) ? {
+              x: Number(off.getAttribute('x') || 0),
+              y: Number(off.getAttribute('y') || 0),
+              cx: Number(extEl.getAttribute('cx') || 0),
+              cy: Number(extEl.getAttribute('cy') || 0)
+            } : null;
+            blocks.push({ zIdx, txt, box, hidden: false });
+          });
+
+          // ตรวจหากล่องข้อความที่ซ้อนทับกัน (อยู่เลเยอร์หลังและโดนทับเกิน 45%)
+          for (let a = 0; a < blocks.length; a++) {
+            for (let b = a + 1; b < blocks.length; b++) {
+              if (boxesOverlap(blocks[a].box, blocks[b].box)) {
+                const sameSpotText = blocks[a].txt.length >= 8 && blocks[b].txt.length >= 8 && blocks[a].txt !== blocks[b].txt;
+                if (sameSpotText) {
+                  blocks[a].hidden = true;
+                  hiddenSkipped++;
+                  issues.push({
+                    level: 'warn',
+                    msg: `สไลด์ ${i + 1}: พบกล่องข้อความซ้อน/ซ่อนอยู่ข้างหลัง — "${blocks[a].txt.slice(0, 48)}${blocks[a].txt.length > 48 ? '…' : ''}" (ระบบข้ามให้อัตโนมัติ)`
+                  });
+                  break;
+                }
+              }
+            }
+          }
+        }
+
+        const kept = blocks.filter((b) => !b.hidden);
+        // จัดกลุ่มข้อความตามแกน X (คอลัมน์) + เรียงจากบนลงล่าง เพื่อให้ AI ไม่สลับวันที่/Format ข้ามการ์ด
+        const contentCols = kept.filter((b) => b.box && b.box.x > 1600000);
+        const colBuckets = [];
+        contentCols.sort((a, b) => a.box.x - b.box.x).forEach((b) => {
+          let bucket = colBuckets.find((c) => Math.abs(c.x - b.box.x) < 1200000);
+          if (!bucket) { bucket = { x: b.box.x, items: [] }; colBuckets.push(bucket); }
+          bucket.items.push(b);
+        });
+        let slideText = '';
+        if (colBuckets.length >= 2) {
+          slideText = colBuckets.map((col, ci) => {
+            col.items.sort((a, b) => (a.box?.y || 0) - (b.box?.y || 0));
+            return `[คอลัมน์ ${ci + 1}] ` + col.items.map((it) => it.txt).join(' | ');
+          }).join('\n');
+        } else {
+          slideText = kept.map((b) => b.txt).join(' | ');
+        }
+
+        // ตรวจจับเลขรหัสซ้ำ เช่น CT.2 โผล่ซ้ำ
+        (slideText.match(/\bCT\.\d+\b/gi) || []).forEach((code) => {
+          const k = code.toUpperCase();
+          if (seenCT.has(k)) {
+            issues.push({ level: 'error', msg: `รหัส ${k} ซ้ำกัน (สไลด์ ${seenCT.get(k)} และสไลด์ ${i + 1})` });
+          } else {
+            seenCT.set(k, i + 1);
+          }
+        });
+
+        // ตรวจข้อความยาวที่ซ้ำกันข้ามสไลด์
+        kept.forEach((b) => {
+          if (b.txt.length >= 35) {
+            const sig = b.txt.toLowerCase();
+            if (seenLongText.has(sig) && seenLongText.get(sig) !== i + 1) {
+              issues.push({ level: 'warn', msg: `ข้อความซ้ำข้ามสไลด์ ${seenLongText.get(sig)} ↔ ${i + 1}: "${b.txt.slice(0, 42)}…"` });
+            } else {
+              seenLongText.set(sig, i + 1);
+            }
+          }
+        });
+
+        pages.push(`[สไลด์ ${i + 1}] ${slideText}`);
+      }
+
+      // ตรวจลำดับเลข CT.x ที่ขาดหาย
+      const ctNums = [...seenCT.keys()].map((k) => Number(k.split('.')[1])).sort((a, b) => a - b);
+      if (ctNums.length >= 2) {
+        const missing = [];
+        for (let n = ctNums[0]; n <= ctNums[ctNums.length - 1]; n++) {
+          if (!ctNums.includes(n)) missing.push(`CT.${n}`);
+        }
+        if (missing.length) {
+          issues.push({ level: 'warn', msg: `ลำดับรหัสกระโดด/หายไป: ${missing.join(', ')}` });
+        }
+      }
+
+      return { text: pages.join('\n'), issues, ext, hiddenSkipped };
     }
+
     if (ext === 'pdf') {
       await lib('pdfjsLib', 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js');
       window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
       const pdfDoc = await window.pdfjsLib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
       let all = '', blank = 0;
+      const pageImages = [];
+      const maxVisionPages = Math.min(pdfDoc.numPages, 12);
       for (let i = 1; i <= pdfDoc.numPages; i++) {
-        const text = (await (await pdfDoc.getPage(i)).getTextContent()).items.map((x) => x.str).join(' ').trim();
+        const page = await pdfDoc.getPage(i);
+        const text = (await page.getTextContent()).items.map((x) => x.str).join(' ').trim();
         if (text.length < 20) blank++;
+        (text.match(/\bCT\.\d+\b/gi) || []).forEach((code) => {
+          const k = code.toUpperCase();
+          if (seenCT.has(k)) {
+            issues.push({ level: 'error', msg: `รหัส ${k} ซ้ำกัน (หน้า ${seenCT.get(k)} และหน้า ${i})` });
+          } else {
+            seenCT.set(k, i);
+          }
+        });
+        // แปลงหน้า PDF เป็นภาพ JPEG ส่งให้ Gemini Vision อ่านด้วยตา (แก้ปัญหาสระเพี้ยน/กล่องซ่อน/สลับคอลัมน์)
+        if (i <= maxVisionPages) {
+          try {
+            const vp = page.getViewport({ scale: 1.35 });
+            const cv = document.createElement('canvas');
+            cv.width = vp.width;
+            cv.height = vp.height;
+            await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+            pageImages.push(cv.toDataURL('image/jpeg', 0.78).split(',')[1]);
+          } catch { /* fallback ไปใช้ข้อความ */ }
+        }
         all += `[หน้า ${i}] ${text}\n`;
       }
-      if (blank) all += `(มี ${blank} หน้าที่แทบไม่มีข้อความ อาจเป็นรูป ยังอ่านไม่ได้)`;
-      return all;
+      if (pageImages.length) {
+        issues.push({
+          level: 'info',
+          msg: `👁 เปิดโหมด Gemini Vision อ่านจากภาพจริง ${pageImages.length} หน้า (ป้องกันสระไทยเพี้ยนและสลับคอลัมน์)`
+        });
+      }
+      if (pdfDoc.numPages > maxVisionPages) {
+        issues.push({ level: 'warn', msg: `PDF มี ${pdfDoc.numPages} หน้า Gemini Vision อ่านภาพเฉพาะ ${maxVisionPages} หน้าแรก` });
+      }
+      if (blank && !pageImages.length) {
+        issues.push({ level: 'warn', msg: `มี ${blank} หน้าที่แทบไม่มีข้อความ (อาจเป็นไฟล์ภาพ) ตัวอ่านข้อความอาจอ่านไม่ครบ` });
+      }
+      const enc = detectThaiBrokenEncoding(all);
+      if (enc.broken) {
+        issues.push({
+          level: pageImages.length ? 'warn' : 'error',
+          msg: pageImages.length
+            ? `ชั้นข้อความ PDF มีสระไทยซ้อน (${enc.dupSyll} จุด) แต่ระบบสลับไปอ่านจากภาพด้วย Gemini Vision ให้แล้ว`
+            : `ตรวจพบฟอนต์ภาษาไทยเพี้ยน/สระซ้อนในชั้นข้อความของ PDF (${enc.dupSyll} จุด) — แนะนำให้ Import ด้วยไฟล์ .pptx ต้นฉบับแทน`
+        });
+      }
+      return { text: all, issues, ext, hiddenSkipped: 0, pageImages };
     }
-    return file.text();
+
+    const plain = await file.text();
+    const enc = detectThaiBrokenEncoding(plain);
+    if (enc.broken) {
+      issues.push({ level: 'warn', msg: 'พบสระ/วรรณยุกต์ภาษาไทยซ้อนผิดปกติในไฟล์ข้อความ' });
+    }
+    return { text: plain, issues, ext, hiddenSkipped: 0 };
   }
 
   $('[data-import]').onchange = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
     const area = $('[data-projects]');
-    area.innerHTML = 'กำลังอ่านและตรวจสอบรายการในไฟล์...';
+    area.innerHTML = 'กำลังอ่านและตรวจสอบบั๊คในไฟล์...';
     try {
-      const full = await readText(file);
-      const d = await ask({ step: 'import', brand: file.name, doc: full.slice(0, 60000) });
+      const audit = await readFileWithAudit(file);
+      const full = audit.text;
+      const d = await ask({
+        step: 'import',
+        brand: file.name,
+        doc: audit.pageImages?.length ? '(แนบภาพหน้า PDF ให้ Gemini Vision อ่านโดยตรงแล้ว — ยึดตามภาพเป็นหลัก)' : full.slice(0, 60000),
+        refs: audit.pageImages?.length ? audit.pageImages : undefined
+      });
+
       // กรองรายการซ้ำหรือรายการว่างออกเพื่อป้องกันนับเกิน
       const seen = new Set();
+      let dupDropped = 0;
       const contents = (d.contents || []).filter((c) => {
         const title = String(c.title || '').trim();
         if (!title || title === '-') return false;
         const sig = `${title.toLowerCase()}|${String(c.date || '').trim()}|${String(c.format || '').trim().toLowerCase()}`;
-        if (seen.has(sig)) return false;
+        if (seen.has(sig)) {
+          dupDropped++;
+          return false;
+        }
         seen.add(sig);
         return true;
       });
-      const notes = [full.length > 60000 ? 'ไฟล์ยาว AI อ่านเฉพาะช่วงต้น' : '', (full.match(/\(มี \d+ หน้าที่.*\)/) || [''])[0]].join(' ');
-      area.innerHTML = `<p>${esc(d.summary)} ${esc(notes)}</p>
+      if (dupDropped) {
+        audit.issues.push({ level: 'warn', msg: `กรองรายการหัวข้อซ้ำออกให้อัตโนมัติ ${dupDropped} รายการ` });
+      }
+      if (full.length > 60000) {
+        audit.issues.push({ level: 'warn', msg: 'ไฟล์ยาวเกิน 60,000 ตัวอักษร AI อ่านเฉพาะช่วงต้น' });
+      }
+
+      const hasError = audit.issues.some((x) => x.level === 'error');
+      const healthHtml = audit.issues.length
+        ? `<div style="padding:10px 12px;margin:6px 0;background:${hasError ? '#fef2f2' : '#fffbeb'};border:1px solid ${hasError ? '#ef4444' : '#f59e0b'};border-radius:8px;font-size:13px">
+            <b>${hasError ? '⚠️ พบจุดผิดปกติในไฟล์' : '🔎 ตรวจพบข้อสังเกตในไฟล์'} (${audit.issues.length} จุด):</b>
+            <ul style="margin:6px 0 0 18px;padding:0">${audit.issues.map((x) => `<li>${esc(x.msg)}</li>`).join('')}</ul>
+          </div>`
+        : `<div style="padding:8px 10px;margin:6px 0;background:#ecfdf5;border:1px solid #10b981;border-radius:8px;font-size:13px">✅ <b>ตรวจสุขภาพไฟล์ผ่าน:</b> ไม่พบกล่องซ้อน รหัสซ้ำ หรือข้อความเพี้ยน</div>`;
+
+      area.innerHTML = `<p>${esc(d.summary)}</p>
+        ${healthHtml}
         <p style="padding:8px 10px;background:#ecfeff;border:1px solid #06b6d4;border-radius:8px"><b>นำเข้าสำเร็จ: ${contents.length} คอนเทนต์</b> (Static/Album → Mockup · Reel/วิดีโอ → Storyboard)</p>` +
         contents.map((c, i) => {
           const mockOnly = isMockupFormat(c.format);
@@ -237,7 +437,12 @@
       <label>ชื่อเอเจนซี่<input data-meta="agency" value="${esc(meta.agency)}" style="${css}"></label>
       <label>วันที่โพสต์<input data-meta="date" value="${esc(meta.date)}" placeholder="05.01.2570" style="${css}"></label>
       <label>โลโก้ <input type="file" accept="image/png,image/jpeg" data-logo></label>
-      <label>แคปชัน (Caption)<textarea rows="4" data-caption style="${css}">${esc(caption)}</textarea></label>` +
+      <label>แคปชัน (Caption)<textarea rows="4" data-caption style="${css}">${esc(caption)}</textarea></label>
+      <div style="margin:8px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button type="button" data-audit-sb style="${btnMock}">🔍 ตรวจคำผิด & ให้คะแนน Hook (1–10)</button>
+        <small style="color:#64748b">ใช้ GEMINI_API_KEY เดิม (ฟรี)</small>
+      </div>
+      <div data-audit-sb-out></div>` +
       scenes.map((s, i) => `<fieldset style="border:1px solid #cbd5e1;border-radius:10px;margin-bottom:8px">
         <legend>ฉากที่ ${i + 1} (${esc(s.seconds)} วินาที)</legend>
         <input type="file" accept="image/png,image/jpeg" data-img="${i}">
@@ -248,6 +453,36 @@
         ${[['visual', 'ภาพในเฟรม (Visual / Frame)'], ['action', 'รายละเอียดเหตุการณ์ (Action)'], ['shot', 'ระยะภาพและมุมกล้อง (Shot / Camera Angle)'], ['script', 'บทพูด / เสียงบรรยาย (Dialogue / Voiceover)'], ['text', 'ข้อความบนหน้าจอ (On-screen Text)'], ['seconds', 'ระยะเวลา (วินาที)']].map(([k, n]) => `<label>${n}<textarea rows="2" data-i="${i}" data-k="${k}" style="${css}">${esc(s[k])}</textarea></label>`).join('')}
       </fieldset>`).join('') + `<button data-pptx style="${btn}">บันทึก PPTX</button> <button data-pdf style="${btn}">บันทึก PDF</button>`;
 
+    const auditBtn = box.querySelector('[data-audit-sb]');
+    if (auditBtn) {
+      auditBtn.onclick = () => run(auditBtn, async () => {
+        const out = box.querySelector('[data-audit-sb-out]');
+        const scriptText = scenes.map((s, i) => `ฉาก ${i + 1} (${s.seconds}วิ): ${s.text || ''} | บทพูด: ${s.script || ''}`).join('\n');
+        const res = await ask({
+          step: 'audit',
+          brand: input.brand || 'แบรนด์',
+          displayBrand: input.brand || '',
+          goal: input.goal || '',
+          type: input.type || 'Reel',
+          headline: idea.title || '',
+          sub: $('[data-caption]')?.value || '',
+          scriptText
+        });
+        const scoreColor = res.hook_score >= 8 ? '#059669' : res.hook_score >= 6 ? '#d97706' : '#dc2626';
+        const bd = res.score_breakdown || {};
+        out.innerHTML = `<div style="margin:6px 0 12px;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;font-size:13px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <b>${res.proofread_ok ? '✅ ไม่พบคำผิดร้ายแรง' : '⚠️ พบจุดควรแก้คำ/ข้อมูล'} — ${esc(res.proofread_summary)}</b>
+            <span style="padding:4px 10px;border-radius:999px;background:${scoreColor};color:#fff;font-weight:700">Hook ${res.hook_score}/10</span>
+          </div>
+          <div style="margin:6px 0;color:#334155">${esc(res.hook_verdict)} · ความน่าสนใจ ${bd.curiosity ?? '-'}/10 · ชัดเจน ${bd.clarity ?? '-'}/10 · ประโยชน์ ${bd.benefit ?? '-'}/10 · หยุดนิ้ว ${bd.thumb_stop ?? '-'}/10</div>
+          ${(res.spelling_issues || []).length ? `<div style="margin-top:6px"><b>จุดคำผิด/ภาษา:</b><ul style="margin:4px 0 0 18px">${res.spelling_issues.map((x) => `<li><code>${esc(x.found)}</code> → <b>${esc(x.fix)}</b> (${esc(x.reason)})</li>`).join('')}</ul></div>` : ''}
+          ${(res.fact_warnings || []).length ? `<div style="margin-top:6px;color:#b45309"><b>คำเตือนตัวเลข/ข้อเท็จจริง:</b><ul style="margin:4px 0 0 18px">${res.fact_warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
+          ${(res.improvements || []).length ? `<div style="margin-top:6px"><b>แนะนำปรับให้แรงขึ้น:</b><ul style="margin:4px 0 0 18px">${res.improvements.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
+          ${(res.better_headlines || []).length ? `<div style="margin-top:8px"><b>ตัวอย่าง Hook/พาดหัวที่คมกว่า:</b> ${res.better_headlines.map((h) => `<span style="display:inline-block;margin:2px 4px 2px 0;padding:3px 8px;border:1px solid #cbd5e1;border-radius:6px;background:#fff">${esc(h)}</span>`).join('')}</div>` : ''}
+        </div>`;
+      });
+    }
     box.querySelectorAll('[data-k]').forEach((t) => { t.oninput = () => { scenes[t.dataset.i][t.dataset.k] = t.value; }; });
     box.querySelectorAll('[data-img]').forEach((f) => {
       f.onchange = () => {

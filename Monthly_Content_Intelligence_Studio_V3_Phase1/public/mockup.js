@@ -224,6 +224,7 @@
               </select>
             </label>
             <button type="button" data-make style="${S.btn}">✨ สร้าง Mockup</button>
+            <button type="button" data-audit-mk style="${S.btnGhost}">🔍 ตรวจคำผิด & คะแนน</button>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button type="button" data-toggle-canvas style="${S.btnGhost}">Canvas ลากวาง</button>
@@ -233,6 +234,7 @@
         </div>
 
         <p role="status" data-status style="margin:0;font-size:13px;font-weight:600;color:#6d28d9;min-height:18px"></p>
+        <div data-audit-mk-out hidden></div>
 
         <div data-grid style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
           <div class="mk-card" style="text-align:center;color:#94a3b8;padding:36px 12px">กรอกข้อมูลทางซ้ายแล้วกด <b>"✨ สร้าง Mockup"</b><br><small>ระบบจะไม่สร้างภาพอัตโนมัติเพื่อประหยัด Token</small></div>
@@ -786,4 +788,60 @@
       await deck.writeFile({ fileName: 'mockup.pptx' });
     } catch (e) { say(e.message); }
   };
+
+  // Auto Proofreader & Fact-Checker + Hook & Scroll-Stop Scorer (ใช้ GEMINI_API_KEY เดิม)
+  if ($('[data-audit-mk]')) {
+    $('[data-audit-mk]').onclick = async () => {
+      const btnAudit = $('[data-audit-mk]');
+      const out = $('[data-audit-mk-out]');
+      const brandVal = f('displayBrand') || f('brand') || 'แบรนด์';
+      const headVal = f('headline') || f('topic') || '';
+      if (!headVal && !f('benefits') && !f('need')) {
+        say('กรุณากรอกพาดหัวหรือรายละเอียดก่อนกดตรวจ');
+        return;
+      }
+      btnAudit.disabled = true;
+      say('กำลังตรวจคำผิด ตัวเลขโปร และให้คะแนนหยุดนิ้ว...');
+      try {
+        const res = await window.studioAI({
+          step: 'audit',
+          brand: brandVal,
+          displayBrand: brandVal,
+          campaignInternal: f('campaignInternal') || '',
+          goal: f('goal') || '',
+          type: 'Static/Album Mockup',
+          headline: headVal,
+          sub: f('sub') || '',
+          benefits: f('benefits') || '',
+          need: f('need') || '',
+          price: f('price') || '',
+          cta: f('cta') || ''
+        });
+        const scoreColor = res.hook_score >= 8 ? '#059669' : res.hook_score >= 6 ? '#d97706' : '#dc2626';
+        const bd = res.score_breakdown || {};
+        out.hidden = false;
+        out.innerHTML = `<div class="mk-card" style="border-color:${scoreColor};background:#f8fafc;font-size:13px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <b>${res.proofread_ok ? '✅ ไม่พบคำผิดร้ายแรง' : '⚠️ พบจุดควรแก้คำ/ข้อมูล'} — ${esc(res.proofread_summary)}</b>
+            <span style="padding:4px 10px;border-radius:999px;background:${scoreColor};color:#fff;font-weight:700">Scroll-Stop ${res.hook_score}/10</span>
+          </div>
+          <div style="margin:6px 0;color:#334155">${esc(res.hook_verdict)} · อยากรู้ ${bd.curiosity ?? '-'}/10 · ชัดเจน ${bd.clarity ?? '-'}/10 · ประโยชน์ ${bd.benefit ?? '-'}/10 · หยุดนิ้ว ${bd.thumb_stop ?? '-'}/10</div>
+          ${(res.spelling_issues || []).length ? `<div style="margin-top:6px"><b>จุดคำผิด/ภาษา:</b><ul style="margin:4px 0 0 18px">${res.spelling_issues.map((x) => `<li><code>${esc(x.found)}</code> → <b>${esc(x.fix)}</b> (${esc(x.reason)})</li>`).join('')}</ul></div>` : ''}
+          ${(res.fact_warnings || []).length ? `<div style="margin-top:6px;color:#b45309"><b>คำเตือนตัวเลข/รหัสภายใน:</b><ul style="margin:4px 0 0 18px">${res.fact_warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
+          ${(res.improvements || []).length ? `<div style="margin-top:6px"><b>คำแนะนำปรับแก้:</b><ul style="margin:4px 0 0 18px">${res.improvements.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
+          ${(res.better_headlines || []).length ? `<div style="margin-top:8px"><b>กดเพื่อแทนที่พาดหัวทันที:</b><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${res.better_headlines.map((h) => `<button type="button" data-use-hl="${esc(h)}" style="padding:5px 9px;border:1px solid #7c3aed;border-radius:8px;background:#fff;color:#6d28d9;cursor:pointer;font-size:12px">ใช้: ${esc(h)}</button>`).join('')}</div></div>` : ''}
+        </div>`;
+        out.querySelectorAll('[data-use-hl]').forEach((b) => {
+          b.onclick = () => {
+            const hlEl = $('[data-f="headline"]') || $('[data-f="topic"]');
+            if (hlEl) { hlEl.value = b.dataset.useHl; say('เปลี่ยนพาดหัวเรียบร้อย กดตรวจซ้ำหรือสร้าง Mockup ได้เลย'); }
+          };
+        });
+        say('');
+      } catch (err) {
+        say(err.message || 'ตรวจไม่สำเร็จ กรุณาลองใหม่');
+      }
+      btnAudit.disabled = false;
+    };
+  }
 })();
