@@ -72,6 +72,7 @@ export default async function handler(req, res) {
 - สไตล์ที่ผู้ใช้เลือก: ${clean(b.concept || 'Auto')}
 - โครงวางที่ผู้ใช้เลือก: ${clean(b.layout || 'Auto')}
 - สัดส่วนภาพ (Aspect Ratio): ${clean(b.ratio || '1:1')}
+- Element / ลูกเล่นที่ผู้ใช้เลือกให้ใส่ในภาพ: ${Array.isArray(b.elements) && b.elements.length ? b.elements.map((e) => clean(e, 100)).join(', ') : 'ให้ AI เลือกเองให้เข้ากับ Objective'}
 - คำสั่งแก้ไขเพิ่มเติม (ถ้ามี): ${clean(b.edit)}
 - ประวัติสไตล์ที่เพิ่งใช้ไปล่าสุด (ห้ามออกแบบซ้ำชุดเดิม):
 ${recentHistoryText}

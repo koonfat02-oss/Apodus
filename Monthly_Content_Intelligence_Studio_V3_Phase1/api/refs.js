@@ -1,31 +1,89 @@
-// ค้นภาพอ้างอิงจริงจาก Unsplash
+// ค้นภาพอ้างอิงจริงจาก Unsplash, Pixabay และ Pinterest API v5 (ถ้าตั้ง Token ไว้)
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  const { SUPABASE_URL, SUPABASE_ANON_KEY, ALLOWED_EMAILS, UNSPLASH_ACCESS_KEY, PIXABAY_API_KEY } = process.env;
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !ALLOWED_EMAILS || !(UNSPLASH_ACCESS_KEY || PIXABAY_API_KEY)) return res.status(500).json({ error: 'ยังไม่ได้ตั้ง UNSPLASH_ACCESS_KEY / PIXABAY_API_KEY หรือตัวแปรอื่น' });
+  const {
+    SUPABASE_URL,
+    SUPABASE_ANON_KEY,
+    ALLOWED_EMAILS,
+    UNSPLASH_ACCESS_KEY,
+    PIXABAY_API_KEY,
+    PINTEREST_ACCESS_TOKEN
+  } = process.env;
+
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !ALLOWED_EMAILS || !(UNSPLASH_ACCESS_KEY || PIXABAY_API_KEY || PINTEREST_ACCESS_TOKEN)) {
+    return res.status(500).json({ error: 'ยังไม่ได้ตั้ง UNSPLASH_ACCESS_KEY / PIXABAY_API_KEY / PINTEREST_ACCESS_TOKEN หรือตัวแปรอื่น' });
+  }
+
   try {
-    const who = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: SUPABASE_ANON_KEY, Authorization: req.headers.authorization || '' } });
+    const who = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: req.headers.authorization || '' }
+    });
     if (!who.ok) return res.status(401).json({ error: 'กรุณาเข้าสู่ระบบใหม่' });
     const email = ((await who.json()).email || '').toLowerCase();
-    if (!ALLOWED_EMAILS.split(',').map((e) => e.trim().toLowerCase()).includes(email)) return res.status(403).json({ error: 'บัญชีนี้ไม่มีสิทธิ์' });
-    const q = encodeURIComponent(String(req.query.q || '').slice(0, 100));
-    const [unsplash, pixabay] = await Promise.all([
+    if (!ALLOWED_EMAILS.split(',').map((e) => e.trim().toLowerCase()).includes(email)) {
+      return res.status(403).json({ error: 'บัญชีนี้ไม่มีสิทธิ์' });
+    }
+
+    const rawQ = String(req.query.q || '').slice(0, 100).trim();
+    const q = encodeURIComponent(rawQ);
+    const [pinterest, unsplash, pixabay] = await Promise.all([
+      PINTEREST_ACCESS_TOKEN ? fromPinterest(rawQ, PINTEREST_ACCESS_TOKEN).catch(() => null) : null,
       UNSPLASH_ACCESS_KEY ? fromUnsplash(q, UNSPLASH_ACCESS_KEY).catch(() => null) : null,
       PIXABAY_API_KEY ? fromPixabay(q, PIXABAY_API_KEY).catch(() => null) : null
     ]);
-    if (!unsplash && !pixabay) return res.status(502).json({ error: 'ค้นภาพไม่สำเร็จ ตรวจ key หรือโควตา' });
+
+    if (!pinterest && !unsplash && !pixabay) {
+      return res.status(502).json({ error: 'ค้นภาพไม่สำเร็จ ตรวจ API key หรือโควตา' });
+    }
+
     const photos = [];
-    for (let n = 0; n < 9; n++) for (const list of [unsplash, pixabay]) if (list?.[n]) photos.push(list[n]);
-    return res.status(200).json({ photos });
+    for (let n = 0; n < 9; n++) {
+      for (const list of [pinterest, unsplash, pixabay]) {
+        if (list?.[n]) photos.push(list[n]);
+      }
+    }
+    return res.status(200).json({
+      photos,
+      sources: {
+        pinterest: Boolean(pinterest?.length),
+        unsplash: Boolean(unsplash?.length),
+        pixabay: Boolean(pixabay?.length)
+      }
+    });
   } catch {
     return res.status(502).json({ error: 'ติดต่อบริการค้นภาพไม่ได้' });
   }
 }
 
+// Pinterest API v5 (ต้องตั้ง PINTEREST_ACCESS_TOKEN ใน Vercel; ค้นจาก pins ในบัญชี/endpoint ที่ได้รับสิทธิ์)
+async function fromPinterest(rawQ, token) {
+  const r = await fetch(`https://api.pinterest.com/v5/search/pins?query=${encodeURIComponent(rawQ)}&page_size=9`, {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  if (!r.ok) throw new Error('pinterest');
+  const data = await r.json();
+  return (data.items || []).map((p) => {
+    const imgs = p.media?.images || {};
+    const pick = imgs['400x300'] || imgs['600x'] || imgs['1200x'] || Object.values(imgs)[0];
+    if (!pick?.url) return null;
+    return {
+      src: pick.url,
+      url: p.link || `https://www.pinterest.com/pin/${p.id}/`,
+      by: `${p.title || 'Pin'} / Pinterest`
+    };
+  }).filter(Boolean);
+}
+
 async function fromUnsplash(q, key) {
-  const r = await fetch(`https://api.unsplash.com/search/photos?query=${q}&per_page=9`, { headers: { Authorization: `Client-ID ${key}` } });
+  const r = await fetch(`https://api.unsplash.com/search/photos?query=${q}&per_page=9`, {
+    headers: { Authorization: `Client-ID ${key}` }
+  });
   if (!r.ok) throw new Error('unsplash');
-  return (await r.json()).results.map((p) => ({ src: p.urls.small, url: `${p.links.html}?utm_source=content_studio&utm_medium=referral`, by: `${p.user.name} / Unsplash` }));
+  return (await r.json()).results.map((p) => ({
+    src: p.urls.small,
+    url: `${p.links.html}?utm_source=content_studio&utm_medium=referral`,
+    by: `${p.user.name} / Unsplash`
+  }));
 }
 
 // Pixabay กำหนดให้แคชผล 24 ชั่วโมง และไม่ให้ลิงก์รูปตรง จึงดาวน์โหลดที่เซิร์ฟเวอร์
