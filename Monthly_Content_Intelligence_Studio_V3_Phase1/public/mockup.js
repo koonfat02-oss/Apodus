@@ -1,6 +1,7 @@
 // Mockup: วางเนื้อหา แล้วให้ AI วิเคราะห์ หาภาพอ้างอิง และออกแบบหลายแนวในครั้งเดียว
 // AI สร้างเฉพาะภาพ ส่วนข้อความไทยวางด้วย compose.js จึงสะกดตรงและแก้ได้ทุกชิ้น
-(() => {
+// สร้างได้หลายชุด: ชุดหนึ่งอยู่บนหน้า Mockup อีกชุดทำงานเบื้องหลังให้โหมดอัตโนมัติ (autopilot.js)
+window.createMockup = (onPage) => {
   const C = window.Compose;
   const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const HISTORY_KEY = 'studio_mockup_recent_styles_v1';
@@ -74,12 +75,13 @@
         </details>
         <details data-fb-box><summary>ดูตัวอย่างในฟีด Facebook</summary><div class="mk-fb"><div class="mk-fb-top"><i data-fb-avatar></i><span><b data-fb-name></b><small>เมื่อสักครู่</small></span></div><p data-fb-cap></p><img data-fb-img alt=""></div></details>
     </section>`;
-  window.mountTool('mockup', box, () => drawUsed());
+  if (onPage) window.mountTool('mockup', box, () => drawUsed());
 
   const $ = (q) => box.querySelector(q);
   const el = (n) => $(`[data-f="${n}"]`);
   const f = (n) => (el(n)?.value || '').trim();
-  const say = (t) => { $('[data-status]').textContent = t; };
+  let onSay = null;
+  const say = (t) => { $('[data-status]').textContent = t; onSay?.(t); };
   const canvas = $('[data-canvas]');
   const files = {};
   const typed = new Set(); // ช่องที่ผู้ใช้พิมพ์เอง AI จะไม่เขียนทับ
@@ -103,7 +105,7 @@
     files.logo = b.logo ? [await loadImg(b.logo).catch(() => null)].filter(Boolean) : [];
     if (cur()) refresh();
   };
-  applyBrand();
+  const brandReady = applyBrand();
   window.addEventListener('brandsaved', applyBrand);
   $('[data-load-kit]').onclick = async () => { await applyBrand(); say(`ใช้ข้อมูลของแบรนด์ ${window.Brands.active().name} แล้ว`); };
   $('[data-save-kit]').onclick = () => {
@@ -158,15 +160,15 @@
     brief = d; briefOf = content;
   }
 
-  async function findRefs() {
+  async function findRefs({ board = true, words = 2 } = {}) {
     await window.Refs.ready;
-    const mine = window.Refs.chosen();
+    const mine = board ? window.Refs.chosen() : [];
     const topic = [f('product'), f('headline'), f('sub')].filter(Boolean).join(' ');
     if (mine.length) { refs = mine; refLook = mine.map((r) => r.why).filter(Boolean).join(' / '); return ''; }
     refs = []; refLook = '';
     if (!$('[data-web-refs]').checked) return '';
     try {
-      const { photos, note } = await window.Refs.search((brief?.search_words || topic).split(',').map((w) => w.trim()).filter(Boolean));
+      const { photos, note } = await window.Refs.search((brief?.search_words || topic).split(',').map((w) => w.trim()).filter(Boolean), words);
       if (!photos.length) return 'ค้นไม่พบภาพอ้างอิง จึงออกแบบจากเนื้อหาอย่างเดียว';
       say('กำลังดูภาพที่ค้นมาและเลือกภาพที่เข้ากับงาน');
       const got = await window.Refs.pick(photos, { topic, insight: brief?.insight });
@@ -202,10 +204,10 @@
     ].filter(Boolean).join(' '), scene ? files.product : []);
   }
 
-  const spec = (v, layout = v.layout) => ({ layout, ratio: f('ratio'), font: v.font, colors: v.colors, copy: { ...v.copy, points: v.copy.points.split('\n').map((s) => s.trim()).filter(Boolean) }, photo: v.photo, logo: files.logo?.[0], products: productMode() === 'cut' ? files.product : [] });
+  const spec = (v, layout = v.layout, ratio = f('ratio')) => ({ layout, ratio, font: v.font, colors: v.colors, copy: { ...v.copy, points: v.copy.points.split('\n').map((s) => s.trim()).filter(Boolean) }, photo: v.photo, logo: files.logo?.[0], products: productMode() === 'cut' ? files.product : [] });
   // ชิ้นที่อยู่กลุ่มเดียวกันย้ายพร้อมกัน จำระยะที่ลากไว้ แม้แก้ข้อความแล้ววางใหม่
   const moveKey = (list, it) => (it.g ? list.find((x) => x.g === it.g && x.key)?.key : it.key) || '';
-  const compose = (v) => { const list = C.build(spec(v)); list.forEach((it) => { const m = !it.fixed && v.moves[moveKey(list, it)]; if (m) { it.x += m[0]; it.y += m[1]; } }); return list; };
+  const compose = (v, ratio) => { const list = C.build(spec(v, v.layout, ratio)); list.forEach((it) => { const m = !it.fixed && v.moves[moveKey(list, it)]; if (m) { it.x += m[0]; it.y += m[1]; } }); return list; };
 
   async function design(edit = '') {
     const b = window.Brands.active(), lock = $('[data-lock]').checked;
@@ -282,6 +284,7 @@
   let thumbTimer;
   function drawThumbs() {
     const v = cur();
+    if (!v || !box.isConnected) return;
     $('[data-layouts]').innerHTML = Object.entries(C.LAYOUTS).map(([id, name]) => `<button type="button" data-layout="${id}" aria-pressed="${id === v.layout}"><canvas></canvas>${name}</button>`).join('');
     $('[data-layouts]').querySelectorAll('button').forEach((b) => {
       C.draw(b.firstChild, C.build(spec(v, b.dataset.layout)), f('ratio'), 0.13);
@@ -443,7 +446,7 @@
     say(r.added ? (r.item.date ? 'เพิ่มลงปฏิทินแล้ว' : 'เพิ่มลงปฏิทินแล้ว ยังไม่กำหนดวัน') : 'งานนี้อยู่ในปฏิทินแล้ว');
   };
 
-  window.openMockup = (c) => {
+  function fill(c) {
     const val = (v) => (v && v !== '-' ? String(v) : '');
     ['headline', 'sub', 'price', 'benefits', 'need', 'cta', 'extra', 'edit', 'canvaUrl', 'claudeExtra'].forEach((n) => { el(n).value = ''; });
     typed.clear();
@@ -458,9 +461,8 @@
     linkedDate = c.date || ''; linkedFormat = c.format || 'Static'; calLabel();
     $('[data-brief]').hidden = true; $('[data-grid]').innerHTML = ''; refresh();
     window.Brands.toolsTouched = true;
-    window.goTo('mockup');
-    say('ดึงข้อมูลงานมาแล้ว กดปุ่มเดียวเพื่อเริ่มออกแบบ');
-  };
+  }
+  if (onPage) window.openMockup = (c) => { if (working) { window.goTo('mockup'); return say('กำลังออกแบบงานก่อนหน้าอยู่ รอให้เสร็จก่อน'); } fill(c); window.goTo('mockup'); say('ดึงข้อมูลงานมาแล้ว กดปุ่มเดียวเพื่อเริ่มออกแบบ'); };
 
   $('[data-audit-mk]').onclick = async (e) => {
     const out = $('[data-audit-mk-out]');
@@ -489,4 +491,39 @@
     } catch (err) { say(err.message || 'ตรวจไม่สำเร็จ ลองใหม่อีกครั้ง'); }
     e.target.disabled = false;
   };
-})();
+
+  // ---------- ให้โหมดอัตโนมัติเรียกใช้
+  const FIELDS = ['content', 'ratio', 'varCount', 'concept', 'product', 'headline', 'sub', 'price', 'benefits', 'need', 'cta', 'displayBrand', 'customer', 'goal', 'extra', 'campaignInternal', 'canvaUrl'];
+  const snapshot = () => ({ kind: 'image', fields: Object.fromEntries(FIELDS.map((n) => [n, el(n).value])), typed: [...typed], variations, sel, brief, briefOf, refs, refLook, linked, linkedDate, linkedFormat });
+  return {
+    async auto(c, { ratio, count, lock, board }, tell) {
+      onSay = tell;
+      await brandReady;
+      fill(c);
+      el('ratio').value = ratio; el('varCount').value = String(count); $('[data-lock]').checked = lock;
+      say('กำลังวิเคราะห์เนื้อหาและกลุ่มลูกค้า');
+      await analyse();
+      say('กำลังหาภาพอ้างอิง');
+      const note = await findRefs({ board, words: 1 }); // งานละคำค้นเดียว ไฟล์ใหญ่จะได้ไม่กินโควตาหมด
+      say('กำลังคิดแนวออกแบบ');
+      await design();
+      return { ...snapshot(), note };
+    },
+    open(s, i = s.sel) {
+      if (working) { window.goTo('mockup'); return say('กำลังออกแบบงานก่อนหน้าอยู่ รอให้เสร็จก่อน'); }
+      FIELDS.forEach((n) => { el(n).value = s.fields[n] || ''; });
+      typed.clear(); s.typed.forEach((n) => typed.add(n));
+      ({ variations, brief, briefOf, refs, refLook, linked, linkedDate, linkedFormat } = s);
+      sel = i; s.sel = i;
+      calLabel(); syncCanva();
+      $('[data-brief]').hidden = false; $('[data-insight]').textContent = brief?.insight || '';
+      say('');
+      drawUsed();
+      window.Brands.toolsTouched = true;
+      window.goTo('mockup');
+      Promise.all(variations.map((v) => C.loadFont(v.font))).then(() => { drawGrid(); refresh(); if (box.isConnected) $('[data-editor]').scrollIntoView(); });
+    },
+    pages: async (s) => { await brandReady; await Promise.all(s.variations.map((v) => C.loadFont(v.font))); return s.variations.map((v) => compose(v, s.fields.ratio)); }
+  };
+};
+window.Mockup = window.createMockup(true);

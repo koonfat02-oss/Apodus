@@ -126,7 +126,7 @@
       window.Brands.beforeSwitch = null;
       window.Brands.deleting = true;
       DATA_KEYS.forEach((k) => localStorage.removeItem(keyFor(k, b.id)));
-      await window.Refs?.clear(b.id).catch(() => {});
+      await Promise.all([window.Refs, window.Autopilot].map((x) => x?.clear(b.id).catch(() => {})));
       db.list = db.list.filter((x) => x.id !== b.id);
       open(db.list[0].id, 'brands');
     };

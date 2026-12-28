@@ -122,9 +122,6 @@ button, input, select, textarea { font-family: inherit; }
 .tool-label { display: grid; gap: 4px; font-size: 14px; font-weight: 600; }
 .tool-label > input, .tool-label > select, .tool-label > textarea { font-weight: 400; }
 .drop { border: 2px dashed var(--line-strong); }
-.tpl-shell { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 20px; align-items: start; }
-.tpl-preview { position: sticky; top: 16px; }
-.tpl-preview canvas { display: block; width: 100%; max-width: 680px; border-radius: 6px; margin-bottom: 12px; }
 
 /* คลังภาพอ้างอิง */
 .rf-find { display: grid; gap: 14px; }
@@ -185,6 +182,26 @@ button, input, select, textarea { font-family: inherit; }
 .mk-fb p { margin: 0; padding: 0 12px 10px; white-space: pre-line; }
 .mk-fb img { display: block; width: 100%; }
 
+/* ทำให้ทั้งไฟล์ */
+.ap-drop { display: grid; justify-items: center; gap: 6px; padding: 44px 20px; text-align: center; cursor: pointer; }
+.ap-drop:hover, .ap-drop.over { border-color: var(--brand); background: var(--brand-soft); }
+.ap-drop:focus-within { outline: 3px solid var(--marigold); outline-offset: 2px; }
+.ap-drop b { font: 600 21px/1.5 var(--head); }
+.ap-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.ap-drop.busy { padding: 20px; }
+.ap-set { margin: 12px 0; }
+.ap-bar { height: 8px; margin: 4px 0 16px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.ap-bar i { display: block; height: 100%; background: var(--brand); transition: width .3s; }
+.ap-list { display: grid; gap: 14px; }
+.ap-item { display: grid; gap: 10px; padding: 18px 20px; }
+.ap-item h3 { margin: 0; font-size: 17px; font-weight: 600; }
+.ap-item > p { margin: 0; max-width: 72ch; }
+.ap-out { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 230px)); gap: 14px; }
+.ap-out button { padding: 0; border: 0; background: none; cursor: pointer; color: var(--ink); font-size: 14px; text-align: left; }
+.ap-out canvas { display: block; width: 100%; border-radius: 6px; margin-bottom: 4px; }
+.ap-film { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.ap-film img, .ap-film span { flex: none; width: 96px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 6px; background: var(--ground); }
+
 /* Storyboard */
 .sb-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; margin: 16px 0; align-items: start; }
 .sb-scene { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 8px 14px; padding: 14px; border: 0; margin: 0; min-width: 0; }
@@ -205,8 +222,6 @@ button, input, select, textarea { font-family: inherit; }
   .rail-side { grid-template-columns: auto minmax(0, 1fr) auto; }
   .rail-side button { grid-column: auto; min-height: 44px; }
   .rail-year button { width: 44px; height: 40px; }
-  .tpl-shell { grid-template-columns: minmax(0, 1fr); }
-  .tpl-preview { position: static; order: -1; }
   .mk-edit { grid-template-columns: minmax(0, 1fr); }
   .mk-stage { position: static; }
 }

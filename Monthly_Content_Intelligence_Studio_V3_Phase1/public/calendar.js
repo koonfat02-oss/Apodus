@@ -206,7 +206,6 @@
       el('calDialog').close();
       const c = { ...item, brand: window.Brands.active().name, calId: item.id };
       if (tool === 'mockup') window.openMockup(c);
-      else if (tool === 'template') window.autoTemplate(c);
       else window.openStoryboard(c);
     };
   });

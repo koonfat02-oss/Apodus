@@ -439,7 +439,8 @@
     deck.defineLayout({ name: 'POST', width: 10, height: (RATIOS[ratio] || 1080) / 108 });
     deck.layout = 'POST';
     pages.forEach((items) => toSlide(deck, items, ratio));
-    await deck.writeFile({ fileName });
+    if (!fileName) return deck.write({ outputType: 'blob' });
+    return deck.writeFile({ fileName });
   }
 
   window.Compose = { LAYOUTS, FONTS, RATIOS, loadFont, build, draw, pptx };

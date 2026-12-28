@@ -46,11 +46,11 @@
           <a href="#yearly" data-page="yearly"><i data-lucide="calendar-range"></i>ภาพรวมรายปี</a>
         </div>
         <div class="nav-group"><p>สร้างคอนเทนต์</p>
+          <a href="#auto" data-page="auto"><i data-lucide="wand-sparkles"></i>ทำให้ทั้งไฟล์</a>
           <a href="#calendar" data-page="calendar"><i data-lucide="calendar-days"></i>ปฏิทินคอนเทนต์</a>
           <a href="#refs" data-page="refs"><i data-lucide="images"></i>คลังภาพอ้างอิง</a>
           <a href="#storyboard" data-page="storyboard"><i data-lucide="clapperboard"></i>วางแผนและเขียนบท</a>
           <a href="#mockup" data-page="mockup"><i data-lucide="image"></i>Mockup</a>
-          <a href="#template" data-page="template"><i data-lucide="layout-template"></i>เทมเพลตภาพ</a>
         </div>
         <div class="nav-group"><p>ส่งงาน</p>
           <a href="#client" data-page="client"><i data-lucide="file-text"></i>รายงานลูกค้า</a>
@@ -422,7 +422,7 @@
         <div class="cal-bar">
           <div class="rail-year"><button type="button" id="calPrev" aria-label="เดือนก่อนหน้า"><i data-lucide="chevron-left"></i></button><b id="calMonth" aria-live="polite"></b><button type="button" id="calNext" aria-label="เดือนถัดไป"><i data-lucide="chevron-right"></i></button></div>
           <button type="button" id="calToday" class="link-btn">เดือนนี้</button>
-          <a href="#storyboard" class="btn-line">นำเข้าจากไฟล์แผน</a>
+          <a href="#auto" class="btn-line">นำเข้าจากไฟล์แผน</a>
           <button type="button" id="calAdd" class="btn-main">เพิ่มงาน</button>
         </div>
         <div id="calFilters" class="cal-filters" role="group" aria-label="กรองตามสถานะ"></div>
@@ -443,18 +443,18 @@
             <label class="tool-label">รายละเอียด<textarea name="need" rows="3" class="field"></textarea></label>
             <label class="tool-label">ลิงก์งาน<input name="link" type="text" inputmode="url" placeholder="https://www.canva.com/design/..." class="field"></label>
             <label class="tool-label">หมายเหตุ<textarea name="notes" rows="2" class="field"></textarea></label>
-            <div id="calTools" class="flex flex-wrap gap-2"><button type="button" data-tool="mockup" class="btn-line">ทำ Mockup</button><button type="button" data-tool="template" class="btn-line">สร้างจากเทมเพลต</button><button type="button" data-tool="storyboard" class="btn-line">เขียนบท</button></div>
+            <div id="calTools" class="flex flex-wrap gap-2"><button type="button" data-tool="mockup" class="btn-line">ทำ Mockup</button><button type="button" data-tool="storyboard" class="btn-line">เขียนบท</button></div>
             <p id="calSay" role="alert"></p>
             <div class="flex items-center gap-4"><button class="btn-main">บันทึกงาน</button><button type="button" id="calDelete" class="link-btn danger">ลบงาน</button></div>
           </form>
         </dialog>
       </section>
 
-      <!-- เครื่องมือสร้างคอนเทนต์: เนื้อหามาจาก studio.js, mockup.js และ template.js -->
+      <!-- เครื่องมือสร้างคอนเทนต์: เนื้อหามาจาก autopilot.js, refs.js, studio.js และ mockup.js -->
+      <section id="tab-auto" class="tab-panel tool hidden"></section>
       <section id="tab-refs" class="tab-panel tool hidden"></section>
       <section id="tab-storyboard" class="tab-panel tool hidden"></section>
       <section id="tab-mockup" class="tab-panel tool hidden"></section>
-      <section id="tab-template" class="tab-panel tool hidden"></section>
 
       <section id="tab-client" class="tab-panel hidden space-y-3.5">
         <div class="card p-5 space-y-5 bg-white">
@@ -3565,8 +3565,7 @@
 <script src="/compose.js"></script>
 <script src="/studio.js"></script>
 <script src="/mockup.js"></script>
-<script src="/template.js"></script>
-<script src="/concept.js"></script>
+<script src="/autopilot.js"></script>
 <script src="/insights.js"></script>
 </body>
 </html>

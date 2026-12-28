@@ -1,21 +1,15 @@
-// AI Storyboard: Import ไฟล์แม่นยำ -> แยก Mockup (Static/Album) กับ Storyboard (Reel/Video) -> PPTX / PDF
-(() => {
+// Storyboard: คิดไอเดีย เขียนบท และสร้างภาพทุกฉาก ส่วนการอ่านไฟล์แผนอยู่ใน readPlan (ใช้โดย autopilot.js)
+// สร้างได้หลายชุด: ชุดหนึ่งอยู่บนหน้า อีกชุดทำงานเบื้องหลังให้โหมดอัตโนมัติ
+window.createStoryboard = (onPage) => {
   const css = 'width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid var(--line-strong);border-radius:8px;font:inherit;background:#fff;color:var(--ink)';
   const btn = 'padding:9px 14px;border:1px solid var(--brand);border-radius:8px;background:var(--brand);color:#fff;cursor:pointer;font-weight:600';
   const btnMock = 'padding:9px 14px;border:1px solid var(--line-strong);border-radius:8px;background:#fff;color:var(--brand);cursor:pointer;font-weight:600';
   const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-  // แยกประเภทงาน: Static / Album -> Mockup เท่านั้น | อื่น ๆ (Reel, Video, Clip ฯลฯ) -> Storyboard เท่านั้น
-  const isMockupFormat = (format) => /static|album|image|photo|poster|carousel|single|ภาพนิ่ง|อัลบั้ม|รูปภาพ|โพสต์ภาพ/i.test(String(format || ''));
-
   const box = document.createElement('div');
   box.innerHTML = `
-    <div class="card drop p-5" style="margin-bottom:16px">
-      <h2 class="panel-title">เริ่มจากไฟล์แผนงาน</h2>
-      <p class="panel-note" style="margin-bottom:8px">รับ PPTX, PDF, TXT และ CSV ระบบจะแยกงานภาพนิ่งไป Mockup และงานวิดีโอไปเขียนบท</p>
-      <input type="file" accept=".pptx,.pdf,.txt,.csv,.md" data-import aria-label="ไฟล์แผนงาน"><div data-projects></div></div>
     <form class="card p-5" style="display:grid;gap:16px">
-      <div><h2 class="panel-title">เริ่มจากโจทย์ใหม่</h2><p class="panel-note">พิมพ์แค่เรื่องที่อยากทำก็พอ AI เลือกเป้าหมาย คิดไอเดีย เขียนบท และสร้างภาพทุกฉากให้</p></div>
+      <div><h2 class="panel-title">อยากทำคลิปเรื่องอะไร</h2><p class="panel-note">พิมพ์แค่เรื่องที่อยากทำก็พอ AI เลือกเป้าหมาย คิดไอเดีย เขียนบท และสร้างภาพทุกฉากให้</p></div>
       <label class="tool-label">สินค้าหรือเรื่องที่อยากทำ<textarea name="topic" required rows="2" style="${css}" placeholder="เช่น กาแฟดริปแก้วแรกของวัน สำหรับคนทำงานเช้า"></textarea></label>
       <div class="mk-opts">
         <label class="tool-label">ความยาวคลิป<select name="duration" style="${css}"><option value="15">15 วินาที</option><option value="30" selected>30 วินาที</option><option value="45">45 วินาที</option><option value="60">60 วินาที</option><option value="90">90 วินาที</option></select></label>
@@ -35,9 +29,10 @@
       </details>
     </form>
     <p role="status" data-status style="margin:12px 0;font-weight:600"></p><div data-ideas></div><div data-board></div>`;
-  window.mountTool('storyboard', box, () => refNote());
+  if (onPage) window.mountTool('storyboard', box, () => refNote());
   const $ = (q) => box.querySelector(q);
-  const say = (t) => { $('[data-status]').textContent = t; };
+  let onSay = null;
+  const say = (t) => { $('[data-status]').textContent = t; onSay?.(t); };
   let input, scenes = [], idea, images = [];
   let look = '', job = 0, tint = 'agency';
   let product, bases = [], caption = '', logo, meta = { agency: 'JUST MAKE IT', date: '' };
@@ -97,25 +92,7 @@
     return parsed;
   }
 
-  window.studioAI = ask;
-
-  window.refLinks = (words, title) => [
-    ['Google Images', 'https://www.google.com/search?tbm=isch&q=', `${words} advertising`],
-    ['Pinterest', 'https://www.pinterest.com/search/pins/?q=', `${words} ad design`],
-    ['Behance', 'https://www.behance.net/search/projects?search=', `${words} social media`],
-    ['Meta Ad Library', 'https://www.facebook.com/ads/library/?active_status=all&ad_type=all&country=TH&q=', title],
-    ['TikTok', 'https://www.tiktok.com/search?q=', title]
-  ].map(([name, base, q]) => {
-    const url = base + encodeURIComponent(q);
-    return `<div style="margin:4px 0"><a href="${url}" target="_blank" rel="noopener">${name}</a> <button type="button" data-url="${url}">คัดลอก URL</button></div>`;
-  }).join('');
-
-  document.addEventListener('click', async (e) => {
-    const url = e.target.dataset?.url;
-    if (!url) return;
-    try { await navigator.clipboard.writeText(url); e.target.textContent = 'คัดลอกแล้ว'; }
-    catch { window.prompt('คัดลอก URL', url); }
-  });
+  if (onPage) window.studioAI = ask;
 
   const lib = (name, src) => window[name] ? null : new Promise((ok, fail) => {
     const el = document.createElement('script');
@@ -316,6 +293,30 @@
       return { text: all, issues, ext, hiddenSkipped: 0, pageImages };
     }
 
+    if (ext === 'docx') {
+      await lib('JSZip', 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js');
+      const part = (await window.JSZip.loadAsync(file)).file('word/document.xml');
+      if (!part) throw new Error('เปิดไฟล์ Word นี้ไม่ได้');
+      const xml = new DOMParser().parseFromString(await part.async('string'), 'text/xml');
+      const text = [...xml.getElementsByTagName('w:p')].map((q) => [...q.getElementsByTagName('w:t')].map((t) => t.textContent).join('')).filter(Boolean).join('\n');
+      return { text, issues, ext, hiddenSkipped: 0 };
+    }
+    if (ext === 'xlsx' || ext === 'xls') {
+      await lib('XLSX', 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js');
+      const book = window.XLSX.read(await file.arrayBuffer(), { cellDates: true });
+      return { text: book.SheetNames.map((n) => `[ชีต ${n}]\n${window.XLSX.utils.sheet_to_csv(book.Sheets[n], { dateNF: 'yyyy-mm-dd', blankrows: false })}`).join('\n'), issues, ext, hiddenSkipped: 0 };
+    }
+    if (file.type.startsWith('image/')) {
+      const url = URL.createObjectURL(file);
+      try {
+        const im = await load(url), k = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+        c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+        return { text: '', issues, ext, hiddenSkipped: 0, pageImages: [c.toDataURL('image/jpeg', 0.85).split(',')[1]] };
+      } catch { throw new Error('เปิดรูปนี้ไม่ได้'); } finally { URL.revokeObjectURL(url); }
+    }
+    if (!['txt', 'csv', 'md'].includes(ext)) throw new Error('ไฟล์ชนิดนี้ยังอ่านไม่ได้ ใช้ PowerPoint, PDF, Word, Excel, CSV, ข้อความ หรือรูปภาพ');
+
     const plain = await file.text();
     const enc = detectThaiBrokenEncoding(plain);
     if (enc.broken) {
@@ -324,95 +325,30 @@
     return { text: plain, issues, ext, hiddenSkipped: 0 };
   }
 
-  $('[data-import]').onchange = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const area = $('[data-projects]');
-    area.innerHTML = 'กำลังอ่านและตรวจสอบบั๊คในไฟล์...';
-    try {
-      const audit = await readFileWithAudit(file);
-      const full = audit.text;
-      const d = await ask({
-        step: 'import',
-        brand: file.name,
-        doc: audit.pageImages?.length ? '(แนบภาพหน้า PDF ให้ Gemini Vision อ่านโดยตรงแล้ว — ยึดตามภาพเป็นหลัก)' : full.slice(0, 60000),
-        refs: audit.pageImages?.length ? audit.pageImages : undefined
-      });
-
-      // กรองรายการซ้ำหรือรายการว่างออกเพื่อป้องกันนับเกิน
-      const seen = new Set();
-      let dupDropped = 0;
-      const contents = (d.contents || []).filter((c) => {
-        const title = String(c.title || '').trim();
-        if (!title || title === '-') return false;
-        const sig = `${title.toLowerCase()}|${String(c.date || '').trim()}|${String(c.format || '').trim().toLowerCase()}`;
-        if (seen.has(sig)) {
-          dupDropped++;
-          return false;
-        }
-        seen.add(sig);
-        return true;
-      });
-      if (dupDropped) {
-        audit.issues.push({ level: 'warn', msg: `กรองรายการหัวข้อซ้ำออกให้อัตโนมัติ ${dupDropped} รายการ` });
-      }
-      if (full.length > 60000) {
-        audit.issues.push({ level: 'warn', msg: 'ไฟล์ยาวเกิน 60,000 ตัวอักษร AI อ่านเฉพาะช่วงต้น' });
-      }
-
-      const hasError = audit.issues.some((x) => x.level === 'error');
-      const healthHtml = audit.issues.length
-        ? `<div style="padding:10px 12px;margin:6px 0;background:${hasError ? '#fef2f2' : '#fffbeb'};border:1px solid ${hasError ? '#ef4444' : '#f59e0b'};border-radius:8px;font-size:13px">
-            <b>${hasError ? '⚠️ พบจุดผิดปกติในไฟล์' : '🔎 ตรวจพบข้อสังเกตในไฟล์'} (${audit.issues.length} จุด):</b>
-            <ul style="margin:6px 0 0 18px;padding:0">${audit.issues.map((x) => `<li>${esc(x.msg)}</li>`).join('')}</ul>
-          </div>`
-        : `<div style="padding:8px 10px;margin:6px 0;background:#ecfdf5;border:1px solid #10b981;border-radius:8px;font-size:13px">✅ <b>ตรวจสุขภาพไฟล์ผ่าน:</b> ไม่พบกล่องซ้อน รหัสซ้ำ หรือข้อความเพี้ยน</div>`;
-
-      area.innerHTML = `<p>${esc(d.summary)}</p>
-        ${healthHtml}
-        <p style="padding:8px 10px;background:var(--brand-soft);border:1px solid #BFCDEE;border-radius:8px"><b>นำเข้าสำเร็จ: ${contents.length} คอนเทนต์</b> (Static/Album → Mockup · Reel/วิดีโอ → Storyboard)</p>
-        <button type="button" data-cal-all style="${btnMock}">เพิ่มทั้งหมดลงปฏิทิน</button> <span data-cal-say role="status"></span>` +
-        contents.map((c, i) => {
-          const mockOnly = isMockupFormat(c.format);
-          const actionBtn = mockOnly
-            ? `<button type="button" data-auto="${i}" style="${btn}">สร้างภาพอัตโนมัติ</button> <button type="button" data-idea="${i}" style="${btnMock}">ให้ AI คิดคอนเซ็ปต์</button> <button type="button" data-mock="${i}" style="${btnMock}">เปิดใน Mockup</button>`
-            : `<button type="button" data-make="${i}" style="${btn}">เขียนบทเป็นฉาก</button>`;
-          return `<div style="border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin:6px 0">
-            <b>${i + 1}. ${esc(c.project)}</b> | ${esc(c.date)} | <span style="padding:2px 8px;border-radius:12px;font-size:12px;background:${mockOnly ? 'var(--brand-soft)' : '#FFF3D6'};color:${mockOnly ? 'var(--brand-dark)' : '#7A4B00'}">${esc(c.format)}</span>
-            <div style="margin:4px 0"><b>${esc(c.title)}</b></div>
-            <small>${esc(c.need)}</small>
-            <div style="margin-top:6px">${actionBtn}</div>
-            <details style="margin-top:4px"><summary>Reference</summary>${window.refLinks(c.keywords, c.title)}</details>
-          </div>`;
-        }).join('');
-
-      area.querySelector('[data-cal-all]').onclick = () => {
-        const r = window.Calendar.addMany(contents);
-        area.querySelector('[data-cal-say]').textContent = `เพิ่มแล้ว ${r.added} งาน${r.skipped ? ` มีอยู่ก่อนแล้ว ${r.skipped}` : ''}${r.undated ? ` ยังไม่มีวันที่ ${r.undated}` : ''}`;
-      };
-      area.querySelectorAll('[data-idea]').forEach((b) => {
-        b.onclick = () => {
-          if (!window.openConcepts) return say('ยังโหลดไม่เสร็จ');
-          window.openConcepts(contents[b.dataset.idea]);
-        };
-      });
-      area.querySelectorAll('[data-auto]').forEach((b) => {
-        b.onclick = () => {
-          if (!window.autoTemplate) return say('ยังโหลดเทมเพลตไม่เสร็จ');
-          window.autoTemplate(contents[b.dataset.auto]);
-        };
-      });
-      area.querySelectorAll('[data-mock]').forEach((b) => {
-        b.onclick = () => {
-          if (!window.openMockup) return say('ยังโหลด Mockup ไม่เสร็จ');
-          window.openMockup(contents[b.dataset.mock]);
-        };
-      });
-      area.querySelectorAll('[data-make]').forEach((b) => {
-        b.onclick = () => run(b, () => writeScript(contents[b.dataset.make]));
-      });
-    } catch (err) { area.textContent = err.message; }
-  };
+  // อ่านไฟล์แผนแล้วให้ AI แยกเป็นรายการงาน
+  async function readPlan(file) {
+    const audit = await readFileWithAudit(file);
+    const full = audit.text;
+    if (!audit.pageImages?.length && !full.trim()) throw new Error('ไฟล์นี้ไม่มีข้อความให้อ่าน');
+    const d = await ask({
+      step: 'import', brand: file.name,
+      doc: audit.pageImages?.length ? '(แนบภาพหน้าเอกสารแล้ว ให้ยึดตามภาพเป็นหลัก)' : full.slice(0, 60000),
+      refs: audit.pageImages?.length ? audit.pageImages : undefined
+    });
+    const seen = new Set();
+    const contents = d.contents.filter((c) => {
+      const title = String(c.title || '').trim();
+      const sig = `${title}|${String(c.date || '').trim()}|${String(c.format || '').trim()}`.toLowerCase();
+      if (!title || title === '-' || seen.has(sig)) return false;
+      seen.add(sig);
+      return true;
+    });
+    if (!contents.length) throw new Error('ไม่พบรายการคอนเทนต์ในไฟล์');
+    const issues = audit.issues.filter((x) => x.level !== 'info').map((x) => x.msg);
+    if (contents.length < d.contents.length) issues.push(`ข้ามรายการซ้ำหรือว่าง ${d.contents.length - contents.length} รายการ`);
+    if (full.length > 60000) issues.push('ไฟล์ยาวเกิน 60,000 ตัวอักษร AI อ่านเฉพาะช่วงต้น');
+    return { summary: d.summary, contents, issues };
+  }
 
   let source = null; // งานต้นทางของบทที่กำลังเขียน ใช้ตอนเก็บลงปฏิทิน
   async function script(next, about) {
@@ -437,7 +373,7 @@
     $('[data-board]').scrollIntoView();
   }
   // เปิดจากปฏิทิน
-  window.openStoryboard = (c) => { window.goTo('storyboard'); run($('[data-full]'), () => writeScript(c)); };
+  if (onPage) window.openStoryboard = (c) => { window.goTo('storyboard'); run($('[data-full]'), () => writeScript(c)); };
 
   async function run(button, task) {
     button.disabled = true;
@@ -651,7 +587,7 @@
   // หัวเอกสารเป็นตัวหนังสือขาว สีแบรนด์ที่อ่อนเกินไปจึงใช้สีถัดไปที่เข้มพอ
   const docColor = () => { const dark = (h) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); return r * 0.299 + g * 0.587 + b * 0.114 < 140; }; return (tint === 'brand' && window.Brands.active().colors?.find(dark)) || '#ED1F26'; };
 
-  async function pptx() {
+  async function pptx(asBlob) {
     if (!window.PptxGenJS) await new Promise((ok, fail) => {
       const s = document.createElement('script');
       s.src = 'https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js';
@@ -698,6 +634,7 @@
       frame(slide, 0, 0.8, 1.95, 3.3, 4.95);
       slide.addText(`แคปชัน :\n\n${caption}`, { x: 4.6, y: 1.95, w: 8, h: 4.95, fontFace: font, fontSize: 13, color: '111111', valign: 'top', fit: 'shrink' });
     }
+    if (asBlob === true) return deck.write({ outputType: 'blob' });
     await deck.writeFile({ fileName: 'storyboard.pptx' });
   }
 
@@ -710,4 +647,21 @@
     w.document.close();
     setTimeout(() => w.print(), 1500);
   }
-})();
+
+  // ---------- ให้โหมดอัตโนมัติเรียกใช้
+  const restore = (s) => { ({ input, scenes, images, bases, idea, caption, look, source } = s); Object.assign(meta, s.meta); job++; draw(); };
+  return {
+    readPlan,
+    async auto(c, { duration }, tell, half) {
+      onSay = tell;
+      $('[name=duration]').value = duration;
+      if (half) restore(half); // บทเสร็จแล้วแต่ภาพยังไม่ครบ ทำต่อเฉพาะภาพที่ขาด
+      else { say('กำลังวิเคราะห์เรื่องและเขียนบท'); await writeScript(c); }
+      const note = await shootAll();
+      return { kind: 'video', input, scenes, images, bases, idea, caption, look, source, meta: { date: meta.date }, note: images.filter(Boolean).length < scenes.length ? note : '' };
+    },
+    open(s) { restore(s); $('[data-ideas]').innerHTML = ''; say(''); window.goTo('storyboard'); $('[data-board]').scrollIntoView(); },
+    async file(s) { restore(s); return pptx(true); }
+  };
+};
+window.Storyboard = window.createStoryboard(true);
