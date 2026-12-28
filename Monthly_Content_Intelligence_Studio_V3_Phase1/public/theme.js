@@ -120,7 +120,7 @@
     }
     const full = products(name).length + got.length > MAX;
     if (got.length) save(name, { products: [...got, ...products(name)].slice(0, MAX) });
-    return [got.length && `เพิ่มรูปสินค้า ${got.length} รูปแล้ว งานของ ${name} จะใช้รูปนี้ทันที`, full && `เก็บได้ ${MAX} รูป จึงเก็บรูปล่าสุดไว้`, bad && `ตัดพื้นหลังไม่ได้ ${bad} รูป ใช้รูปที่พื้นหลังสีเดียวและเห็นสินค้าทั้งชิ้น หรือ PNG พื้นใส`].filter(Boolean).join(' ');
+    return [got.length && `เพิ่มรูปสินค้า ${got.length} รูปแล้ว งานของ ${name} ที่ทำต่อจากนี้จะมีแบบที่ใช้รูปนี้ด้วย`, full && `เก็บได้ ${MAX} รูป จึงเก็บรูปล่าสุดไว้`, bad && `ตัดพื้นหลังไม่ได้ ${bad} รูป ใช้รูปที่พื้นหลังสีเดียวและเห็นสินค้าทั้งชิ้น หรือ PNG พื้นใส`].filter(Boolean).join(' ');
   }
   // มีสีที่เชื่อได้แล้ว: ตั้งเอง อัปโหลดโลโก้เอง หรือเลือกด้วยวิธีล่าสุด
   const known = (name) => { const t = get(name); return Boolean(t && (t.fixed || t.uploaded || t.from === 'ตั้งเอง' || t.rules === RULES)); };
@@ -188,7 +188,7 @@
     const text = t ? `${esc(t.from)}${/^https?:/.test(t.url || '') ? ` <a href="${esc(t.url)}" target="_blank" rel="noopener">ดูที่มา</a>` : ''}${t.why ? ` ${esc(t.why)}` : ''}${note ? `<br>หาใหม่ไม่สำเร็จ: ${esc(note)}` : ''}${saveFailed ? '<br>เบราว์เซอร์เก็บข้อมูลเต็ม สีนี้จะหายเมื่อปิดหน้า' : ''}` : miss ? `ยังหาสีไม่ได้: ${esc(miss)} ระบบจะให้ AI เลือกสีตามเนื้อหา` : 'รอหาสี';
     return `<div class="card ap-theme" data-brand="${esc(name)}">${t?.logo ? `<img src="${esc(t.logo)}" alt="โลโก้ของ ${esc(name)}">` : ''}<div><b>${esc(name)}</b><p class="panel-note">${text}</p>
       <div class="rf-row">${t?.logo && !t.ownLogo ? `<label class="ap-check"><input type="checkbox" data-use ${t.useLogo ? 'checked' : ''}> ใส่โลโก้นี้บนภาพ</label>` : ''}${!t?.ownLogo ? `<label class="link-btn rf-up">${t?.logo ? 'เปลี่ยนโลโก้' : 'อัปโหลดโลโก้'}<input type="file" accept="image/png,image/jpeg,image/webp" data-logo></label>` : ''}</div>
-      <div class="rf-row ap-goods">${products(name).map((p, i) => `<button type="button" data-goods="${i}" title="ลบรูปสินค้านี้" aria-label="ลบรูปสินค้า ${i + 1}"><img src="${esc(p)}" alt=""></button>`).join('')}<label class="link-btn rf-up">${products(name).length ? 'เพิ่มรูปสินค้า' : 'ใส่รูปสินค้าจริง ระบบตัดพื้นหลังให้'}<input type="file" multiple accept="image/png,image/jpeg,image/webp" data-add-goods></label></div></div>
+      <div class="rf-row ap-goods">${products(name).map((p, i) => `<button type="button" data-goods="${i}" title="ลบรูปสินค้านี้" aria-label="ลบรูปสินค้า ${i + 1}"><img src="${esc(p)}" alt=""></button>`).join('')}<label class="link-btn rf-up">${products(name).length ? 'เพิ่มรูปสินค้า' : 'ใส่รูปสินค้าจริง ระบบตัดพื้นหลังให้'}<input type="file" multiple accept="image/png,image/jpeg,image/webp" data-add-goods></label>${products(name).length ? '' : '<span class="panel-note">ไม่ต้องใส่ก็ได้ ระบบสร้างสินค้าในภาพให้เอง</span>'}</div></div>
       <div class="rf-row">${t ? ['พื้น', 'เน้น', 'ตัวหนังสือ'].map((n, k) => `<label>${n}<input type="color" data-k="${k}" value="${t.colors[k]}" ${t.fixed ? 'disabled' : ''}></label>`).join('') : ''}
       ${t?.fixed ? '<a class="btn-line" href="#brands">แก้ที่หน้าแบรนด์</a>' : `${t ? '' : '<button type="button" class="btn-line" data-own>ตั้งสีเอง</button>'}${canFind ? `<button type="button" class="btn-line" data-find title="ใช้ SerpApi 1 ครั้ง" ${busy ? 'disabled' : ''}>ค้นใหม่</button>` : ''}`}${drop ? '<button type="button" class="link-btn danger" data-drop>ลบ</button>' : ''}</div></div>`;
   }

@@ -45,7 +45,7 @@
       <label class="tool-label">ขนาดภาพนิ่ง<select class="field" data-o="ratio"><option value="4:5">ฟีดแนวตั้ง 4:5</option><option value="1:1">จัตุรัส 1:1</option><option value="9:16">สตอรี่ 9:16</option><option value="16:9">แนวนอน 16:9</option></select></label>
       <label class="tool-label">ภาพนิ่งงานละ<select class="field" data-o="count"><option value="1">1 แบบ</option><option value="2">2 แบบ</option><option value="3" selected>3 แบบ</option><option value="4">4 แบบ</option></select></label>
       <label class="tool-label">ความยาวคลิป<select class="field" data-o="duration"><option value="15">15 วินาที</option><option value="30" selected>30 วินาที</option><option value="60">60 วินาที</option></select></label></div>
-      <div class="mk-checks" style="margin-top:10px"><label><input type="checkbox" data-o="start" checked> เริ่มทำทุกงานเองหลังอ่านไฟล์</label><label><input type="checkbox" data-o="save" checked> ดาวน์โหลดผลให้เองเมื่อเสร็จทุกงาน</label><label><input type="checkbox" data-o="lock" checked> หาสีของแบรนด์แล้วใช้กับทุกงาน</label><label><input type="checkbox" data-o="board"> ใช้ ref ที่เลือกไว้ในคลังกับทุกงาน แทนการค้นใหม่</label><label><input type="checkbox" data-o="label" checked> ใส่ป้าย "${window.Creator.LABEL}" บนภาพ</label></div></details>
+      <div class="mk-checks" style="margin-top:10px"><label><input type="checkbox" data-o="start" checked> เริ่มทำทุกงานเองหลังอ่านไฟล์</label><label><input type="checkbox" data-o="save" checked> ดาวน์โหลดผลให้เองเมื่อเสร็จทุกงาน</label><label><input type="checkbox" data-o="review" checked> ให้ AI ตรวจและแก้ภาพก่อนส่ง</label><label><input type="checkbox" data-o="lock" checked> หาสีของแบรนด์แล้วใช้กับทุกงาน</label><label><input type="checkbox" data-o="board"> ใช้ ref ที่เลือกไว้ในคลังกับทุกงาน แทนการค้นใหม่</label><label><input type="checkbox" data-o="label" checked> ใส่ป้าย "${window.Creator.LABEL}" บนภาพ</label></div></details>
     <p role="status" data-say class="rf-say"></p>
     <div data-run hidden><div class="rf-head"><h2 class="panel-title" data-title></h2><div class="rf-row"><button type="button" class="btn-line" data-stop>หยุดหลังงานนี้</button><button type="button" class="btn-main" data-go>ทำต่อ</button><button type="button" class="btn-main" data-zip>ดาวน์โหลดทั้งหมด</button></div></div>
       <div class="ap-bar"><i data-bar></i></div><details data-issues hidden><summary></summary><ul></ul></details><div class="ap-themes" data-themes></div><div class="ap-list" data-list></div></div>`;
@@ -76,7 +76,7 @@
       <div class="rf-row">${buttons(it)}</div>
       <p data-text role="status">${esc(it.text)}</p>
       ${it.concepts ? `<ol class="ap-ideas">${it.concepts.map((k) => `<li><b>${esc(k.name)}</b> ${esc(k.idea)}</li>`).join('')}</ol>` : ''}
-      ${o?.kind === 'image' ? `${o.refs.length ? `<div class="mk-used" style="margin:0"><span>ref ที่ใช้</span>${o.refs.map((r) => `<a ${r.url ? `href="${esc(r.url)}" target="_blank" rel="noopener"` : ''} title="${esc(r.why || r.by)}"><img src="${r.data}" alt="${esc(r.why || r.by || 'ภาพอ้างอิง')}"></a>`).join('')}</div>` : ''}<div class="ap-out">${o.variations.map((v, i) => `<button type="button" data-act="open" data-i="${i}"><canvas></canvas>${esc(v.style_name)}</button>`).join('')}</div>` : ''}
+      ${o?.kind === 'image' ? `${o.refs.length ? `<div class="mk-used" style="margin:0"><span>ref ที่ใช้</span>${o.refs.map((r) => `<a ${r.url ? `href="${esc(r.url)}" target="_blank" rel="noopener"` : ''} title="${esc(r.why || r.by)}"><img src="${r.data}" alt="${esc(r.why || r.by || 'ภาพอ้างอิง')}"></a>`).join('')}</div>` : ''}<div class="ap-out">${o.variations.map((v, i) => `<div data-v="${i}"><button type="button" data-act="open" data-i="${i}"><canvas></canvas>${esc(v.style_name)}</button>${v.verdict ? `<p class="panel-note">ยังไม่ผ่านการตรวจ: ${esc(v.verdict)}</p>` : ''}${v.photo ? window.Taste.row(v) : ''}</div>`).join('')}</div>` : ''}
       ${o?.kind === 'video' ? `<div class="ap-film">${o.scenes.map((s, i) => (o.images[i] ? `<img src="${o.images[i]}" alt="ฉากที่ ${i + 1}: ${esc(s.visual)}">` : '<span></span>')).join('')}</div>` : ''}
       ${o ? `<div class="ck-kit">${Kit.checks(Kit.review(o, facts(it.c)))}${Kit.block('แคปชันพร้อมโพสต์', o.kind === 'image' ? o.brief?.caption : o.caption)}${Kit.block('คำถามที่ลูกค้าน่าจะถาม', Kit.faqText((o.kind === 'image' ? o.brief : o.plan)?.faq))}</div>` : ''}
       <details><summary>Reference</summary><ul class="ap-refs">${links(it.c)}</ul></details>`;
@@ -114,6 +114,7 @@
   const asOrder = (list) => `ทำ ${list.length} แบบ แบบละ 1 คอนเซ็ปต์ตามลำดับนี้ และใช้ชื่อคอนเซ็ปต์เป็น style_name ${list.map((k, i) => `${i + 1}) ${k.name}: ${k.idea} พาดหัว "${k.headline}" ข้อความรอง "${k.sub}" ภาพ: ${String(k.visual).slice(0, 500)}`).join(' ')}`;
 
   async function work(list, front) {
+    if (run.opts.review === undefined) Object.assign(run.opts, { review: true, ratio: '4:5', count: Math.max(3, run.opts.count || 0) }); // ไฟล์ที่เปิดค้างจากรุ่นก่อน ใช้ค่าเริ่มต้นใหม่
     list.forEach((it) => { if (it.status !== 'doing' && !queue.includes(it)) it.text = 'รอคิว'; });
     const add = list.filter((it) => it.status !== 'doing');
     add.forEach((it) => { if (queue.includes(it)) queue.splice(queue.indexOf(it), 1); });
@@ -235,7 +236,7 @@
       run = {
         file: file.name, issues: plan.issues,
         brands: [...new Set(plan.contents.map(brandOf))].filter((n) => n !== 'แบรนด์ของฉัน').map((name) => ({ name, query: plan.brands.find((b) => brandOf({ brand: b.name }) === name)?.logo_query || '', about: plan.contents.filter((c) => brandOf(c) === name).slice(0, 4).map((c) => `${c.title}: ${c.need}`).join('\n'), note: '' })),
-        opts: { ratio: opt('ratio'), count: Number(opt('count')), duration: opt('duration'), lock: opt('lock'), board: opt('board'), label: opt('label'), save: opt('save') },
+        opts: { ratio: opt('ratio'), count: Number(opt('count')), duration: opt('duration'), lock: opt('lock'), board: opt('board'), label: opt('label'), review: opt('review'), save: opt('save') },
         go: opt('start'), saved: false,
         items: plan.contents.map((c, n) => ({ n, still: isStill(c.format), mode: 'auto', concepts: null, status: 'wait', text: '', out: null, c: { ...c, calId: all.find((x) => x.title === String(c.title).trim() && x.date === dateOf(c))?.id || '' } }))
       };
@@ -295,6 +296,12 @@
   $('[data-list]').onclick = async (e) => {
     const link = e.target.closest('[data-url]');
     if (link) { try { await navigator.clipboard.writeText(link.dataset.url); link.textContent = 'คัดลอกแล้ว'; } catch { link.textContent = 'คัดลอกไม่ได้'; } return; }
+    const cell = e.target.closest('[data-v]');
+    if (cell && e.target.closest('.taste')) {
+      const it = run.items[cell.closest('[data-n]').dataset.n], t = window.Taste.click(e, it.out?.variations?.[cell.dataset.v]);
+      if (t) { if (!running) say(t); saveItem(it); }
+      return;
+    }
     const b = e.target.closest('[data-act]');
     if (!b) return;
     const it = run.items[b.closest('[data-n]').dataset.n];

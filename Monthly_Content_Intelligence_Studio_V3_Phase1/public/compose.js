@@ -2,7 +2,7 @@
 // ข้อความไทยวาดจากฟอนต์จริงเสมอ จึงไม่เพี้ยนเหมือนให้ AI วาดตัวหนังสือ
 (() => {
   // ต้องตรงกับ LAYOUTS และ FONTS ใน api/storyboard.js
-  const LAYOUTS = { touch: 'นิ้วแตะสินค้า', road: 'คำใหญ่กับสินค้า', life: 'คนใช้จริง', cover: 'ภาพเต็ม ข้อความล่าง', sky: 'ภาพเต็ม ข้อความบน', side: 'แบ่งครึ่ง', slant: 'ตัดเฉียง', frame: 'กรอบนิตยสาร', type: 'ตัวอักษรใหญ่', arch: 'ช่องโค้ง', card: 'การ์ดซ้อนภาพ', ticket: 'ตั๋วคูปอง', list: 'รายการข้อ', poster: 'แถบโปสเตอร์', bubble: 'วงกลมใหญ่' };
+  const LAYOUTS = { scene: 'ฉากโฆษณา', info: 'อินโฟกราฟิก', versus: 'เปรียบเทียบ', touch: 'นิ้วแตะสินค้า', road: 'คำใหญ่กับสินค้า', life: 'คนใช้จริง', gain: 'เลขใหญ่กับข้อดี', stage: 'สินค้าบนเวที', cover: 'ภาพเต็ม ข้อความล่าง', sky: 'ภาพเต็ม ข้อความบน', side: 'แบ่งครึ่ง', slant: 'ตัดเฉียง', frame: 'กรอบนิตยสาร', type: 'ตัวอักษรใหญ่', arch: 'ช่องโค้ง', card: 'การ์ดซ้อนภาพ', ticket: 'ตั๋วคูปอง', list: 'รายการข้อ', poster: 'แถบโปสเตอร์', bubble: 'วงกลมใหญ่' };
   const FONTS = { Prompt: 700, Kanit: 700, Anuphan: 700, 'IBM Plex Sans Thai': 700, 'Noto Serif Thai': 700, Trirong: 700, Chonburi: 400, Mitr: 600, 'Bai Jamjuree': 700, Itim: 400, Sriracha: 400, Pridi: 600 };
   const BODY = { Chonburi: 'Anuphan', Sriracha: 'Anuphan' }; // ฟอนต์หัวเรื่องที่อ่านยากเมื่อตัวเล็ก
   const RATIOS = { '1:1': 1080, '4:5': 1350, '9:16': 1920, '16:9': 608 };
@@ -33,7 +33,7 @@
   const pen = document.createElement('canvas').getContext('2d');
   const seg = window.Intl?.Segmenter ? new Intl.Segmenter('th', { granularity: 'word' }) : null;
   // คำที่พจนานุกรมของเบราว์เซอร์ตัดผิด เช่น เช็กราคา กลายเป็น เช็|กรา|คา
-  const WHOLE = /(เช็ก|เช็ค|ราคา|เรียลไทม์|สตอรี่|คอนเทนต์|แอป|อัปเดต|ดีไซน์|เซ็ต|ลิงก์|เว็บไซต์|เดลิเวอรี|ไลฟ์สไตล์|โปรโมชัน|โปรโมชั่น|แคมเปญ|ดิจิทัล|พรีเมียม|แพ็กเกจ|เอ็กซ์คลูซีฟ|คอลเลกชัน)/;
+  const WHOLE = /(เริ่มต้น|ดอกเบี้ย|ค่าธรรมเนียม|ขายฝาก|เช็ก|เช็ค|ราคา|เรียลไทม์|สตอรี่|คอนเทนต์|แอป|อัปเดต|ดีไซน์|เซ็ต|ลิงก์|เว็บไซต์|เดลิเวอรี|ไลฟ์สไตล์|โปรโมชัน|โปรโมชั่น|แคมเปญ|ดิจิทัล|พรีเมียม|แพ็กเกจ|เอ็กซ์คลูซีฟ|คอลเลกชัน)/;
   const cutWords = (t) => (seg ? [...seg.segment(t)].map((s) => s.segment) : t.split(/(\s+)/));
   const words = (t) => t.split(WHOLE).flatMap((x, i) => (i % 2 ? [x] : x ? cutWords(x) : []))
     .reduce((a, w) => { if (a.length && /^[ก-ฮ]$/.test(a.at(-1))) a[a.length - 1] += w; else a.push(w); return a; }, []); // พยัญชนะเดี่ยวไม่ใช่คำ
@@ -160,12 +160,14 @@
       cx = Math.min(W - r - 24, Math.max(r + 24, cx)); cy = Math.min(H - r - 24, Math.max(r + 24, cy));
       const g = ++group;
       rect(cx - r, cy - r, r * 2, r * 2, fill, { r, g });
-      const m = measure(number, { font, weight: bold, size: r * 0.95, w: r * 1.62, lh: 1.2, maxLines: /\s/.test(number) ? 2 : 1 });
+      const m = measure(number, { font, weight: bold, size: r * 0.95, w: r * 1.62, lh: 1.2, maxLines: 1 });
       add({ type: 'text', key: 'number', text: number, font, weight: bold, lh: 1.2, align: 'center', color: readable(bg, fill), x: cx - r * 0.81, y: cy - m.h / 2, w: r * 1.62, ...m, g });
     };
     // ชื่อแบรนด์หรือโลโก้ที่มุม over = วางทับภาพ
-    const mark = (x, y, { right = false, over = false, color = ink } = {}) => {
+    const mark = (x, y, { right = false, over = false, color = ink, on = bg } = {}) => {
       if (spec.logo) {
+        const tone = window.Cutout.tone(spec.logo);
+        if (tone && contrast(tone, on) < 1.9) over = true; // โลโก้สีเดียวกับพื้น ต้องมีพื้นรอง
         const h = isWide ? 56 : 76, w = Math.min(230, h * spec.logo.width / spec.logo.height), g = ++group, px = right ? x - w : x;
         if (over) rect(px - 16, y - 12, w + 32, h + 24, window.Cutout.isLight(spec.logo) ? readable(bg, '#ffffff', 2.5) : '#ffffff', { r: 14, g });
         add({ type: 'img', key: 'logo', img: spec.logo, fit: 'contain', x: px, y, w, h, g });
@@ -201,7 +203,147 @@
       return Array.from({ length: n + 1 }, (_, i) => { const t = i / n, u = 1 - t; return [0, 1].map((j) => u * u * a[j] + 2 * u * t * b[j] + t * t * z[j]); });
     };
 
+    // แยกพาดหัวเป็นวรรคนำกับวรรคเด่น ตัดเฉพาะตรงช่องว่างที่ผู้เขียนเว้นไว้
+    const split = (t) => {
+      const at = [...t.matchAll(/ /g)].map((m) => m.index).filter((i) => i >= 4 && t.length - i > 4 && !/\d$/.test(t.slice(0, i))); // ไม่แยกตัวเลขออกจากหน่วย
+      if (!at.length) return ['', t];
+      const i = at.sort((a, b) => Math.abs(t.length * 0.55 - a) - Math.abs(t.length * 0.55 - b))[0];
+      return [t.slice(0, i), t.slice(i + 1)];
+    };
+    const deep = contrast('#ffffff', bg) >= 2.6 ? bg : contrast('#ffffff', accent) >= 2.6 ? accent : mix(bg, '#000000', 0.7); // แถบสีที่ตัวหนังสือขาวอ่านออก
+    const night = mix(deep, '#000000', 0.55), white = '#ffffff';
+    // หัวเรื่องสามมิติ คืนความสูงที่ใช้
+    const title = (x, y, w, h, { align = 'left', tilt = 0, k = 1 } = {}) => {
+      const t = String(c.head || '').replace(/\s+/g, ' ').trim(), num = showNumber && number.length <= 9 ? number : '', [lead, all] = split(t), tail = !num && all.match(/^(.{8,}) (\d[\d.,%]*(?: ?[ก-๙]{1,6})?)$/), main = tail ? tail[1] : all, gold = num || tail?.[2] || '', g = ++group;
+      const fx = (size) => ({ deep: Math.round(size * 0.075), side: night, edge: Math.round(size * 0.028), top: white, low: mix(white, bg, 0.12), tilt });
+      const rows = (z) => [
+        lead && { key: 'head', text: lead, size: 74 * z, lh: 1.34, lines: 1, plain: true },
+        { key: lead ? 'head2' : 'head', text: main, size: (gold ? 168 : 184) * z, lh: 1.2, lines: lead ? 1 : 2 },
+        gold && { key: num ? 'number' : 'head3', text: gold, size: 236 * z, lh: 1.12, lines: 1, gold: true }
+      ].filter(Boolean).map((o) => ({ ...o, ...measure(o.text, { font, weight: bold, size: o.size, w, lh: o.lh, maxLines: o.lines }) }));
+      let z = k, list = rows(z);
+      const tall2 = () => list.reduce((n, o) => n + o.h, 0);
+      while (tall2() > h && z > 0.25) { z *= 0.95; list = rows(z); }
+      let yy = y;
+      list.forEach((o) => {
+        const f = fx(o.size);
+        if (o.gold) { f.top = '#fff3b8'; f.low = '#ffb81f'; }
+        add({ type: 'text', key: o.key, text: o.text, font, weight: bold, lh: o.lh, align, color: o.gold ? '#ffd257' : white, x, y: yy, w: align === 'left' ? Math.min(w, (pen.font = face(font, bold, o.size), Math.max(...o.lines.map(wide))) + 8) : w, size: o.size, lines: o.lines, h: o.h, g, ...(o.plain ? { fx: { ...f, deep: Math.round(o.size * 0.05), edge: 0 } } : { fx: f }) });
+        yy += o.h;
+      });
+      return yy - y;
+    };
+    const tick = (x, y, d, fill, line, g) => { // วงกลมเครื่องหมายถูก
+      rect(x, y, d, d, fill, { r: d / 2, g });
+      const p = [[0.27, 0.52], [0.43, 0.68], [0.74, 0.35], [0.67, 0.28], [0.43, 0.53], [0.34, 0.44]];
+      add({ type: 'poly', x, y, w: d, h: d, pts: p, fill: line, g });
+    };
+    const pair = (p) => { const i = p.search(/[:：]/); return i > 1 ? [p.slice(0, i).trim(), p.slice(i + 1).trim()] : [p, '']; };
+
     const draw = {
+      // ภาพทั้งฉากจาก AI ข้อความวางตรงที่ว่างจริงของภาพนั้น
+      scene() {
+        photo(0, 0, W, H);
+        const safe = tall ? H * 0.12 : 0, low = tall ? H * 0.17 : 0, calm = isWide ? 'left' : spec.photo && !spec.cut ? window.Cutout.calm(spec.photo) : 'top', P = isWide ? 44 : 60, lh = isWide ? 50 : 66;
+        const n = Math.min(4, c.points.length);
+        if (calm !== 'top') {
+          add({ type: 'glow', x: 0, y: 0, w: W, h: H, cx: calm === 'left' ? 0 : 1, cy: 0.5, from: alpha(night, 0.88), mid: alpha(night, 0.6), to: alpha(night, 0), fixed: true });
+          const cw = isWide ? W * 0.5 : W * 0.56, x = calm === 'left' ? P : W - P - cw;
+          let y = P + safe;
+          mark(x, y); if (spec.logo || c.brand) y += lh + (isWide ? 14 : 34);
+          const end = H - P - low, list = c.points.slice(0, isWide ? 3 : n).map(pair).map(([p]) => measure(p, { font, weight: bold, size: isWide ? 27 : 42, w: cw * 0.94 - 62, lh: 1.32, maxLines: 2 }));
+          const gap = isWide ? 10 : 22, ctaH = c.cta ? (isWide ? 62 : 104) : 0, lt = list.reduce((s2, m) => s2 + m.h + gap, 0);
+          const th = title(x, y, cw, end - y - lt - ctaH - 30, { k: isWide ? 0.62 : 1.05 });
+          let py = Math.max(y + th + (isWide ? 14 : 40), isWide ? 0 : end - ctaH - lt - H * 0.05);
+          list.forEach((m, i) => { const g = ++group, d = isWide ? 32 : 46; tick(x, py + (m.size * 1.32 - d) / 2, d, white, readable(deep, white, 2.6), g); add({ type: 'text', key: `point${i}`, text: c.points[i], font, weight: bold, lh: 1.32, align: 'left', color: white, x: x + d + 16, y: py, w: cw * 0.94 - 62, ...m, g, fx: { deep: 2, side: night, tilt: 0 } }); py += m.h + gap; });
+          if (c.cta) stack({ x, y: end - ctaH + 14, w: cw, h: ctaH - 14 }, ['cta'], { anchor: 'bottom', fill: white, color: white });
+          focus = { x: W * 0.5, y: 0, w: W * 0.5, h: H };
+          return;
+        }
+        add({ type: 'grad', x: 0, y: 0, w: W, h: H * 0.5, from: alpha(night, 0.72), mid: alpha(night, 0.34), stop: 0.6, to: alpha(night, 0), fixed: true });
+        const side = spec.variant % 2 === 1; // สลับการจัดวาง ไม่ให้ทุกแบบของโพสต์หน้าตาเหมือนกัน
+        let y = P * 0.8 + safe;
+        if (spec.logo || c.brand) { const w = spec.logo ? Math.min(230, 76 * spec.logo.width / spec.logo.height) : (pen.font = face(font, bold, 32), wide(c.brand)); mark(side ? P : (W - w) / 2, y); y += lh + 12; }
+        title(P, y, W - P * 2, H * (tall ? 0.44 : 0.45) - y, side ? {} : { align: 'center', tilt: -2.5 });
+        const base2 = H - low - P * 0.75, ctaH = c.cta ? 84 : 0;
+        if (n && side) { // ป้ายข้อดีซ้อนกันทางซ้าย
+          const ph = 74, gap = 16, list = c.points.slice(0, 3).map(pair).map(([p]) => { const m = measure(p, { font, weight: bold, size: 40, w: W * 0.62, lh: 1.3, maxLines: 1 }); pen.font = face(font, bold, m.size); return { ...m, w: wide(m.lines[0]) }; });
+          add({ type: 'grad', x: 0, y: H * 0.55, w: W, h: H * 0.45 + 1, from: alpha(night, 0), mid: alpha(night, 0.55), stop: 0.55, to: alpha(night, 0.86), fixed: true });
+          list.forEach((m, i) => {
+            const g = ++group, top = base2 - ctaH - (list.length - i) * (ph + gap);
+            rect(P, top, m.w + 104, ph, white, { r: ph / 2, g });
+            tick(P + 13, top + 13, ph - 26, readable(deep, white, 2.6), white, g);
+            add({ type: 'text', key: `point${i}`, text: c.points[i], font, weight: bold, lh: 1.3, align: 'left', color: readable(night, white, 7), x: P + ph + 2, y: top + (ph - m.h) / 2, ...m, w: m.w + 6, g });
+          });
+        } else if (n) { // แถบข้อดีลอยอยู่บนฉาก
+          const k = Math.min(3, n), ph = 158, py = base2 - ctaH - ph, cw = (W - P * 1.5) / k, x0 = P * 0.75;
+          add({ type: 'grad', x: 0, y: py - 130, w: W, h: H - py + 131, from: alpha(night, 0), mid: alpha(night, 0.7), stop: 0.5, to: alpha(night, 0.86), fixed: true });
+          rect(x0, py, W - P * 1.5, ph, white, { r: 34, fixed: true });
+          c.points.slice(0, k).map(pair).forEach(([p], i) => {
+            const g = ++group, d = 50, x = x0 + i * cw, m = measure(p, { font, weight: bold, size: 38, w: cw - d - 58, lh: 1.26, maxLines: 2 }), dark = readable(night, white, 7);
+            if (i) rect(x, py + 34, 3, ph - 68, mix(bg, white, 0.75), { fixed: true });
+            tick(x + 24, py + (ph - d) / 2, d, readable(deep, white, 2.6), white, g);
+            add({ type: 'text', key: `point${i}`, text: c.points[i], font, weight: bold, lh: 1.26, align: 'left', color: dark, x: x + d + 38, y: py + (ph - m.h) / 2, w: cw - d - 58, ...m, g });
+          });
+        } else if (c.sub) add({ type: 'grad', x: 0, y: H * 0.72, w: W, h: H * 0.28 + 1, from: alpha(night, 0), mid: alpha(night, 0.6), stop: 0.6, to: alpha(night, 0.85), fixed: true });
+        if (c.cta) stack({ x: P, y: base2 - 66, w: W - P * 2, h: 66 }, ['cta'], { align: side ? 'left' : 'center', anchor: 'bottom', fill: '#ffd257', color: white });
+        if (!n && c.sub) stack({ x: P, y: base2 - ctaH - 120, w: W - P * 2, h: 110 }, ['sub'], { align: side ? 'left' : 'center', anchor: 'bottom', color: white });
+        focus = { x: 0, y: H * 0.4, w: W, h: H * 0.4 };
+      },
+      // ให้ความรู้เป็นข้อ ๆ แต่ละข้อมีหัวข้อกับคำอธิบาย (คั่นด้วย :)
+      info() {
+        const paper = mix(bg, white, 0.9), safe = tall ? H * 0.12 : 0, low = tall ? H * 0.17 : 0, P = isWide ? 36 : 52, n = Math.min(6, c.points.length), hh = isWide ? H * 0.36 : safe + H * (tall ? 0.24 : 0.3);
+        rect(0, 0, W, H, paper, { fixed: true });
+        rect(0, 0, W, hh, deep, { fixed: true });
+        const d = isWide ? hh * 1.05 : (hh - safe) * 0.98, px = W - d * 0.93;
+        photo(px, hh - d * 0.9, d, d, { shape: 'circle', at: spec.photo && !spec.cut ? window.Cutout.focus(spec.photo) : null });
+        mark(P, P * 0.7 + safe);
+        const y0 = P * 0.7 + safe + (spec.logo || c.brand ? (isWide ? 50 : 84) : 0);
+        title(P, y0, px - P - 14, hh - y0 - 14, { k: isWide ? 0.5 : 0.82 });
+        const foot = isWide ? 0 : low + (c.cta || c.sub ? 104 : 0), cols = isWide ? (n > 4 ? 3 : 2) : n > 3 ? 2 : 1, rows = Math.ceil(n / cols) || 1, gap = isWide ? 14 : 24, top = hh + (isWide ? 26 : 52), ch = Math.min((H - foot - (isWide ? 22 : 34) - top - gap * (rows - 1)) / rows, cols === 1 ? 270 : 320), cw0 = (W - P * 2 - gap * (cols - 1)) / cols, ink2 = mix(bg, '#000000', 0.78), strong = readable(deep, white, 2.6);
+        c.points.slice(0, n).map(pair).forEach(([a, b], i) => {
+          const cw = cols === 2 && i === n - 1 && n % 2 ? W - P * 2 : cw0, g = ++group, x = P + (i % cols) * (cw0 + gap), y = top + Math.floor(i / cols) * (ch + gap), s = Math.min(ch * 0.36, isWide ? 48 : 76), tx = x + s + (isWide ? 26 : 40), tw = cw - s - (isWide ? 40 : 62);
+          rect(x, y, cw, ch, white, { r: isWide ? 18 : 30, g });
+          rect(x + (isWide ? 14 : 22), y + (isWide ? 14 : 24), s, s, strong, { r: s / 2, g });
+          const nm = measure(String(i + 1), { font, weight: bold, size: s * 0.6, w: s, lh: 1.3, maxLines: 1 });
+          add({ type: 'text', key: `no${i}`, text: String(i + 1), font, weight: bold, lh: 1.3, align: 'center', color: readable(white, strong, 3), x: x + (isWide ? 14 : 22), y: y + (isWide ? 14 : 24) + (s - nm.h) / 2, w: s, ...nm, g });
+          let k = 1, am, bm;
+          do { am = measure(a, { font, weight: bold, size: (isWide ? 27 : b ? 44 : cols === 1 ? 62 : 50) * k, w: tw, lh: 1.28, maxLines: 2 }); bm = b ? measure(b, { font: body, weight: 400, size: (isWide ? 20 : 32) * k, w: tw, lh: 1.42, maxLines: 4 }) : { h: 0 }; k *= 0.95; } while (am.h + bm.h > ch - (isWide ? 20 : 36) && k > 0.5);
+          const y1 = y + (ch - am.h - bm.h) / 2;
+          add({ type: 'text', key: `point${i}`, text: a, font, weight: bold, lh: 1.28, align: 'left', color: strong, x: tx, y: y1, w: tw, ...am, g });
+          if (b) add({ type: 'text', key: `more${i}`, text: b, font: body, weight: 400, lh: 1.42, align: 'left', color: ink2, x: tx, y: y1 + am.h, w: tw, ...bm, g });
+        });
+        if (foot) { rect(0, H - foot, W, foot, deep, { fixed: true }); if (c.cta || c.sub) stack({ x: P, y: H - foot + 14, w: W - P * 2, h: 76 }, [c.cta ? 'cta' : 'sub'], { align: 'center', anchor: 'middle', fill: white, color: white }); }
+        focus = { x: px, y: 0, w: d, h: hh };
+      },
+      // เทียบสองทาง บรรทัดแรกคือชื่อสองฝั่ง "ซ้าย | ขวา" บรรทัดต่อไป "หัวข้อ | ซ้าย | ขวา"
+      versus() {
+        const cells = c.points.map((p) => p.split('|').map((x) => x.trim())), names = cells[0]?.length === 2 ? cells[0] : ['', ''], rows = cells.filter((x) => x.length === 3).slice(0, isWide ? 4 : 5);
+        const other = contrast(mix(deep, '#000000', 0.66), deep) > 1.8 ? mix(deep, '#000000', 0.66) : '#3b3f4a', safe = tall ? H * 0.12 : 0, low = tall ? H * 0.17 : 0, P = isWide ? 36 : 52, hh = isWide ? H * 0.32 : safe + H * (tall ? 0.24 : 0.3);
+        photo(0, 0, W, hh + 60);
+        add({ type: 'grad', x: 0, y: 0, w: W, h: hh + 60, from: alpha(night, 0.7), mid: alpha(night, 0.45), stop: 0.6, to: alpha(night, 0.35), fixed: true });
+        const lw = spec.logo ? Math.min(230, 76 * spec.logo.width / spec.logo.height) : 0;
+        if (lw && !isWide) mark((W - lw) / 2, P * 0.6 + safe);
+        const y0 = P * 0.6 + safe + (lw && !isWide ? 84 : 0);
+        title(P, y0, W - P * 2, hh - y0 - 10, { align: 'center', k: isWide ? 0.5 : 0.8 });
+        rect(0, hh, W / 2, H - hh, deep, { fixed: true }); rect(W / 2, hh, W / 2, H - hh, other, { fixed: true });
+        const nh = isWide ? 60 : 112, foot = low + (c.cta && !isWide ? 110 : isWide ? 16 : 34), top = hh + nh, rh = (H - foot - top) / Math.max(1, rows.length), on = [white, white];
+        names.forEach((t, i) => { if (!t) return; const m = measure(t, { font, weight: bold, size: isWide ? 38 : 68, w: W / 2 - P * 2, lh: 1.3, maxLines: 1 }); add({ type: 'text', key: `side${i}`, text: t, font, weight: bold, lh: 1.3, align: 'center', color: on[i], x: i * W / 2 + P * 0.6, y: hh + (nh - m.h) / 2 + 6, w: W / 2 - P * 1.2, ...m }); });
+        rows.forEach((row, i) => {
+          const y = top + i * rh, g = ++group, tag = isWide ? 34 : 54;
+          rect(P * 0.6, y + tag / 2, W - P * 1.2, rh - tag / 2 - (isWide ? 6 : 12), white, { r: isWide ? 16 : 26, g });
+          [1, 2].forEach((j) => { const m = measure(row[j], { font, weight: bold, size: isWide ? 25 : 40, w: W / 2 - P * 1.7, lh: 1.3, maxLines: 2 }); add({ type: 'text', key: `cell${i}${j}`, text: row[j], font, weight: bold, lh: 1.3, align: 'center', color: readable(j === 1 ? deep : other, white, 2.6), x: (j - 1) * W / 2 + P * (j === 1 ? 1 : 0.7), y: y + tag * 0.75 + (rh - tag * 0.75 - (isWide ? 6 : 12) - m.h) / 2 + (isWide ? 2 : 6), w: W / 2 - P * 1.7, ...m, g }); });
+          rect(W / 2 - 1.5, y + tag + 6, 3, rh - tag - (isWide ? 20 : 34), mix(bg, white, 0.75), { g });
+          const m = measure(row[0], { font, weight: bold, size: isWide ? 20 : 31, w: W * 0.4, lh: 1.3, maxLines: 1 }); pen.font = face(font, bold, m.size); const w = wide(m.lines[0]) + (isWide ? 34 : 56);
+          rect((W - w) / 2, y, w, tag, '#ffd257', { r: tag / 2, g });
+          add({ type: 'text', key: `row${i}`, text: row[0], font, weight: bold, lh: 1.3, align: 'center', color: '#2b1a00', x: (W - w) / 2, y: y + (tag - m.h) / 2, w, ...m, g });
+        });
+        const v = isWide ? 66 : 118, g = ++group; // VS
+        rect((W - v) / 2, hh - v * 0.42, v, v, '#ffd257', { r: v / 2, g });
+        const vm = measure('VS', { font, weight: bold, size: v * 0.44, w: v, lh: 1.3, maxLines: 1 }); add({ type: 'text', key: 'vs', text: 'VS', font, weight: bold, lh: 1.3, align: 'center', color: '#2b1a00', x: (W - v) / 2, y: hh - v * 0.42 + (v - vm.h) / 2, w: v, ...vm, g });
+        if (c.cta && !isWide) stack({ x: P, y: H - low - 100, w: W - P * 2, h: 74 }, ['cta'], { align: 'center', anchor: 'middle', fill: white, color: white });
+        focus = { x: 0, y: 0, w: W, h: hh };
+      },
       // มือชี้แตะสินค้า ภาพมือเป็นไฟล์กลาง จึงไม่ใช้โควตาสร้างภาพและไม่เพี้ยน
       touch() {
         rect(0, 0, W, H, bg, { fixed: true });
@@ -225,7 +367,7 @@
         const b = text('head', rest, M, y, room, { size: 132 * (H / W > 1.1 ? 1 : 0.86), weight: bold, lh: 1.26, maxLines: 2, g });
         focus = { x: 0, y: y + b.h, w: W * 0.6, h: H * 0.4 };
         stack({ x: M, y: H * 0.8 - safe, w: Math.max(W * 0.46, hx + hw * 0.18 - M), h: H * 0.2 - M * (spec.note ? 1.15 : 0.8) }, ['sub', 'cta'].slice(0, H / W > 1.1 ? 2 : 1), { anchor: 'bottom' });
-        badge(M + 100, y + b.h + 100, 100 * big);
+        badge(M + 100, y + b.h + 130, 100 * big);
       },
       // คำสำคัญคำเดียวใหญ่เต็มภาพ มีทางโค้งจากจุดเล็กมาหาสินค้า ไม่ต้องสร้างภาพถ้ามีรูปสินค้า
       road() {
@@ -253,7 +395,7 @@
         } else rect(ax - s * 0.5, ay - s * 0.9, s, s, onPaper, { r: s, fixed: true });
         const g = ++group;
         if (label) { const o = text('head', label, ax + s * 1.5, ay - s * 2.2, W - M * 0.5 - ax - s * 1.5, { size: isWide ? 28 : 46, weight: bold, lh: 1.4, maxLines: 1, color: onPaper, g }); o.font = font; }
-        mark(M * 0.85, oy + M * 0.8, { color: onPaper, over: Boolean(spec.logo && window.Cutout.isLight(spec.logo)) });
+        mark(M * 0.85, oy + M * 0.8, { color: onPaper, on: paper });
         const x = M * 0.85, thing = object(px, py, size, 6), room = Math.min(W * 0.66, thing.x - x + (isWide ? 0 : 44));
         items.pop(); // วางทับตัวหนังสือ จึงใส่กลับหลังสุด
         let y = at(isWide ? 0.3 : 0.385);
@@ -288,6 +430,69 @@
         mark(W - M * 0.85, by + (band - (isWide ? 56 : 76)) / 2, { right: true });
         focus = { x: 0, y: end, w: W, h: by - end };
         badge(W - M - 100, by - 60, 100 * big);
+      },
+      // เลขใหญ่กับข้อดีเป็นข้อ เหมาะกับโปรที่ได้หลายอย่าง
+      gain() {
+        rect(0, 0, W, H, bg, { fixed: true });
+        add({ type: 'glow', x: 0, y: 0, w: W, h: H, cx: 0.7, cy: 0.3, from: mix(bg, '#ffffff', 0.2), mid: bg, to: mix(bg, '#000000', 0.22), fixed: true });
+        const safe = tall ? H * 0.13 : 0, top = M * 0.8 + safe, end = H - M * 0.8 - safe * 1.25, n = Math.min(4, c.points.length);
+        // ตัวเลขที่อยู่ในพาดหัวอยู่แล้วให้ดึงมาทำตัวใหญ่ ไม่พิมพ์ซ้ำ
+        const head = String(c.head || ''), found = head.match(/\d[\d.,]*\s*(?:ต่อ|ข้อ|อย่าง|เหตุผล|สิทธิ์?|ขั้นตอน|%|บาท|\.-)/)?.[0], value = found || number;
+        const rest = head.replace(value, ' ').replace(/\s+/g, ' ').trim(), lead = found && rest.length > 5 && !head.trim().startsWith(found) ? rest : head;
+        const large = value && lead !== head || showNumber ? value : '';
+        const [, digits, unit] = String(large).match(/^(\D*\d[\d.,]*%?)\s*(.*)$/) || [null, large, ''];
+        const lw = isWide ? W * 0.5 : W, rows = isWide ? { x: W * 0.53, w: W * 0.47 - M, y: M } : { x: M, w: W - M * 2 };
+        const rh = isWide ? Math.min(118, (H - M * 2 - 14 * (n - 1)) / n) : Math.min(118, H * 0.083), gap = isWide ? 14 : 16, listH = n * rh + (n - 1) * gap;
+        const tail = c.cta && !isWide ? 92 : 0;
+        const ly = isWide ? (H - listH) / 2 : end - tail - listH;
+        mark(isWide ? M : W - M, top, { right: !isWide });
+        const markH = spec.logo || c.brand ? (isWide ? 74 : 0) : 0;
+        const a = text('head', lead, M, top + markH, isWide ? lw - M * 1.5 : large ? W * 0.62 : W * 0.66, { size: (isWide ? 58 : 82) * (large ? 1 : 1.35), weight: bold, lh: 1.28, maxLines: large ? 2 : 4 });
+        const y0 = a.y + a.h, room = (isWide ? H - M : ly - 24) - y0;
+        const im = hero || (spec.cut ? spec.photo : null), ps = isWide ? Math.min(room * 0.8, 200) : Math.min(W * 0.46, (ly - top) * 0.86);
+        if (im) object(isWide ? lw - ps * 0.42 : W - M * 0.6 - ps * 0.42, isWide ? H - M - ps / 2 : ly - ps * 0.5 + 26, ps, 9);
+        else if (!isWide) { const d = Math.min(W * 0.52, ly - 24 - top - 88); photo(W - d * 0.88, ly - d - 24, d, d, { shape: 'circle' }); }
+        if (large) {
+          const g = ++group, size = Math.min(room * 0.98, isWide ? 210 : 460), dm = measure(digits, { font, weight: bold, size, w: (unit ? (isWide ? 0.24 : 0.36) : 0.52) * lw, lh: 1.02, maxLines: 1 }), y = y0 + (room - dm.h) / 2;
+          add({ type: 'text', key: 'number', text: digits, font, weight: bold, lh: 1.02, align: 'left', color: pop, x: M - 8, y, w: wide(digits) + 12, ...dm, g });
+          pen.font = face(font, bold, dm.size);
+          const ux = M + wide(digits) + dm.size * 0.08;
+          items.at(-1).w = wide(digits) + 12;
+          if (unit) { const um = measure(unit, { font, weight: bold, size: dm.size * 0.46, w: Math.max(120, lw * 0.56 - ux), lh: 1.3, maxLines: 1 }); add({ type: 'text', key: 'unit', text: unit, font, weight: bold, lh: 1.3, align: 'left', color: ink, x: ux, y: y + dm.h * 0.86 - um.h, w: Math.max(120, lw * 0.56 - ux), ...um, g }); }
+        }
+        const card = '#ffffff', on = readable(bg, card, 3), dark = readable(mix(bg, '#000000', 0.72), card, 7);
+        c.points.slice(0, n).forEach((p, i) => {
+          const g = ++group, y = ly + i * (rh + gap), d = rh * 0.62;
+          rect(rows.x, y, rows.w, rh, card, { r: 24, g });
+          rect(rows.x + rh * 0.19, y + (rh - d) / 2, d, d, on, { r: d / 2, g });
+          const nm = measure(String(i + 1), { font, weight: bold, size: d * 0.62, w: d, lh: 1.3, maxLines: 1 });
+          add({ type: 'text', key: `no${i}`, text: String(i + 1), font, weight: bold, lh: 1.3, align: 'center', color: readable(card, on, 3), x: rows.x + rh * 0.19, y: y + (rh - nm.h) / 2, w: d, ...nm, g });
+          const pw = rows.w - rh * 1.25, pm = measure(p, { font, weight: bold, size: Math.min(46, rh * 0.42), w: pw, lh: 1.3, maxLines: 2 });
+          add({ type: 'text', key: `point${i}`, text: p, font, weight: bold, lh: 1.3, align: 'left', color: dark, x: rows.x + rh, y: y + (rh - pm.h) / 2, w: pw, ...pm, g });
+        });
+        if (tail) stack({ x: M, y: end - 68, w: W - M * 2, h: 68 }, ['cta'], { align: 'center', anchor: 'bottom' });
+        focus = { x: 0, y: y0, w: W, h: room };
+      },
+      // สินค้าจริงบนแท่น มีลำแสงด้านหลัง
+      stage() {
+        rect(0, 0, W, H, bg, { fixed: true });
+        const safe = tall ? H * 0.13 : 0, cx = isWide ? W * 0.74 : W / 2, size = isWide ? H * 0.72 : Math.min(W * 0.62, H * 0.44), foot = isWide ? H * 0.88 : H - safe * 1.25 - (c.cta ? 170 : 110), cy = foot - size * 0.5;
+        const reach = W + H;
+        for (let i = 0; i < 12; i++) { // ลำแสง
+          const t = (i / 12) * Math.PI * 2 + 0.12, pts = [[cx, cy], [cx + Math.cos(t) * reach, cy + Math.sin(t) * reach], [cx + Math.cos(t + 0.26) * reach, cy + Math.sin(t + 0.26) * reach]];
+          add({ type: 'poly', x: 0, y: 0, w: W, h: H, pts: pts.map(([x, y]) => [x / W, y / H]), fill: mix(bg, '#ffffff', 0.1), fixed: true });
+        }
+        const oval = (y, rx, ry, fill) => add({ type: 'poly', x: 0, y: 0, w: W, h: H, pts: Array.from({ length: 40 }, (_, i) => { const t = (i / 40) * Math.PI * 2; return [(cx + Math.cos(t) * rx) / W, (y + Math.sin(t) * ry) / H]; }), fill, fixed: true });
+        const rx = size * 0.72, ry = size * 0.13;
+        oval(foot + 34, rx, ry, mix(bg, '#000000', 0.32)); rect(cx - rx, foot, rx * 2, 34, mix(bg, '#000000', 0.32), { fixed: true }); oval(foot, rx, ry, mix(bg, '#ffffff', 0.86));
+        object(cx, cy, size, 5);
+        if (isWide) { mark(M, M); stack({ x: M, y: M + 74, w: W * 0.46, h: H - M * 2 - 74 }, ['head', 'sub', 'cta'], { anchor: 'middle', headSize: 110 }); badge(cx + size * 0.52, H * 0.24, 84); return; }
+        const y = M * 0.7 + safe, lh = spec.logo ? 76 : c.brand ? 48 : 0;
+        if (lh) { const w = spec.logo ? Math.min(230, 76 * spec.logo.width / spec.logo.height) : (pen.font = face(font, bold, 32), wide(c.brand)); mark((W - w) / 2, y); }
+        stack({ x: M, y: y + lh + 14, w: W - M * 2, h: cy - size * 0.5 - y - lh - 30 }, ['head', 'sub'], { align: 'center', headSize: 132, headLines: 2 });
+        if (c.cta) stack({ x: M, y: H - safe * 1.25 - M * 0.6 - 68, w: W - M * 2, h: 68 }, ['cta'], { align: 'center', anchor: 'bottom' });
+        badge(cx + size * 0.62, cy - size * 0.1, 112 * big);
+        focus = { x: 0, y: cy - size / 2, w: W, h: size };
       },
       cover() {
         photo(0, 0, W, H);
@@ -467,7 +672,7 @@
     };
     (draw[spec.layout] || draw.cover)();
     // สินค้าจริงที่อัปโหลด วางในส่วนภาพของแบบนั้น
-    (['touch', 'road', 'life'].includes(spec.layout) ? [] : spec.products || []).forEach((img, i, all) => {
+    (['touch', 'road', 'life', 'info', 'versus'].includes(spec.layout) ? [] : spec.products || []).forEach((img, i, all) => {
       const w = focus.w * (all.length > 1 ? 0.62 / all.length : 0.56), h = focus.h * 0.78;
       const at = items.findIndex((x) => x.type === 'text' || x.g);
       items.splice(at < 0 ? items.length : at, 0, { type: 'img', key: 'product', img, fit: 'contain', shadow: true, x: focus.x + focus.w * (0.5 + (i - (all.length - 1) / 2) * 0.32) - w / 2, y: focus.y + focus.h * 0.14, w, h });
@@ -520,7 +725,18 @@
       g.textAlign = it.align;
       g.textBaseline = 'alphabetic';
       const x = it.align === 'center' ? it.x + it.w / 2 : it.align === 'right' ? it.x + it.w : it.x;
-      it.lines.forEach((l, i) => g.fillText(l, x, it.y + (i + 0.5) * it.size * it.lh + it.size * 0.3));
+      const rows = it.lines.map((l, i) => [l, x, it.y + (i + 0.5) * it.size * it.lh + it.size * 0.3]);
+      if (it.fx) { // ตัวหนังสือสามมิติ: เงา ความหนา ขอบ แล้วจึงหน้าตัวอักษรไล่สี
+        const { deep = 0, side, edge = 0, rim = side, top = it.color, low = it.color, tilt = 0 } = it.fx, cx = it.x + it.w / 2, cy = it.y + it.h / 2;
+        g.translate(cx, cy); g.rotate(tilt * Math.PI / 180); g.translate(-cx, -cy);
+        g.lineJoin = 'round'; g.miterLimit = 2;
+        const k = g.getTransform().a || 1;
+        g.save(); g.shadowColor = 'rgba(0,0,0,0.42)'; g.shadowBlur = it.size * 0.16 * k; g.shadowOffsetY = (deep + it.size * 0.05) * k; g.fillStyle = side; rows.forEach((a) => g.fillText(...a)); g.restore();
+        g.fillStyle = side; g.strokeStyle = side; g.lineWidth = edge * 2;
+        for (let d = deep; d > 0; d -= 1) rows.forEach(([l, a, b]) => { if (edge) g.strokeText(l, a + d * 0.35, b + d); g.fillText(l, a + d * 0.35, b + d); });
+        if (edge) { g.strokeStyle = rim; rows.forEach((a) => g.strokeText(...a)); }
+        rows.forEach(([l, a, b]) => { const f = g.createLinearGradient(0, b - it.size * 0.85, 0, b + it.size * 0.1); f.addColorStop(0, top); f.addColorStop(1, low); g.fillStyle = f; g.fillText(l, a, b); });
+      } else rows.forEach((a) => g.fillText(...a));
     } else if (it.type === 'grad') {
       const f = g.createLinearGradient(0, it.y, 0, it.y + it.h);
       f.addColorStop(0, it.from); f.addColorStop(it.stop || 0.55, it.mid); f.addColorStop(1, it.to);
@@ -539,7 +755,8 @@
       if (!it.img) { g.fillStyle = it.empty; g.fill(); } else {
         g.clip();
         const k = Math.max(it.w / it.img.width, it.h / it.img.height), sw = it.w / k, sh = it.h / k;
-        g.drawImage(it.img, (it.img.width - sw) / 2, (it.img.height - sh) / 2, sw, sh, it.x, it.y, it.w, it.h);
+        const slide = (all, part, c) => Math.min(all - part, Math.max(0, all * c - part / 2));
+        g.drawImage(it.img, slide(it.img.width, sw, it.at?.x ?? 0.5), slide(it.img.height, sh, it.at?.y ?? 0.5), sw, sh, it.x, it.y, it.w, it.h);
       }
     } else {
       path(g, it); g.fillStyle = it.fill; g.fill();
@@ -570,7 +787,7 @@
       if (it.type === 'text') {
         const pad = it.size * 0.4; // ฟอนต์ในโปรแกรมอื่นกว้างต่างกันเล็กน้อย เผื่อไว้ไม่ให้ตัดบรรทัดเอง
         const x = it.align === 'left' ? it.x : it.align === 'right' ? it.x - pad * 2 : it.x - pad;
-        slide.addText(it.lines.join('\n'), { ...at({ ...it, x, w: it.w + pad * 2 }), fontFace: it.font, fontSize: Math.round(it.size * k * 72 * 10) / 10, bold: it.weight > 400, color: it.color.slice(1), align: it.align, valign: 'middle', margin: 0, lineSpacingMultiple: Math.min(1, it.lh / 1.5) });
+        slide.addText(it.lines.join('\n'), { ...at({ ...it, x, w: it.w + pad * 2 }), fontFace: it.font, fontSize: Math.round(it.size * k * 72 * 10) / 10, bold: it.weight > 400, color: it.color.slice(1), align: it.align, valign: 'middle', margin: 0, lineSpacingMultiple: Math.min(1, it.lh / 1.5), ...(it.fx ? { rotate: (it.fx.tilt + 360) % 360, shadow: { type: 'outer', color: it.fx.side.slice(1), opacity: 1, blur: 0, offset: Math.max(1, it.fx.deep * k * 72), angle: 70 } } : {}) });
       } else if (it.type === 'rect' && it.fill[0] === '#') {
         slide.addShape(it.r ? deck.ShapeType.roundRect : deck.ShapeType.rect, { ...at(it), fill: { color: it.fill.slice(1) }, ...(it.r ? { rectRadius: Math.min(it.r, it.h / 2, it.w / 2) * k } : {}) });
       } else {
@@ -594,5 +811,18 @@
     return deck.writeFile({ fileName });
   }
 
-  window.Compose = { SIGN: ['touch', 'road', 'life'], LAYOUTS, FONTS, RATIOS, loadFont, build, draw, pptx };
+  // แต่ละแนวใช้ได้เมื่อเข้ากับเรื่องของโพสต์เท่านั้น แนวที่สินค้าเป็นพระเอกต้องมีรูปสินค้าจริง
+  const SHOW = ['touch', 'road', 'stage'];
+  function fits(id, { head = '', about = '', points = 0, hero = false, big = '', brand = '', rows = 0 }) {
+    if (SHOW.includes(id) && !hero) return false;
+    if (id === 'touch') return /นิ้ว|แตะ|ออนไลน์|แอป|คลิก|กดสั่ง|กดจอง|หน้าจอ|มือถือ/.test(`${head} ${about}`);
+    if (id === 'road') return /ไกล|ใกล้|ระยะทาง|เดินทาง|ส่งถึง|ถึงบ้าน|ถึงที่/.test(head) && (!big || (head.includes(big) && big !== brand && /[ก-๙]{2}/.test(big)));
+    if (id === 'gain') return points >= 2;
+    if (id === 'info') return points >= 3;
+    if (id === 'versus') return rows >= 2;
+    return true;
+  }
+  const COUNTED = /\d\s*(ต่อ|ข้อ|อย่าง|เหตุผล|สิทธิ|ขั้นตอน)/;
+
+  window.Compose = { SHOW, fits, COUNTED, LAYOUTS, FONTS, RATIOS, loadFont, build, draw, pptx };
 })();

@@ -23,7 +23,7 @@ window.createMockup = (onPage) => {
         <label class="tool-label">จำนวนแบบ<select class="field" data-f="varCount"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>6</option></select></label>
         <label class="tool-label">แนวภาพ<input class="field" data-f="concept" list="mkLooks" placeholder="เว้นว่างให้ AI เลือกหลายแนว"><datalist id="mkLooks">${LOOKS.map((l) => `<option value="${l}">`).join('')}</datalist></label>
       </div>
-      <div class="mk-checks"><label><input type="checkbox" data-web-refs checked> หา ref จากอินเทอร์เน็ตก่อนออกแบบ</label><label><input type="checkbox" data-lock> ใช้สีและฟอนต์ของแบรนด์ทุกแบบ</label><label><input type="checkbox" data-ai-label checked> ใส่ป้าย "${window.Creator.LABEL}" บนภาพ</label></div>
+      <div class="mk-checks"><label><input type="checkbox" data-review checked> ให้ AI ตรวจและแก้ภาพก่อนส่ง</label><label><input type="checkbox" data-web-refs checked> หา ref จากอินเทอร์เน็ตก่อนออกแบบ</label><label><input type="checkbox" data-lock> ใช้สีและฟอนต์ของแบรนด์ทุกแบบ</label><label><input type="checkbox" data-ai-label checked> ใส่ป้าย "${window.Creator.LABEL}" บนภาพ</label></div>
       <details data-more><summary>กำหนดข้อความและรูปเอง</summary>
         <p class="panel-note">ช่องที่เว้นว่าง AI จะเติมให้จากเนื้อหา ช่องที่คุณพิมพ์ AI จะใช้ตามนั้น</p>
         <div class="sb-grid">
@@ -103,7 +103,7 @@ window.createMockup = (onPage) => {
     const b = window.Brands.active();
     el('displayBrand').value = b.name;
     el('customer').value = b.audience || '';
-    files.logo = b.logo ? [await loadImg(b.logo).catch(() => null)].filter(Boolean) : [];
+    files.logo = b.logo ? [await loadImg(b.logo).then(window.Cutout.logo).catch(() => null)].filter(Boolean) : [];
     if (cur()) refresh();
   };
   const brandReady = applyBrand();
@@ -164,7 +164,9 @@ window.createMockup = (onPage) => {
     if (!typed.has('benefits')) el('benefits').value = (d.points || []).join('\n');
     if (!f('product')) { el('product').value = d.headline; calLabel(); }
     brief = d; briefOf = content;
-    if (d.faq) await polish([[d, 'caption'], ...d.faq.flatMap((x) => [[x, 'q', true], [x, 'a', true]]), ...['headline', 'sub', 'price', 'cta', 'benefits'].filter((n) => !typed.has(n)).map((n) => [el(n), 'value', n !== 'headline'])]);
+    d.details ||= []; d.compare ||= [];
+    if (d.faq) await polish([[d, 'caption'], ...[d.details, d.compare].flatMap((l) => l.map((_, i) => [l, i, true])), ...d.faq.flatMap((x) => [[x, 'q', true], [x, 'a', true]]), ...['headline', 'sub', 'price', 'cta', 'benefits'].filter((n) => !typed.has(n)).map((n) => [el(n), 'value', n !== 'headline'])]);
+    d.details = d.details.filter((x) => x.trim()); d.compare = d.compare.filter((x) => x.trim());
   }
 
   async function findRefs({ board = true, words = 2 } = {}) {
@@ -186,15 +188,25 @@ window.createMockup = (onPage) => {
   }
 
   const HINT = {
-    life: 'candid real-life moment, one natural person in the lower two thirds with face fully visible, calm plain wall filling the top third, the product clearly visible in their hands',
+    info: 'one compact hero object group centred and fully visible with wide margins, on a plain seamless backdrop',
+    versus: 'wide view with the main objects in the middle, simple dark backdrop',
+    gain: 'one person or one everyday object centred on a very simple background, must still read when cropped to a circle',
+    life: 'candid real-life moment, one natural person in the lower two thirds with face fully visible, calm plain wall filling the top third and nothing branded in their hands',
     cover: 'main subject in the upper half, calm darker lower half', sky: 'main subject in the lower half, large calm empty upper half', side: 'vertical composition, subject centered', slant: 'subject centered slightly above the middle', frame: 'balanced editorial composition with breathing room',
     type: 'single subject centered, fully visible, plain background', arch: 'vertical composition, subject centered, headroom above', card: 'main subject in the upper right, simple lower left', ticket: 'atmospheric background texture, low detail', list: 'wide composition, subject centered', poster: 'dramatic composition, subject in the upper two thirds', bubble: 'single subject centered, fully visible'
   };
-  async function makeImage(prompt, inputs = []) {
+  // ฉากต้องเว้นที่ตรงกับที่ข้อความจะไปวาง
+  const sceneHint = (v) => (f('ratio') === '16:9' ? 'the whole subject sits in the right half of the frame, the left half is calm empty backdrop'
+    : `${v.variant % 2 ? 'the main subject sits in the lower right, large, with the left side calm' : 'the main subject is large and centred in the middle of the frame'}, the top 40 percent is smooth empty backdrop with only soft light, the bottom fifth is simple floor`);
+  // รุ่นภาพที่ละเอียดกว่ากินโควตาฟรีราว 13 เท่า จึงใช้กับภาพหลักวันละไม่เกิน 4 ภาพ ที่เหลือพอให้รุ่นเร็วทำต่อทั้งวัน
+  const BEST_KEY = 'mcis_best_images_v1', BEST_DAY = 4;
+  const bestLeft = () => { const b = readJson(BEST_KEY, {}); return BEST_DAY - (b.day === new Date().toISOString().slice(0, 10) ? b.n : 0); };
+  const useBest = () => { const n = bestLeft(); if (n <= 0) return false; writeJson(BEST_KEY, { day: new Date().toISOString().slice(0, 10), n: BEST_DAY - n + 1 }); return true; };
+  async function makeImage(prompt, inputs = [], best = false) {
     const { session } = (await window.sb.auth.getSession()).data;
     if (!session) throw new Error('กรุณาเข้าสู่ระบบก่อน');
     const small = inputs.slice(0, 4).map((im) => { const k = Math.min(1, 511 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.floor(im.width * k)); c.height = Math.max(1, Math.floor(im.height * k)); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.88).split(',')[1]; });
-    const send = () => fetch('/api/image', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ prompt, aspect_ratio: f('ratio'), refs: small }) });
+    const send = () => fetch('/api/image', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ prompt, aspect_ratio: f('ratio'), refs: small, best: best && useBest() }) });
     let r = await send();
     for (const wait of [2500, 6000]) { if (r.status !== 429 && r.status !== 503) break; await new Promise((ok) => setTimeout(ok, wait)); r = await send(); }
     const out = await r.json().catch(() => ({}));
@@ -210,17 +222,17 @@ window.createMockup = (onPage) => {
     c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
     return window.studioAI({ step: 'check_image', brand: '-', refs: [c.toDataURL('image/jpeg', 0.8).split(',')[1]] }).then((d) => d.text === 'yes', () => false);
   };
-  async function shoot(v) {
+  async function shoot(v, once = false) {
     if (files.bg?.[0]) { v.photo = files.bg[0]; return; }
-    const alone = v.layout === 'touch' || v.layout === 'road';
-    if (alone) {
+    const alone = C.SHOW.includes(v.layout);
+    if (alone || (v.layout === 'gain' && heroOf(v))) {
       // มีรูปสินค้าจริงอยู่แล้ว ไม่ต้องสร้างภาพ
       const own = heroOf(v);
       if (own) { v.photo = own; v.cut = true; v.smudge = false; return; }
       const ask = `${sceneOnly(v.image_prompt)} Studio product photograph of that one single object only, whole object visible with wide margin on every side, centered, three-quarter view, on a seamless pure white background. No hands, no people, no props, plain unmarked surfaces, no writing of any kind.`;
       let shot = await makeImage(ask);
       v.smudge = await hasText(shot);
-      if (v.smudge) {
+      if (v.smudge && !once) {
         const again = await makeImage(`${ask} The object is completely blank, without engraving, label or logo.`).catch(() => null);
         if (again) { shot = again; v.smudge = await hasText(again); }
       }
@@ -231,14 +243,17 @@ window.createMockup = (onPage) => {
     }
     v.cut = false;
     const scene = productMode() === 'scene';
+    const ad = v.layout === 'scene', best = ad && (once || v.lead);
     const prompt = [
-      sceneOnly(v.image_prompt), `Composition: ${HINT[v.layout] || ''}.`,
+      sceneOnly(v.image_prompt).slice(0, 1400), `Composition: ${ad ? sceneHint(v) : HINT[v.layout] || ''}.`,
+      ad && productMode() === 'cut' ? 'An empty round display podium stands in the centre, ready for a product.' : '',
       scene ? 'Use the exact product shown in the attached image as the hero, keep its shape, colors and label unchanged.' : '',
-      'Pure photographic scene, refined lighting, plain unmarked surfaces, no writing of any kind.'
+      `${ad ? 'High-end advertising key visual, crisp detail, rich depth, believable shadows' : 'Pure photographic scene, refined lighting'}, plain unmarked surfaces, no writing of any kind.`
     ].filter(Boolean).join(' ');
-    v.photo = await makeImage(prompt, scene ? files.product : []);
+    v.photo = await makeImage(prompt, scene ? files.product : [], best);
     v.smudge = false;
     if (scene || !await hasText(v.photo)) return;
+    if (once) { v.smudge = true; return; }
     // มีตัวหนังสือปน สร้างใหม่ให้หนึ่งครั้ง
     const again = await makeImage(`${prompt} Empty walls and blank background, objects without labels.`).catch(() => null);
     if (again) v.photo = again;
@@ -253,8 +268,16 @@ window.createMockup = (onPage) => {
     return mine.length ? marks.get(mine[(v.slot2 || 0) % mine.length]) || null : null;
   };
   let hand = null;
-  const getReady = (list) => Promise.all(list.flatMap((v) => [C.loadFont(v.font), hand || loadImg('/img/hand.webp').then((im) => { hand = im; }, () => {}), ...window.Themes.products(v.who || '').filter((p) => !marks.has(p)).map((p) => loadImg(p).then((im) => marks.set(p, im), () => {})), v.logo && !marks.has(v.logo) ? loadImg(v.logo).then((im) => marks.set(v.logo, im), () => {}) : null]));
-  const spec = (v, layout = v.layout, ratio = f('ratio')) => ({ layout, ratio, font: v.font, colors: v.colors, hand, cut: Boolean(v.cut), hero: heroOf(v), copy: { ...v.copy, big: v.big, points: v.copy.points.split('\n').map((s) => s.trim()).filter(Boolean) }, photo: v.photo, note: v.ai && v.photo && !(layout === 'road' && heroOf(v)) && v.photo !== files.bg?.[0] ? window.Creator.LABEL : '', logo: (v.logo && marks.get(v.logo)) || (v.noLogo ? null : files.logo?.[0]), products: productMode() === 'cut' ? files.product : [] });
+  const getReady = (list) => Promise.all(list.flatMap((v) => [C.loadFont(v.font), hand || loadImg('/img/hand.webp').then((im) => { hand = im; }, () => {}), ...window.Themes.products(v.who || '').filter((p) => !marks.has(p)).map((p) => loadImg(p).then((im) => marks.set(p, im), () => {})), v.logo && !marks.has(v.logo) ? loadImg(v.logo).then((im) => marks.set(v.logo, window.Cutout.logo(im)), () => {}) : null]));
+  // อินโฟกราฟิกและตารางเทียบใช้ข้อความคนละชุดกับข้อดีสั้น ๆ เปลี่ยนการจัดวางเมื่อไรก็หยิบชุดที่ตรงกัน
+  const textKind = (id) => (id === 'info' ? 'details' : id === 'versus' ? 'compare' : 'points');
+  const pointsFor = (v, layout) => (textKind(layout) === textKind(v.layout) ? v.copy.points : v.texts?.[textKind(layout)] || (layout === 'versus' ? '' : v.texts?.points || v.copy.points));
+  const setLayout = (v, id) => {
+    const points = pointsFor(v, id);
+    v.texts = { ...v.texts, [textKind(v.layout)]: v.copy.points };
+    v.copy.points = points; v.layout = id;
+  };
+  const spec = (v, layout = v.layout, ratio = f('ratio')) => ({ layout, variant: v.variant || 0, ratio, font: v.font, colors: v.colors, hand, cut: Boolean(v.cut), hero: heroOf(v), copy: { ...v.copy, big: v.big, points: pointsFor(v, layout).split('\n').map((s) => s.trim()).filter(Boolean) }, photo: v.photo, note: v.ai && v.photo && !(['road', 'stage', 'gain'].includes(layout) && heroOf(v)) && v.photo !== files.bg?.[0] ? window.Creator.LABEL : '', logo: (v.logo && marks.get(v.logo)) || (v.noLogo ? null : files.logo?.[0]), products: productMode() === 'cut' ? files.product : [] });
   // ชิ้นที่อยู่กลุ่มเดียวกันย้ายพร้อมกัน จำระยะที่ลากไว้ แม้แก้ข้อความแล้ววางใหม่
   const moveKey = (list, it) => (it.g ? list.find((x) => x.g === it.g && x.key)?.key : it.key) || '';
   const compose = (v, ratio) => { const list = C.build(spec(v, v.layout, ratio)); list.forEach((it) => { const m = !it.fixed && v.moves[moveKey(list, it)]; if (m) { it.x += m[0]; it.y += m[1]; } }); return list; };
@@ -327,28 +350,117 @@ window.createMockup = (onPage) => {
   const drawCheck = () => { const v = cur(); $('[data-check]').innerHTML = v && brief ? Kit.checks(Kit.review({ kind: 'image', brief, variations: [v] }, source())) : ''; };
   $('[data-ai-label]').onchange = (e) => { variations.forEach((v) => { if ('ai' in v) v.ai = e.target.checked; }); if (variations.length) { drawGrid(); refresh(); } };
 
+  // เปิดดูงานที่จัดเสร็จแล้วเหมือนคนตรวจงาน แก้แบบที่ไม่ผ่าน แล้วดูซ้ำหนึ่งรอบ
+  // ต่อโพสต์: ตรวจไม่เกิน 2 รอบ และสร้างภาพเพิ่มไม่เกิน 2 ภาพ ตรวจไม่ได้ก็ส่งงานตามเดิม
+  const PASS = 7;
+  const mark = (v) => JSON.stringify([v.layout, v.copy, v.moves, v.colors, v.font]);
+  async function judge(list) {
+    const shots = list.map((v) => {
+      const big = document.createElement('canvas'), c = document.createElement('canvas');
+      C.draw(big, compose(v), f('ratio'));
+      const k = 720 / Math.max(big.width, big.height);
+      c.width = Math.round(big.width * k); c.height = Math.round(big.height * k);
+      c.getContext('2d').drawImage(big, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.85).split(',')[1];
+    });
+    const d = await window.studioAI({
+      step: 'review', brand: brandName() || '-', topic: f('content') || f('product') || f('headline'), insight: brief?.insight || '', taste: window.Taste.text(brandName()), count: list.length, refs: shots,
+      designs: list.map((v, i) => ({ n: i + 1, layout: v.layout, object: C.SHOW.includes(v.layout), realProduct: Boolean(heroOf(v)), headline: v.copy.head, sub: v.copy.sub }))
+    });
+    usage(1);
+    return list.map((v, i) => { const r = d.designs.find((x) => x.n === i + 1); return r && Number.isFinite(r.score) ? r : null; });
+  }
+  const lines = (t) => String(t || '').split('\n').filter((x) => x.trim()).length;
+  const about = (v) => ({ head: v.copy.head, about: f('content'), points: lines(v.texts?.points ?? v.copy.points), rows: lines(v.texts?.compare) - 1, hero: Boolean(heroOf(v)), big: v.big, brand: brandName() });
+  async function review() {
+    if (!$('[data-review]').checked) return;
+    const batch = variations, list = batch.filter((v) => v.photo && !v.score);
+    if (!list.length) return;
+    const gone = () => batch !== variations;
+    try {
+      say('AI กำลังตรวจภาพที่ทำเสร็จ');
+      const before = list.map(mark), notes = await judge(list);
+      if (gone()) return;
+      const fixed = [];
+      let images = 0;
+      for (const [i, v] of list.entries()) {
+        const r = notes[i];
+        if (!r) continue;
+        v.score = r.score; v.verdict = r.score < PASS ? r.why : '';
+        if (r.score >= PASS || mark(v) !== before[i]) continue; // ผ่านแล้ว หรือผู้ใช้แก้เองระหว่างตรวจ
+        const old = { layout: v.layout, photo: v.photo, cut: v.cut, smudge: v.smudge, image_prompt: v.image_prompt, big: v.big, texts: v.texts, copy: { ...v.copy }, score: v.score, verdict: v.verdict };
+        const real = v.photo === files.bg?.[0] || ([...C.SHOW, 'gain'].includes(v.layout) && heroOf(v)); // รูปของผู้ใช้เอง สร้างใหม่ไม่ได้
+        const no = [...window.Taste.avoid(), ...batch.map((x) => x.layout).filter((x) => x !== 'scene'), ...Object.keys(C.LAYOUTS).filter((x) => !C.fits(x, about(v)))];
+        const head = String(r.headline || '').trim();
+        if (r.issue === 'photo' && !real && images < 2 && sceneOnly(r.image_prompt).length > 20) {
+          images++;
+          say(`กำลังแก้แบบที่ ${batch.indexOf(v) + 1}: ${r.why}`);
+          v.image_prompt = r.image_prompt; v.busy = true; drawGrid();
+          try { await shoot(v, true); } catch { Object.assign(v, old); v.busy = false; continue; }
+          v.busy = false;
+          if (v.smudge) { Object.assign(v, old); continue; } // ภาพใหม่มีตัวหนังสือปน
+        } else if (r.issue === 'words' && !typed.has('headline') && head.length > 3) {
+          v.copy.head = head; v.big = head.includes(r.big) ? r.big : '';
+          await polish([[v.copy, 'head']]);
+        } else if (r.issue === 'layout' && C.LAYOUTS[r.layout] && !no.includes(r.layout)) {
+          setLayout(v, r.layout);
+        } else continue;
+        if (gone()) return;
+        fixed.push([v, old, mark(v)]);
+      }
+      if (fixed.length) {
+        say('AI กำลังตรวจแบบที่แก้แล้ว');
+        const again = await judge(fixed.map(([v]) => v)).catch(() => []);
+        if (gone()) return;
+        fixed.forEach(([v, old, now], i) => {
+          const r = again[i];
+          if (r && r.score < old.score && mark(v) === now) Object.assign(v, old); // แก้แล้วแย่ลง ใช้ของเดิม
+          else { v.score = r?.score || PASS; v.verdict = r && r.score < PASS ? r.why : ''; }
+        });
+      }
+      // แบบที่ดีที่สุดมาก่อน
+      const at = sel ? cur() : null;
+      batch.sort((a, b) => (b.score || 0) - (a.score || 0));
+      sel = at ? batch.indexOf(at) : 0;
+    } catch { /* AI ไม่ว่างหรือโควตาหมด ส่งงานตามเดิม */ }
+    if (gone()) return;
+    batch.forEach((v) => { v.busy = false; });
+    drawGrid(); refresh();
+  }
+
   async function design(edit = '') {
-    const b = window.Brands.active(), about = [f('content'), f('product'), f('need')].join(' '), lock = $('[data-lock]').checked, own = lock && b.colors?.length === 3 ? null : theme;
-    works = Kit.pick(about, { stage: brief?.stage });
+    const b = window.Brands.active(), topic = [f('content'), f('product'), f('need')].join(' '), lock = $('[data-lock]').checked, own = lock && b.colors?.length === 3 ? null : theme;
+    const avoid = window.Taste.avoid(), who = brandName();
+    // ให้ AI เลือกได้เฉพาะแนวที่เข้ากับเรื่องนี้และของที่มีจริง
+    await getReady([{ font: 'Prompt', who }]);
+    const real = Boolean(heroOf({ who })), headNow = f('headline') || f('product'), facts = { head: headNow, about: topic, points: Math.max(lines(el('benefits').value), brief?.details?.length || 0), rows: (brief?.compare?.length || 0) - 1, hero: real, brand: who };
+    const can = Object.keys(C.LAYOUTS).filter((x) => !avoid.includes(x) && C.fits(x, { ...facts, head: `${headNow} ${topic}` }));
+    // เรื่องให้ความรู้ได้อินโฟกราฟิกหรือตารางเทียบหนึ่งแบบ ที่เหลือเป็นฉากโฆษณา สลับกับแนวที่ AI เลือกเอง
+    const want = Number(f('varCount')), teach = [facts.rows >= 2 && 'versus', brief?.details?.length >= 3 && 'info'].find((x) => can.includes(x));
+    const plan = Array.from({ length: want }, (_, i) => (teach && i === 1 ? teach : i % 3 === 2 && !(teach && i === 2) ? (real && ['touch', 'road', 'stage'].find((x) => can.includes(x))) || '' : can.includes('scene') ? 'scene' : ''));
+    works = Kit.pick(topic, { stage: brief?.stage });
     drawPlan();
     const d = await window.studioAI({
       step: 'art_director', examples: works.map((w) => w.id), ...brandBody(), headline: f('headline') || f('product'), sub: f('sub'), need: [f('content').slice(0, 1500), f('need')].filter(Boolean).join('\n'), benefits: f('benefits'), price: f('price'), audience: f('customer'), goal: f('goal'), mood: brief?.mood, insight: brief?.insight,
-      concept: f('concept'), ratio: f('ratio'), count: Number(f('varCount')), layouts: C.SIGN.slice(0, Number(f('varCount'))), brandColors: (own || b).colors?.join(' ') || '', lockColors: lock || Boolean(own), look: refLook, edit: [f('extra'), edit].filter(Boolean).join(' / '), recentHistory: readJson(window.brandKey(HISTORY_KEY), []),
+      concept: f('concept'), ratio: f('ratio'), count: Number(f('varCount')), layouts: can, plan, placed: productMode() === 'cut', avoid, realProduct: real, taste: window.Taste.text(brandName()), brandColors: (own || b).colors?.join(' ') || '', lockColors: lock || Boolean(own), look: refLook, edit: [f('extra'), edit].filter(Boolean).join(' / '), recentHistory: readJson(window.brandKey(HISTORY_KEY), []),
       refs: refs.map((r) => r.data.split(',')[1])
     });
     usage(1);
     const ok = (c, i, or) => (/^#[0-9a-f]{6}$/i.test(c) ? c : or[i]);
     const used = new Set();
-    variations = d.variations.slice(0, Number(f('varCount'))).map((v, at) => {
-      // สามแนวหลักมีทุกโพสต์ ที่เหลือให้ AI เลือก กันการจัดวางซ้ำ
-      let layout = C.SIGN[at] || (C.LAYOUTS[v.layout] && !used.has(v.layout) ? v.layout : Object.keys(C.LAYOUTS).find((k) => !used.has(k)));
+    const picks = Array.from({ length: want }, (_, i) => d.variations[i] || d.variations[i % d.variations.length]);
+    let scenes = 0;
+    variations = picks.map((v, at) => {
+      const free = (x) => can.includes(x) && (x === 'scene' || !used.has(x)) && C.fits(x, { ...facts, head: v.headline || headNow, big: x === 'road' ? v.big : '' });
+      const layout = [plan[at], v.layout, 'scene', 'gain', 'stage', 'life', 'type', 'cover', 'poster', 'bubble', ...Object.keys(C.LAYOUTS)].find((x) => C.LAYOUTS[x] && free(x)) || 'cover';
       used.add(layout);
-      const plain = ['#16324f', '#f2b035', '#ffffff'], nth = C.SIGN[at] ? 0 : used.size - 1;
+      const texts = { points: el('benefits').value, details: (brief?.details || []).join('\n'), compare: (brief?.compare || []).join('\n') };
+      const plain = ['#16324f', '#f2b035', '#ffffff'], variant = layout === 'scene' ? scenes++ : 0, nth = ['scene', 'info', 'versus', 'touch', 'road', 'life', 'gain', 'stage'].includes(layout) ? 0 : used.size - 1;
       return {
-        ...v, layout, slot: nth, slot2: at, who: brandName(), cut: false, moves: {}, photo: null, ai: $('[data-ai-label]').checked, busy: true, error: '',
-        noLogo: otherBrand, logo: theme?.logo || '', font: own && C.FONTS[own.font] ? own.font : lock && C.FONTS[b.fontFace] ? b.fontFace : C.FONTS[v.font] ? v.font : 'Prompt',
+        ...v, why: String(v.why || '').replace(/(ใช้\s*)?(การจัดวาง\s*)?\(?layout\s*[a-z]*\)?\s*/gi, '').trim(), layout, variant, lead: layout === 'scene' && !variant, slot: nth, slot2: at, who: brandName(), cut: false, moves: {}, photo: null, ai: $('[data-ai-label]').checked, busy: true, error: '',
+        texts, noLogo: otherBrand, logo: theme?.logo || '', font: own && C.FONTS[own.font] ? own.font : lock && C.FONTS[b.fontFace] ? b.fontFace : C.FONTS[v.font] ? v.font : 'Prompt',
         colors: own ? window.Themes.palette(own.colors, nth) : lock && b.colors?.length === 3 ? [...b.colors] : [v.bg, v.accent, v.ink].map((c, i) => ok(c, i, plain)),
-        copy: { head: typed.has('headline') && f('headline') ? f('headline') : v.headline || f('headline') || f('product'), sub: typed.has('sub') ? f('sub') : v.sub, points: el('benefits').value, number: f('price'), cta: f('cta'), brand: brandName() }
+        copy: { head: typed.has('headline') && f('headline') ? f('headline') : v.headline || f('headline') || f('product'), sub: typed.has('sub') ? f('sub') : v.sub, points: texts[textKind(layout)] || texts.points, number: f('price'), cta: f('cta'), brand: brandName() }
       };
     });
     await polish(variations.flatMap((v) => [...(typed.has('headline') ? [] : [[v.copy, 'head']]), ...(typed.has('sub') ? [] : [[v.copy, 'sub', true]])]));
@@ -358,6 +470,7 @@ window.createMockup = (onPage) => {
     drawGrid(); refresh();
     writeJson(window.brandKey(HISTORY_KEY), [...readJson(window.brandKey(HISTORY_KEY), []), ...variations.map(({ style_name, layout, medium }) => ({ style_name, layout, medium }))].slice(-5));
     await shootAll();
+    await review();
   }
   // สร้างเฉพาะแบบที่ยังไม่มีภาพ
   async function shootAll() {
@@ -404,20 +517,21 @@ window.createMockup = (onPage) => {
 
   function drawGrid() {
     const grid = $('[data-grid]');
-    grid.innerHTML = variations.map((v, i) => `<button type="button" class="mk-tile" data-pick-var="${i}" aria-pressed="${i === sel}"><canvas></canvas><b>${esc(v.style_name)}</b><span>${v.busy ? 'กำลังสร้างภาพ' : v.error ? `สร้างภาพไม่สำเร็จ: ${esc(v.error)}` : v.smudge ? 'ภาพนี้อาจมีตัวหนังสือปน ลองสร้างภาพใหม่' : esc(v.why)}</span></button>`).join('');
+    grid.innerHTML = variations.map((v, i) => `<div><button type="button" class="mk-tile" data-pick-var="${i}" aria-pressed="${i === sel}"><canvas></canvas><b>${esc(v.style_name)}</b><span>${v.busy ? 'กำลังสร้างภาพ' : v.error ? `สร้างภาพไม่สำเร็จ: ${esc(v.error)}` : v.smudge ? 'ภาพนี้อาจมีตัวหนังสือปน ลองสร้างภาพใหม่' : v.verdict ? `ยังไม่ผ่านการตรวจ: ${esc(v.verdict)}` : esc(v.why)}</span></button>${v.photo ? window.Taste.row(v) : ''}</div>`).join('');
     grid.querySelectorAll('canvas').forEach((c, i) => C.draw(c, compose(variations[i]), f('ratio'), 0.5));
-    grid.querySelectorAll('button').forEach((b) => { b.onclick = () => { sel = Number(b.dataset.pickVar); drawGrid(); refresh(); $('[data-editor]').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }; });
+    grid.querySelectorAll('[data-pick-var]').forEach((b) => { b.onclick = () => { sel = Number(b.dataset.pickVar); drawGrid(); refresh(); $('[data-editor]').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }; });
   }
+  $('[data-grid]').onclick = (e) => { const cell = e.target.closest('[data-grid] > div'), t = cell && window.Taste.click(e, variations[[...cell.parentElement.children].indexOf(cell)]); if (t) say(t); };
   const drawTile = () => { const c = box.querySelectorAll('[data-grid] canvas')[sel]; if (c) C.draw(c, items, f('ratio'), 0.5); };
 
   let thumbTimer;
   function drawThumbs() {
     const v = cur();
     if (!v || !box.isConnected) return;
-    $('[data-layouts]').innerHTML = Object.entries(C.LAYOUTS).map(([id, name]) => `<button type="button" data-layout="${id}" aria-pressed="${id === v.layout}"><canvas></canvas>${name}</button>`).join('');
+    $('[data-layouts]').innerHTML = Object.entries(C.LAYOUTS).filter(([id]) => id !== 'versus' || id === v.layout || lines(v.texts?.compare) >= 3).map(([id, name]) => `<button type="button" data-layout="${id}" aria-pressed="${id === v.layout}"><canvas></canvas>${name}</button>`).join('');
     $('[data-layouts]').querySelectorAll('button').forEach((b) => {
       C.draw(b.firstChild, C.build(spec(v, b.dataset.layout)), f('ratio'), 0.13);
-      b.onclick = () => { v.layout = b.dataset.layout; v.moves = {}; refresh(); };
+      b.onclick = () => { setLayout(v, b.dataset.layout); v.moves = {}; refresh(); };
     });
   }
   // วาดแบบที่เลือกใหม่ทั้งภาพใหญ่ ภาพย่อ และช่องแก้ไข
@@ -463,7 +577,7 @@ window.createMockup = (onPage) => {
     const v = cur();
     if (!v || v.busy) return;
     btn.disabled = true; v.busy = true; v.error = ''; drawGrid(); say('กำลังสร้างภาพ');
-    try { await job(v); say('ได้ภาพใหม่แล้ว'); } catch (e) { v.error = e.message; say(e.message); }
+    try { await job(v); v.verdict = ''; say('ได้ภาพใหม่แล้ว'); } catch (e) { v.error = e.message; say(e.message); }
     v.busy = false; btn.disabled = false; drawGrid(); refresh();
   };
   $('[data-regen]').onclick = redo($('[data-regen]'), shoot);
@@ -489,8 +603,8 @@ window.createMockup = (onPage) => {
   // นำไปใช้
   const fileName = (ext) => `${(f('product') || 'mockup').replace(/[^\p{L}\p{M}\p{N}]+/gu, '_').slice(0, 60)}.${ext}`;
   const ready = () => { if (cur()) return true; say('ออกแบบก่อนแล้วจึงบันทึกไฟล์'); return false; };
-  $('[data-download]').onclick = () => { if (!ready()) return; const a = document.createElement('a'); a.href = canvas.toDataURL('image/png'); a.download = fileName('png'); a.click(); };
-  $('[data-pptx]').onclick = () => { if (ready()) C.pptx([items], f('ratio'), fileName('pptx')).catch((e) => say(e.message)); };
+  $('[data-download]').onclick = () => { if (!ready()) return; const a = document.createElement('a'); a.href = canvas.toDataURL('image/png'); a.download = fileName('png'); a.click(); window.Taste.used(cur()); };
+  $('[data-pptx]').onclick = () => { if (ready()) window.Taste.used(cur()); else return; C.pptx([items], f('ratio'), fileName('pptx')).catch((e) => say(e.message)); };
   $('[data-pdf]').onclick = () => {
     if (!ready()) return;
     const w = window.open('', '_blank');
@@ -498,6 +612,7 @@ window.createMockup = (onPage) => {
     w.document.write(`<title>${esc(f('product') || 'mockup')}</title><style>@page{margin:8mm}img{display:block;margin:auto;max-width:100%;max-height:96vh}</style><img src="${canvas.toDataURL('image/png')}">`);
     w.document.close();
     setTimeout(() => w.print(), 800);
+    window.Taste.used(cur());
   };
   function preview() {
     if ($('[data-fb-box]').open && cur()) {
@@ -633,10 +748,11 @@ window.createMockup = (onPage) => {
     sel = s.sel;
   }
   return {
-    async auto(c, { ratio, count, lock, board, extra = '', label = true }, tell, half) {
+    async auto(c, { ratio, count, lock, board, extra = '', label = true, review: check = true }, tell, half) {
       onSay = tell;
       await brandReady;
-      if (half) { load(half); await getReady(variations); await shootAll(); return { ...snapshot(), note: '' }; }
+      $('[data-review]').checked = check;
+      if (half) { load(half); await getReady(variations); await shootAll(); await review(); return { ...snapshot(), note: '' }; }
       fill(c);
       el('ratio').value = ratio; el('varCount').value = String(count); $('[data-lock]').checked = lock; $('[data-ai-label]').checked = label; el('extra').value = extra;
       say('กำลังวิเคราะห์เนื้อหาและกลุ่มลูกค้า');

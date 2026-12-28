@@ -158,7 +158,7 @@ button, input, select, textarea { font-family: inherit; }
 .mk-used { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; font-size: 14px; }
 .mk-used img { display: block; width: 64px; height: 64px; object-fit: cover; border-radius: 6px; }
 .mk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 20px 16px; margin-bottom: 24px; }
-.mk-tile { display: grid; gap: 4px; align-content: start; padding: 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.mk-tile { display: grid; width: 100%; gap: 4px; align-content: start; padding: 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
 .mk-tile canvas { width: 100%; border-radius: 6px; outline: 4px solid transparent; outline-offset: 3px; margin-bottom: 6px; }
 .mk-tile:hover canvas { outline-color: var(--line-strong); }
 .mk-tile[aria-pressed="true"] canvas { outline-color: var(--brand); }
@@ -200,7 +200,14 @@ button, input, select, textarea { font-family: inherit; }
 .ap-item h3 { margin: 0; font-size: 17px; font-weight: 600; }
 .ap-item > p { margin: 0; max-width: 72ch; }
 .ap-out { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 230px)); gap: 14px; }
-.ap-out button { padding: 0; border: 0; background: none; cursor: pointer; color: var(--ink); font-size: 14px; text-align: left; }
+.ap-out [data-act] { padding: 0; border: 0; background: none; cursor: pointer; color: var(--ink); font-size: 14px; text-align: left; }
+.taste { display: flex; flex-wrap: wrap; gap: 0 14px; font-size: 14px; }
+.taste .link-btn { color: var(--muted); text-decoration: none; min-height: 32px; }
+.taste .link-btn:hover { color: var(--brand); text-decoration: underline; }
+.taste .link-btn[aria-pressed="true"] { color: var(--brand); font-weight: 700; }
+.taste-why { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+.taste-why button { padding: 5px 10px; border: 1px solid var(--line-strong); border-radius: 6px; background: #fff; color: var(--ink); font-size: 13px; cursor: pointer; }
+.taste-why button[aria-pressed="true"] { border-color: var(--brand); background: var(--brand); color: #fff; }
 .ap-out canvas { display: block; width: 100%; border-radius: 6px; margin-bottom: 4px; }
 .ap-themes { display: grid; gap: 10px; margin-bottom: 14px; }
 .ap-theme { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 20px; }

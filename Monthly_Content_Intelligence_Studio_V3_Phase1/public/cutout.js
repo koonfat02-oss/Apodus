@@ -108,5 +108,69 @@
     }
     return tones.get(im);
   }
-  window.Cutout = { from, tilt, edge, isLight };
+  // โลโก้ที่มากับพื้นสี่เหลี่ยมสีเดียว: เอาพื้นออกให้เหลือเฉพาะตัวโลโก้ พื้นไม่เรียบคืนภาพเดิม
+  function logo(im) {
+    const k = Math.min(1, 500 / Math.max(im.width, im.height)), c = canvas(im.width * k, im.height * k), W = c.width, H = c.height, g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(im, 0, 0, W, H);
+    const pic = g.getImageData(0, 0, W, H), d = pic.data, N = W * H, edge = [];
+    for (let x = 0; x < W; x++) edge.push(x, (H - 1) * W + x);
+    for (let y = 1; y < H - 1; y++) edge.push(y * W, y * W + W - 1);
+    const solid = edge.filter((p) => d[p * 4 + 3] > 200);
+    if (solid.length < edge.length * 0.7) return im; // โปร่งใสอยู่แล้ว
+    const mid = [0, 1, 2].map((i) => solid.map((p) => d[p * 4 + i]).sort((a, b) => a - b)[solid.length >> 1]);
+    const far = (p) => Math.hypot(d[p * 4] - mid[0], d[p * 4 + 1] - mid[1], d[p * 4 + 2] - mid[2]);
+    if (solid.filter((p) => far(p) < 80).length < solid.length * 0.9) return im;
+    let [x0, y0, x1, y1, area] = [W, H, 0, 0, 0];
+    for (let p = 0; p < N; p++) {
+      const a = Math.min(d[p * 4 + 3] / 255, Math.max(0, Math.min(1, (far(p) - 70) / 90)));
+      if (a > 0.02) for (let i = 0; i < 3; i++) d[p * 4 + i] = Math.max(0, Math.min(255, (d[p * 4 + i] - (1 - a) * mid[i]) / a));
+      d[p * 4 + 3] = a * 255;
+      if (a > 0.5) { const x = p % W, y = (p - x) / W; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); area++; }
+    }
+    if (area < N * 0.01 || area > N * 0.7) return im;
+    g.putImageData(pic, 0, 0);
+    const cut = canvas(x1 - x0 + 5, y1 - y0 + 5);
+    cut.getContext('2d').drawImage(c, 2 - x0, 2 - y0);
+    return cut;
+  }
+  // สีเฉลี่ยของโลโก้ที่พื้นโปร่งใส คืน '' ถ้าเป็นภาพเต็มกรอบ
+  const inks = new WeakMap();
+  function tone(im) {
+    if (!inks.has(im)) {
+      const c = canvas(48, 48), g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(im, 0, 0, 48, 48);
+      const d = g.getImageData(0, 0, 48, 48).data, sum = [0, 0, 0];
+      let n = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { n++; sum.forEach((_, j) => { sum[j] += d[i + j]; }); }
+      inks.set(im, n && n < 48 * 48 * 0.97 ? `#${sum.map((v) => Math.round(v / n).toString(16).padStart(2, '0')).join('')}` : '');
+    }
+    return inks.get(im);
+  }
+  // หาที่ว่างจริงของภาพ เพื่อวางข้อความไม่ทับตัวแบบ: 'top' 'left' หรือ 'right'
+  const calms = new WeakMap();
+  function calm(im) {
+    if (!calms.has(im)) {
+      const W = 40, H = 50, c = canvas(W, H), g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(im, 0, 0, W, H);
+      const d = g.getImageData(0, 0, W, H).data, at = (x, y) => (y * W + x) * 4;
+      const busy = (x0, y0, x1, y1) => {
+        let n = 0, sum = 0;
+        for (let y = Math.floor(y0 * H); y < y1 * H - 1; y++) for (let x = Math.floor(x0 * W); x < x1 * W - 1; x++) { const p = at(x, y); n++; for (const q of [p + 4, p + W * 4]) sum += Math.min(90, Math.hypot(d[p] - d[q], d[p + 1] - d[q + 1], d[p + 2] - d[q + 2])); }
+        return sum / n;
+      };
+      const top = busy(0.06, 0.03, 0.94, 0.38), left = busy(0.02, 0.05, 0.48, 0.95), right = busy(0.52, 0.05, 0.98, 0.95), side = Math.min(left, right);
+      calms.set(im, side < top * 0.7 && side < 9 ? (left <= right ? 'left' : 'right') : 'top');
+    }
+    return calms.get(im);
+  }
+  // จุดที่มีรายละเอียดมากที่สุดของภาพ ใช้เป็นกลางเวลาครอป
+  function focus(im) {
+    const W = 40, H = 50, c = canvas(W, H), g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(im, 0, 0, W, H);
+    const d = g.getImageData(0, 0, W, H).data;
+    let n = 0, sx = 0, sy = 0;
+    for (let y = 0; y < H - 1; y++) for (let x = 0; x < W - 1; x++) { const p = (y * W + x) * 4, e = Math.hypot(d[p] - d[p + 4], d[p + 1] - d[p + 5], d[p + 2] - d[p + 6]) + Math.hypot(d[p] - d[p + W * 4], d[p + 1] - d[p + W * 4 + 1], d[p + 2] - d[p + W * 4 + 2]), w = e > 30 ? e : 0; n += w; sx += w * x; sy += w * y; }
+    return n ? { x: sx / n / W, y: sy / n / H } : null;
+  }
+  window.Cutout = { focus, calm, logo, tone, from, tilt, edge, isLight };
 })();
