@@ -109,13 +109,17 @@ ${recentHistoryText}
       auto_layout: `เขียนข้อความสำหรับภาพโฆษณาจากโจทย์ ถ้ามีภาพแนบ ให้ดูเฉพาะโครงสร้าง layout (จำนวนบล็อก ลำดับชั้น การเปรียบเทียบ) ห้ามนำข้อความ ราคา เบอร์โทร หรือแบรนด์ในภาพมาใช้
 texts = ข้อความไทยสั้น กระชับ ทีละรายการ เรียงจากบนลงล่าง จำนวนใกล้เคียงช่องข้อความใน layout ไม่ต้องรวมข้อความท้ายภาพ
 art = คำอธิบายภาษาอังกฤษสั้น ๆ เรื่องการจัดวาง สี พื้นหลัง โดยระบุว่าข้อความลำดับใดอยู่ตำแหน่งใด`,
-      compare: `เขียนข้อความภาพเปรียบเทียบสองทางเลือกจากโจทย์ สั้นและกระชับ rows = บรรทัดละ "หัวข้อ | ซ้าย | ขวา" สูงสุด 4 บรรทัด ช่องราคาและหมายเหตุให้เว้นว่างถ้าโจทย์ไม่ได้ให้มา
+      compare: `ก่อนเขียน ให้วิเคราะห์โจทย์ แล้วใส่ analysis 1-2 ประโยค (กลุ่มเป้าหมาย ความกังวลหลัก สารที่ต้องจำ) จากนั้นเขียนตามมุมเล่าเรื่องที่ระบุ พาดหัวต้องสดใหม่
+เขียนข้อความภาพเปรียบเทียบสองทางเลือกจากโจทย์ สั้นและกระชับ rows = บรรทัดละ "หัวข้อ | ซ้าย | ขวา" สูงสุด 4 บรรทัด ช่องราคาและหมายเหตุให้เว้นว่างถ้าโจทย์ไม่ได้ให้มา
 h2 สั้นไม่เกิน 22 ตัวอักษร ส่วน h1 ไม่เกิน 30 ตัวอักษร
 layout = "calendar" ถ้าเป็นแผนออมรายเดือน, "compare" ถ้าเทียบสองทางเลือก หรือ "promo" ถ้าเป็นโปรโมชัน/จุดเด่น (rows 3 บรรทัด "หัวข้อ | รายละเอียด" และ h2 คือข้อเสนอหลัก)
 theme = "concrete" งานก่อสร้าง, "gold" ทอง/การเงินหรู, "fresh" อื่น ๆ
 bgPrompt, leftPrompt, rightPrompt = คำสั่งสร้างภาพภาษาอังกฤษตามสินค้าในโจทย์ (ฉากหลัง, สินค้าซ้ายหรือภาพหลัก, สินค้าขวา) ห้ามมีตัวหนังสือ โปรโมชันให้ rightPrompt ว่าง
 โปรโมชัน: คิดลูกเล่นการตลาดให้ดึงดูดสายตา rows = 3 บรรทัด "คุ้มที่ 1 | สิทธิประโยชน์" ถ้ามีตัวเลขเปอร์เซ็นต์จากโจทย์ให้ใส่ในข้อแรก, brand = ชื่อแบรนด์จากโจทย์, cta = ข้อความปุ่มสั้น ๆ, terms = เงื่อนไขเท่าที่โจทย์ให้
-โปรโมชันทอง: bgPrompt = dark red velvet curtain, flowing gold ribbons, black marble podium at bottom, warm spotlight, bokeh, และ leftPrompt = stack of blank gold bars`,
+โปรโมชันทอง: leftPrompt = stack of blank gold bars`,
+      concepts: `คุณคือ Creative Director โฆษณาไทย อ่านบรีฟแล้วคิด 3 คอนเซ็ปต์ที่ต่างกันชัดเจน (ฉาก มุมกล้อง วิธีเล่าเรื่อง เช่น อุปมาภาพเหนือจริง สถานการณ์คนจริง ของยักษ์หรือโลกจิ๋ว) ห้ามเป็นแค่กล่องข้อความเรียงกัน
+ต่อคอนเซ็ปต์: name ชื่อสั้น, idea แนวคิด 1-2 ประโยค, headline พาดหัวไทยสั้นไม่เกิน 25 ตัวอักษร, sub ข้อความรองสั้น, visual คำสั่งภาพภาษาอังกฤษละเอียด (คน ท่าทาง ฉาก พร็อพ แสง สี การจัดวาง)
+ห้ามแต่งตัวเลข ราคา หรือสิทธิประโยชน์ที่โจทย์ไม่ได้ให้`,
       audit: `คุณคือ Senior Thai Proofreader, Brand Compliance Checker และ Performance Ads Reviewer
 ตรวจสอบงานโฆษณาต่อไปนี้ทั้งด้านความถูกต้อง (Auto Proofreader & Fact-Checker) และความแรงในการหยุดนิ้ว (Hook & Scroll-Stop Scorer 1–10)
 
@@ -173,7 +177,8 @@ bgPrompt, leftPrompt, rightPrompt = คำสั่งสร้างภาพ�
         scenes: list(obj(['seconds', 'visual', 'action', 'shot', 'script', 'text', 'image_prompt']), 6)
       }),
       auto_layout: obj([], { texts: list(str), art: str }),
-      compare: obj(['badge', 'h1', 'h2', 'nameL', 'nameR', 'rows', 'priceL', 'priceR', 'note', 'layout', 'theme', 'bgPrompt', 'leftPrompt', 'rightPrompt', 'brand', 'cta', 'terms']),
+      compare: obj(['analysis', 'badge', 'h1', 'h2', 'nameL', 'nameR', 'rows', 'priceL', 'priceR', 'note', 'layout', 'theme', 'bgPrompt', 'leftPrompt', 'rightPrompt', 'brand', 'cta', 'terms']),
+      concepts: obj([], { concepts: list(obj(['name', 'idea', 'headline', 'sub', 'visual'])) }),
       audit: obj(['proofread_summary', 'hook_verdict'], {
         proofread_ok: { type: 'BOOLEAN' },
         spelling_issues: { type: 'ARRAY', items: obj(['found', 'fix', 'reason']) },
