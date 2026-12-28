@@ -196,8 +196,26 @@ window.createMockup = (onPage) => {
     type: 'single subject centered, fully visible, plain background', arch: 'vertical composition, subject centered, headroom above', card: 'main subject in the upper right, simple lower left', ticket: 'atmospheric background texture, low detail', list: 'wide composition, subject centered', poster: 'dramatic composition, subject in the upper two thirds', bubble: 'single subject centered, fully visible'
   };
   // ฉากต้องเว้นที่ตรงกับที่ข้อความจะไปวาง
-  const sceneHint = (v) => (f('ratio') === '16:9' ? 'the whole subject sits in the right half of the frame, the left half is calm empty backdrop'
-    : `${v.variant % 2 ? 'the main subject sits in the lower right, large, with the left side calm' : 'the main subject is large and centred in the middle of the frame'}, the top 40 percent is smooth empty backdrop with only soft light, the bottom fifth is simple floor`);
+  const sceneHint = (v) => (f('ratio') === '16:9' ? 'the hero fills the right half of the frame, the left half shows only the coloured backdrop'
+    : `${v.variant % 2 ? 'the hero is huge and fills the lower right two thirds of the frame' : 'the hero is huge, centred, and fills the lower two thirds of the frame'}, above it only the coloured backdrop with a soft glow and a few small floating pieces`);
+  const colorName = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), hi = Math.max(r, g, b), lo = Math.min(r, g, b), l = (hi + lo) / 2;
+    if (hi - lo < 28) return l > 200 ? 'soft white' : l < 60 ? 'deep black' : 'grey';
+    const t = 60 * (hi === r ? ((g - b) / (hi - lo) + 6) % 6 : hi === g ? (b - r) / (hi - lo) + 2 : (r - g) / (hi - lo) + 4);
+    return `${l < 85 ? 'deep' : l > 190 ? 'pastel' : 'vivid'} ${[[15, 'red'], [42, 'orange'], [68, 'yellow'], [165, 'green'], [200, 'teal'], [255, 'blue'], [290, 'purple'], [340, 'pink'], [361, 'red']].find(([x]) => t < x)[1]}`;
+  };
+  // AI คิดแค่ตัวเอกและของประกอบ ส่วนสีฉาก ความลึก และแสงกำหนดตายตัว เพราะเป็นสิ่งที่ทำให้ภาพดูแพงและหลุดง่ายที่สุด
+  const sceneBrief = (v) => {
+    const c = v.colors[0], tone = colorName(c), bits = sceneOnly(v.floating).slice(0, 160) || 'small glossy confetti and curling satin ribbons';
+    return [
+      sceneOnly(v.image_prompt).slice(0, 900),
+      `The whole set is one colour: the backdrop, the walls and the glossy floor are all ${tone}, hex ${c}, richly saturated from edge to edge.`,
+      `The air is full of movement: ${bits} fly around the hero at many depths, several large and blurred close to the lens, others small and sharp behind it.`,
+      `Composition: ${sceneHint(v)}. Low three-quarter camera angle, 50mm lens.`,
+      `Warm key light from the upper left, a bright ${tone} glow behind the hero, crisp mirror-like reflections and soft contact shadows on the floor.`,
+      'Style: luxury 3D advertising key visual, polished product render, high contrast. Mood: festive, generous, premium. All surfaces are plain and unmarked.'
+    ].join(' ');
+  };
   // รุ่นภาพที่ละเอียดกว่ากินโควตาฟรีราว 13 เท่า จึงใช้กับภาพหลักวันละไม่เกิน 4 ภาพ ที่เหลือพอให้รุ่นเร็วทำต่อทั้งวัน
   const BEST_KEY = 'mcis_best_images_v1', BEST_DAY = 4;
   const bestLeft = () => { const b = readJson(BEST_KEY, {}); return BEST_DAY - (b.day === new Date().toISOString().slice(0, 10) ? b.n : 0); };
@@ -243,20 +261,20 @@ window.createMockup = (onPage) => {
     }
     v.cut = false;
     const scene = productMode() === 'scene';
-    const ad = v.layout === 'scene', best = ad && (once || v.lead);
+    const ad = v.layout === 'scene', best = ad && (once || v.lead || onPage);
     const prompt = [
-      sceneOnly(v.image_prompt).slice(0, 1400), `Composition: ${ad ? sceneHint(v) : HINT[v.layout] || ''}.`,
+      ad ? sceneBrief(v) : `${sceneOnly(v.image_prompt).slice(0, 1400)} Composition: ${HINT[v.layout] || ''}. Pure photographic scene, refined lighting, plain unmarked surfaces, no writing of any kind.`,
       ad && productMode() === 'cut' ? 'An empty round display podium stands in the centre, ready for a product.' : '',
-      scene ? 'Use the exact product shown in the attached image as the hero, keep its shape, colors and label unchanged.' : '',
-      `${ad ? 'High-end advertising key visual, crisp detail, rich depth, believable shadows' : 'Pure photographic scene, refined lighting'}, plain unmarked surfaces, no writing of any kind.`
+      scene ? 'Use the exact product shown in the attached image as the hero, keep its shape, colors and label unchanged.' : ''
     ].filter(Boolean).join(' ');
-    v.photo = await makeImage(prompt, scene ? files.product : [], best);
+    const dye = async (im) => { const c = ad && !scene ? window.Cutout.tint(im, v.colors[0]) : null; return c ? loadImg(c.toDataURL('image/jpeg', 0.93)) : im; };
+    v.photo = await dye(await makeImage(prompt, scene ? files.product : [], best));
     v.smudge = false;
     if (scene || !await hasText(v.photo)) return;
     if (once) { v.smudge = true; return; }
     // มีตัวหนังสือปน สร้างใหม่ให้หนึ่งครั้ง
     const again = await makeImage(`${prompt} Empty walls and blank background, objects without labels.`).catch(() => null);
-    if (again) v.photo = again;
+    if (again) v.photo = await dye(again);
     v.smudge = !again || await hasText(again);
   }
 
@@ -272,6 +290,12 @@ window.createMockup = (onPage) => {
   // อินโฟกราฟิกและตารางเทียบใช้ข้อความคนละชุดกับข้อดีสั้น ๆ เปลี่ยนการจัดวางเมื่อไรก็หยิบชุดที่ตรงกัน
   const textKind = (id) => (id === 'info' ? 'details' : id === 'versus' ? 'compare' : 'points');
   const pointsFor = (v, layout) => (textKind(layout) === textKind(v.layout) ? v.copy.points : v.texts?.[textKind(layout)] || (layout === 'versus' ? '' : v.texts?.points || v.copy.points));
+  // ข้อดีที่พูดซ้ำพาดหัวไม่บอกอะไรเพิ่ม ตัดออกเว้นแต่ผู้ใช้พิมพ์เอง
+  const fresh = (points, head) => {
+    if (typed.has('benefits')) return points;
+    const flat = (t) => String(t).replace(/[^ก-๙a-z0-9%]/gi, '').toLowerCase(), all = flat(head);
+    return points.split('\n').filter((p) => flat(p) && !all.includes(flat(p))).join('\n');
+  };
   const setLayout = (v, id) => {
     const points = pointsFor(v, id);
     v.texts = { ...v.texts, [textKind(v.layout)]: v.copy.points };
@@ -460,7 +484,7 @@ window.createMockup = (onPage) => {
         ...v, why: String(v.why || '').replace(/(ใช้\s*)?(การจัดวาง\s*)?\(?layout\s*[a-z]*\)?\s*/gi, '').trim(), layout, variant, lead: layout === 'scene' && !variant, slot: nth, slot2: at, who: brandName(), cut: false, moves: {}, photo: null, ai: $('[data-ai-label]').checked, busy: true, error: '',
         texts, noLogo: otherBrand, logo: theme?.logo || '', font: own && C.FONTS[own.font] ? own.font : lock && C.FONTS[b.fontFace] ? b.fontFace : C.FONTS[v.font] ? v.font : 'Prompt',
         colors: own ? window.Themes.palette(own.colors, nth) : lock && b.colors?.length === 3 ? [...b.colors] : [v.bg, v.accent, v.ink].map((c, i) => ok(c, i, plain)),
-        copy: { head: typed.has('headline') && f('headline') ? f('headline') : v.headline || f('headline') || f('product'), sub: typed.has('sub') ? f('sub') : v.sub, points: texts[textKind(layout)] || texts.points, number: f('price'), cta: f('cta'), brand: brandName() }
+        copy: { head: typed.has('headline') && f('headline') ? f('headline') : v.headline || f('headline') || f('product'), sub: typed.has('sub') ? f('sub') : v.sub, points: textKind(layout) === 'points' ? fresh(texts.points, `${v.headline || ''}${headNow}${f('price')}`) : texts[textKind(layout)] || texts.points, number: f('price'), cta: f('cta'), brand: brandName() }
       };
     });
     await polish(variations.flatMap((v) => [...(typed.has('headline') ? [] : [[v.copy, 'head']]), ...(typed.has('sub') ? [] : [[v.copy, 'sub', true]])]));

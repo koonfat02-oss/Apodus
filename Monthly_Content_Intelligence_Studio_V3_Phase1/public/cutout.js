@@ -172,5 +172,50 @@
     for (let y = 0; y < H - 1; y++) for (let x = 0; x < W - 1; x++) { const p = (y * W + x) * 4, e = Math.hypot(d[p] - d[p + 4], d[p + 1] - d[p + 5], d[p + 2] - d[p + 6]) + Math.hypot(d[p] - d[p + W * 4], d[p + 1] - d[p + W * 4 + 1], d[p + 2] - d[p + W * 4 + 2]), w = e > 30 ? e : 0; n += w; sx += w * x; sy += w * y; }
     return n ? { x: sx / n / W, y: sy / n / H } : null;
   }
-  window.Cutout = { focus, calm, logo, tone, from, tilt, edge, isLight };
+  // AI มักวาดฉากหลังเป็นเทาหรือขาวแม้สั่งสีไว้ ย้อมเฉพาะฉากหลังที่ไม่มีสีให้เป็นสีแบรนด์ ของในฉากคงสีเดิม
+  // คืน null เมื่อไม่ต้องย้อม
+  function tint(im, hex) {
+    const B = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), sat = (a, b, c) => { const m = Math.max(a, b, c); return m ? (m - Math.min(a, b, c)) / m : 0; };
+    if (sat(...B) < 0.35) return null; // แบรนด์สีเทา ขาว ดำ
+    const w = 120, h = Math.round(w * im.height / im.width), sm = canvas(w, h), sg = sm.getContext('2d', { willReadFrequently: true });
+    sg.imageSmoothingQuality = 'high'; sg.drawImage(im, 0, 0, w, h);
+    const d = sg.getImageData(0, 0, w, h).data, lum = (p) => d[p] * 0.3 + d[p + 1] * 0.59 + d[p + 2] * 0.11, dull = (i) => sat(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]) < 0.38;
+    // ไล่จากขอบภาพเข้าไปเท่าที่สีต่อเนื่องกัน
+    const seen = new Uint8Array(w * h), todo = [];
+    const start = (i) => { if (!seen[i] && dull(i)) { seen[i] = 1; todo.push(i); } };
+    for (let x = 0; x < w; x++) { start(x); start((h - 1) * w + x); }
+    for (let y = 0; y < h; y++) { start(y * w); start(y * w + w - 1); }
+    while (todo.length) {
+      const i = todo.pop(), x = i % w;
+      for (const j of [x && i - 1, x < w - 1 && i + 1, i - w, i + w]) {
+        if (j === false || j < 0 || j >= w * h || seen[j] || !dull(j)) continue;
+        const p = i * 4, q = j * 4;
+        if (Math.hypot(d[p] - d[q], d[p + 1] - d[q + 1], d[p + 2] - d[q + 2]) < 16) { seen[j] = 1; todo.push(j); }
+      }
+    }
+    let top = 0; const light = [];
+    seen.forEach((on, i) => { if (on) { light.push(lum(i * 4)); if (i < w * h * 0.35) top++; } });
+    if (top < w * h * 0.35 * 0.5) return null; // ฉากหลังด้านบนมีสีอยู่แล้ว
+    const ref = Math.max(40, light.sort((a, b) => a - b)[Math.floor(light.length * 0.6)]);
+    const mask = canvas(w, h), mg = mask.getContext('2d'), md = mg.createImageData(w, h);
+    seen.forEach((on, i) => { for (let k = 0; k < 3; k++) md.data[i * 4 + k] = d[i * 4 + k]; md.data[i * 4 + 3] = on ? 255 : 0; });
+    mg.putImageData(md, 0, 0);
+    const W = im.width, H = im.height, c = canvas(W, H), g = c.getContext('2d', { willReadFrequently: true }), soft = canvas(W, H), fg = soft.getContext('2d', { willReadFrequently: true });
+    g.drawImage(im, 0, 0);
+    fg.imageSmoothingQuality = 'high'; fg.filter = `blur(${Math.round(W / 60)}px)`; fg.drawImage(mask, 0, 0, W, H);
+    const out = g.getImageData(0, 0, W, H), o = out.data, m = fg.getImageData(0, 0, W, H).data;
+    for (let y = 0, p = 0; y < H; y++) for (let x = 0; x < W; x++, p += 4) {
+      if (m[p + 3] < 8) continue;
+      // m = สีฉากหลังบริเวณนั้น จุดที่สีใกล้ฉากหลังจึงถูกย้อม ขอบของสิ่งของจึงไม่เหลือเส้นเทา
+      const s = sat(o[p], o[p + 1], o[p + 2]), near = Math.hypot(o[p] - m[p], o[p + 1] - m[p + 1], o[p + 2] - m[p + 2]);
+      const a = Math.min(1, m[p + 3] / 110) * Math.min(1, Math.max(0, (0.5 - s) / 0.16)) * Math.min(1, Math.max(0, (105 - near) / 60));
+      if (!a) continue;
+      // แสงเรืองกลางฉาก ขอบเข้มลง ให้ดูมีมิติเหมือนฉากสตูดิโอ
+      const far = Math.hypot(x / W - 0.55, (y / H - 0.5) * 0.9), l = Math.min(1.35, (o[p] * 0.3 + o[p + 1] * 0.59 + o[p + 2] * 0.11) / ref) * (1.12 - far * 0.75);
+      for (let k = 0; k < 3; k++) { const t = l <= 1 ? B[k] * l : B[k] + (255 - B[k]) * (l - 1) * 0.55; o[p + k] = o[p + k] * (1 - a) + t * a; }
+    }
+    g.putImageData(out, 0, 0);
+    return c;
+  }
+  window.Cutout = { tint, focus, calm, logo, tone, from, tilt, edge, isLight };
 })();
