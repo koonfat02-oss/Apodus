@@ -38,7 +38,8 @@
     if (cache.has(src)) return cache.get(src);
     let blobUrl = src;
     if (/^https:/.test(src)) {
-      const r = await fetch(`/api/refs?img=${encodeURIComponent(src)}`, { headers: await token() });
+      // Openverse เปิดให้หน้าเว็บอ่านภาพได้ตรง แหล่งอื่นต้องผ่านเซิร์ฟเวอร์
+      const r = src.startsWith('https://api.openverse.org/') ? await fetch(src) : await fetch(`/api/refs?img=${encodeURIComponent(src)}`, { headers: await token() });
       if (!r.ok) throw new Error('เปิดภาพต้นทางไม่ได้');
       blobUrl = URL.createObjectURL(await r.blob());
     }
@@ -48,19 +49,34 @@
     return data;
   }
 
-  async function search(words) {
+  const WHY = { missing: 'ยังไม่ได้ตั้งคีย์ SerpApi', quota: 'โควตา SerpApi หมด', key: 'คีย์ SerpApi ไม่ถูกต้อง', failed: 'ค้น Google ไม่สำเร็จ' };
+  // Openverse ไม่ต้องใช้คีย์ แต่จำกัดจำนวนครั้งต่อ IP จึงเรียกจากเบราว์เซอร์ และค้นคำเดียวต่อครั้ง
+  async function openverse(word) {
+    const r = await fetch(`https://api.openverse.org/v1/images/?${new URLSearchParams({ q: word, page_size: 20 })}`).catch(() => null);
+    if (r?.status === 429) throw new Error('ค้น Openverse ครบจำนวนที่ให้ฟรีแล้ว ลองใหม่ภายหลัง');
+    if (!r?.ok) throw new Error('ค้น Openverse ไม่สำเร็จ');
+    return ((await r.json()).results || []).filter((p) => p.thumbnail).map((p) => ({ src: p.thumbnail, url: p.foreign_landing_url || '', by: `${String(p.title || 'Ref').slice(0, 48)} (${[p.creator, p.license && `CC ${p.license.toUpperCase()}`].filter(Boolean).join(', ')} / Openverse)` }));
+  }
+  // คืน photos พร้อม note เมื่อต้องสลับแหล่งค้น ค่าเริ่มต้นใช้ 2 คำค้น เพื่อประหยัดโควตา
+  async function search(words, max = 2) {
     const headers = await token();
-    const lists = await Promise.allSettled(words.slice(0, 4).map(async (w) => {
+    const lists = await Promise.allSettled(words.slice(0, max).map(async (w) => {
       const r = await fetch(`/api/refs?q=${encodeURIComponent(w)}`, { headers });
       const out = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(out.error || 'ค้นภาพไม่สำเร็จ');
-      return out.photos || [];
+      return out;
     }));
     const good = lists.filter((l) => l.status === 'fulfilled').map((l) => l.value);
     if (!good.length) throw lists[0]?.reason || new Error('ค้นภาพไม่สำเร็จ');
-    const mixed = [];
-    for (let n = 0; n < 24; n++) for (const l of good) if (l[n] && !mixed.some((p) => p.src === l[n].src)) mixed.push(l[n]);
-    return mixed.slice(0, 32);
+    const found = good.map((g) => g.photos || []);
+    let note = '';
+    if (!found.some((l) => l.length)) {
+      const why = WHY[good[0].google] || 'Google ไม่พบภาพ';
+      try { found.push(await openverse(words[0])); note = `ค้นจาก Openverse แทน เพราะ${why}`; } catch (e) { throw new Error(`${why} และ${e.message}`); }
+    }
+    const photos = [];
+    for (let n = 0; n < 24; n++) for (const l of found) if (l[n] && !photos.some((p) => p.src === l[n].src)) photos.push(l[n]);
+    return { photos: photos.slice(0, 32), note };
   }
 
   // รวมภาพเป็นแผ่นเดียวติดหมายเลข แล้วให้ AI ดูและเลือก
@@ -154,7 +170,7 @@
     e.preventDefault();
     const words = $('[data-q]').value.split(',').map((w) => w.trim()).filter(Boolean);
     if (!words.length) return say('กรุณาพิมพ์คำค้น');
-    busy(e.submitter, async () => { say('กำลังค้นภาพ'); found = await search(words); draw(); say(found.length ? `พบ ${found.length} ภาพ กดภาพที่ชอบเพื่อเก็บ` : 'ไม่พบภาพ ลองเปลี่ยนคำค้น'); });
+    busy(e.submitter, async () => { say('กำลังค้นภาพ'); const got = await search(words, 4); found = got.photos; draw(); say(`${found.length ? `พบ ${found.length} ภาพ กดภาพที่ชอบเพื่อเก็บ` : 'ไม่พบภาพ ลองเปลี่ยนคำค้น'} ${got.note}`); });
   };
   $('[data-auto-find]').onclick = (e) => {
     const topic = $('[data-topic]').value.trim();
@@ -165,15 +181,16 @@
       const d = await window.studioAI({ step: 'brief', brand: b.name, audience: b.audience, tone: b.tone, content: topic });
       $('[data-q]').value = d.search_words;
       say('กำลังค้นภาพ');
-      found = await search(d.search_words.split(',').map((w) => w.trim()).filter(Boolean));
+      const hits = await search(d.search_words.split(',').map((w) => w.trim()).filter(Boolean));
+      found = hits.photos;
       draw();
-      if (!found.length) return say('ไม่พบภาพ ลองแก้คำค้นแล้วกดค้นหาอีกครั้ง');
+      if (!found.length) return say(`ไม่พบภาพ ลองแก้คำค้นแล้วกดค้นหาอีกครั้ง ${hits.note}`);
       say(`พบ ${found.length} ภาพ AI กำลังดูและเลือก`);
       const got = await pick(found, { topic, insight: d.insight });
       for (const x of board.filter((y) => y.on)) await toggle(x.id); // ชุดใหม่มาแทนชุดที่ใช้อยู่ ของเดิมยังเก็บไว้
       for (const p of [...got.picks].reverse()) await keep(p);
       draw();
-      say(`AI เลือกให้ ${got.picks.length} ภาพและเก็บไว้แล้ว ถ้าไม่ชอบกดเลือกภาพอื่นด้านล่างได้`);
+      say(`AI เลือกให้ ${got.picks.length} ภาพและเก็บไว้แล้ว ถ้าไม่ชอบกดเลือกภาพอื่นด้านล่างได้ ${hits.note}`);
     });
   };
   const addFiles = async (files) => {

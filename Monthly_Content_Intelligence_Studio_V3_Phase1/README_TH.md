@@ -92,7 +92,8 @@
 | `GEMINI_MODEL`, `AI_MODEL` | Backend: เลือกรุ่น AI (ไม่บังคับ) | ไม่จำเป็น |
 | `CF_ACCOUNT_ID`, `CF_API_TOKEN` | Backend: สร้างภาพ | **ห้าม** |
 | `CLOUDFLARE_IMAGE_MODEL` | Backend: เลือกรุ่นสร้างภาพ (ไม่บังคับ) | ไม่จำเป็น |
-| `SERPER_API_KEY`, `UNSPLASH_ACCESS_KEY`, `PIXABAY_API_KEY`, `PINTEREST_ACCESS_TOKEN` | Backend: ค้นภาพอ้างอิง ใช้อย่างน้อย 1 ตัว | **ห้าม** |
+| `SERPAPI_API_KEY` | Backend: ค้นภาพอ้างอิงจาก Google Images ถ้าไม่มีหรือโควตาหมด หน้าเว็บจะค้นจาก Openverse ซึ่งไม่ต้องใช้คีย์ แต่จำกัดประมาณ 10 ครั้งต่อวัน | **ห้าม** |
+| `SERPER_API_KEY`, `UNSPLASH_ACCESS_KEY`, `PIXABAY_API_KEY`, `PINTEREST_ACCESS_TOKEN` | Backend: แหล่งค้นภาพเสริม ไม่บังคับ | **ห้าม** |
 | `SUPABASE_SERVICE_ROLE_KEY` | Backend เท่านั้น | **ห้าม** |
 | `TOKEN_ENCRYPTION_KEY` | Backend เท่านั้น | **ห้าม** |
 | `GEMINI_API_KEY` | Backend เท่านั้น | **ห้าม** |

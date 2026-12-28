@@ -166,13 +166,13 @@
     refs = []; refLook = '';
     if (!$('[data-web-refs]').checked) return '';
     try {
-      const photos = await window.Refs.search((brief?.search_words || topic).split(',').map((w) => w.trim()).filter(Boolean));
+      const { photos, note } = await window.Refs.search((brief?.search_words || topic).split(',').map((w) => w.trim()).filter(Boolean));
       if (!photos.length) return 'ค้นไม่พบภาพอ้างอิง จึงออกแบบจากเนื้อหาอย่างเดียว';
       say('กำลังดูภาพที่ค้นมาและเลือกภาพที่เข้ากับงาน');
       const got = await window.Refs.pick(photos, { topic, insight: brief?.insight });
       usage(1);
       refs = got.picks; refLook = got.look;
-      return '';
+      return note;
     } catch (e) { return `หา ref ไม่สำเร็จ (${e.message}) จึงออกแบบจากเนื้อหาอย่างเดียว`; }
   }
 
