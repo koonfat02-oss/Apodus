@@ -47,12 +47,11 @@
 
   const HISTORY_KEY = 'studio_mockup_recent_styles_v1';
   const TOKEN_KEY = 'studio_mockup_token_usage_v1';
-  const BRAND_KIT_KEY = 'studio_mockup_brand_kit_v1';
 
-  const getHistory = () => { try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); } catch { return []; } };
+  const getHistory = () => { try { return JSON.parse(localStorage.getItem(window.brandKey(HISTORY_KEY)) || '[]'); } catch { return []; } };
   const pushHistory = (entry) => {
     const next = [...getHistory(), { layout_type: entry.layout_type, color_palette: entry.color_palette, visual_hook: entry.visual_hook }].slice(-5);
-    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(next)); } catch {}
+    try { localStorage.setItem(window.brandKey(HISTORY_KEY), JSON.stringify(next)); } catch {}
   };
   const getUsage = () => { try { return JSON.parse(localStorage.getItem(TOKEN_KEY) || '{"calls":0,"images":0,"estThb":0}'); } catch { return { calls: 0, images: 0, estThb: 0 }; } };
   const addUsage = ({ calls = 0, images = 0, estThb = 0 }) => {
@@ -62,8 +61,6 @@
     return next;
   };
   const resetUsage = () => { try { localStorage.setItem(TOKEN_KEY, '{"calls":0,"images":0,"estThb":0}'); } catch {} };
-  const getBrandKit = () => { try { return JSON.parse(localStorage.getItem(BRAND_KIT_KEY) || 'null'); } catch { return null; } };
-  const saveBrandKit = (kit) => { try { localStorage.setItem(BRAND_KIT_KEY, JSON.stringify(kit)); } catch {} };
 
   const cleanBrandName = (raw) => String(raw || '')
     .replace(/\.(pptx|pdf|csv|txt|md)$/i, '')
@@ -137,10 +134,10 @@
 
           <div style="padding:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;display:grid;gap:6px">
             <div style="display:flex;justify-content:space-between;align-items:center">
-              <b style="font-size:13px">ไฟล์ & Brand Kit</b>
+              <b style="font-size:13px">โลโก้และรูป</b>
               <span style="display:flex;gap:4px">
-                <button type="button" data-save-kit style="${S.btnGhost}">บันทึก Brand Kit</button>
-                <button type="button" data-load-kit style="${S.btnGhost}">โหลด</button>
+                <button type="button" data-save-kit style="${S.btnGhost}">บันทึกเข้าแบรนด์</button>
+                <button type="button" data-load-kit style="${S.btnGhost}">ใช้ค่าของแบรนด์</button>
               </span>
             </div>
             <label style="font-size:13px">โลโก้ <input type="file" accept="image/png,image/jpeg" data-file="logo"></label>
@@ -293,6 +290,7 @@
 
         <!-- Export Bar -->
         <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+          <button type="button" data-cal style="${S.btnGhost}">เพิ่มลงปฏิทิน</button>
           <button type="button" data-download style="${S.btnGhost}">ดาวน์โหลด PNG</button>
           <button type="button" data-pptx style="${S.btn}">Export PPTX</button>
           <button type="button" data-pdf style="${S.btn}">Export PDF</button>
@@ -365,27 +363,31 @@
 
   // Brand Kit save/load
   $('[data-save-kit]').onclick = () => {
-    saveBrandKit({
-      displayBrand: f('displayBrand'),
-      colors: [...colors],
-      fontFace: f('fontFace'),
-      logoDataUrl: files.logo?.[0]?.src || ''
-    });
-    say(`บันทึก Brand Kit "${f('displayBrand') || 'แบรนด์'}" เรียบร้อย`);
+    const patch = { colors: [...colors], fontFace: f('fontFace').startsWith('UserFont_') ? window.Brands.active().fontFace : f('fontFace') };
+    if (files.logo?.[0]) {
+      const im = files.logo[0], k = Math.min(1, 400 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      patch.logo = c.toDataURL('image/png');
+    }
+    say(window.Brands.save(patch) ? `บันทึกโลโก้ สี และฟอนต์ให้แบรนด์ ${window.Brands.active().name} แล้ว` : 'บันทึกไม่ได้ เพราะพื้นที่เก็บในเบราว์เซอร์เต็ม');
   };
-  $('[data-load-kit]').onclick = async () => {
-    const kit = getBrandKit();
-    if (!kit) return say('ยังไม่มี Brand Kit ที่บันทึกไว้');
-    if (kit.displayBrand) $('[data-f="displayBrand"]').value = kit.displayBrand;
-    if (Array.isArray(kit.colors) && kit.colors.length === 3) { colors = [...kit.colors]; syncColors(); }
-    if (kit.fontFace) $('[data-f="fontFace"]').value = kit.fontFace;
-    if (kit.logoDataUrl) {
-      const im = await new Promise((ok, fail) => { const x = new Image(); x.onload = () => ok(x); x.onerror = fail; x.src = kit.logoDataUrl; }).catch(() => null);
+  const applyBrand = async () => {
+    const b = window.Brands.active();
+    $('[data-f="displayBrand"]').value = b.name;
+    if (b.audience) $('[data-f="customer"]').value = b.audience;
+    if (b.colors?.length === 3) { colors = [...b.colors]; syncColors(); }
+    if (b.fontFace) $('[data-f="fontFace"]').value = b.fontFace;
+    files.logo = [];
+    if (b.logo) {
+      const im = await new Promise((ok, fail) => { const x = new Image(); x.onload = () => ok(x); x.onerror = fail; x.src = b.logo; }).catch(() => null);
       if (im) files.logo = [im];
     }
-    say(`โหลด Brand Kit "${kit.displayBrand || 'แบรนด์'}" แล้ว`);
     draw();
   };
+  $('[data-load-kit]').onclick = async () => { await applyBrand(); say(`ใช้ข้อมูลของแบรนด์ ${window.Brands.active().name} แล้ว`); };
+  applyBrand();
+  window.addEventListener('brandsaved', applyBrand);
 
   $('[data-f="concept"]').onchange = () => { colors = [...STYLES[f('concept')]]; syncColors(); draw(); };
   $('[data-f="fontFace"]').onchange = () => draw();
@@ -745,16 +747,37 @@
   $('[data-fix]').onclick = makeVariations($('[data-fix]'), true);
 
   // เปิดจากหน้า Import โดย "ไม่" สร้างรูปรอเอง (กันกิน Token)
+  // งานในปฏิทินที่ Mockup นี้ทำให้ ถ้าเปลี่ยนหัวข้อจะถือเป็นงานใหม่
+  let linked = null, linkedDate = '', linkedFormat = 'Static';
+  const current = () => (linked && window.Calendar.get(linked.id) && linked.title === f('product').trim() ? linked.id : '');
+  const calLabel = () => { $('[data-cal]').textContent = current() ? 'ส่งเข้ารอตรวจ' : 'เพิ่มลงปฏิทิน'; };
+  $('[data-f="product"]').addEventListener('input', calLabel);
+  $('[data-cal]').onclick = () => {
+    const title = f('product').trim();
+    if (!title) return say('กรุณาใส่หัวข้อก่อน');
+    const link = /^https?:\/\//i.test(f('canvaUrl')) ? f('canvaUrl') : '';
+    const id = current();
+    if (id) {
+      if (window.Calendar.update(id, { status: 'review', ...(link ? { link } : {}) })) say('เปลี่ยนสถานะเป็นรอตรวจแล้ว');
+      return;
+    }
+    const r = window.Calendar.add({ title, date: linkedDate, format: linkedFormat, objective: f('goal'), need: [f('need'), f('benefits')].filter(Boolean).join('\n'), project: f('campaignInternal'), keywords: f('query'), link, status: 'in_progress' });
+    if (!r) return;
+    linked = { id: r.item.id, title };
+    calLabel();
+    say(r.added ? (r.item.date ? 'เพิ่มลงปฏิทินแล้ว' : 'เพิ่มลงปฏิทินแล้ว ยังไม่กำหนดวัน') : 'งานนี้อยู่ในปฏิทินแล้ว');
+  };
+
   window.openMockup = (c) => {
     const set = (n, v) => { $(`[data-f="${n}"]`).value = v && v !== '-' ? v : ''; };
     set('product', c.title);
     set('campaignInternal', c.project);
-    set('displayBrand', cleanBrandName(c.project));
+    set('displayBrand', c.brand || cleanBrandName(c.project));
     set('goal', c.objective);
     set('need', c.need);
     set('benefits', '');
     set('cta', '');
-    set('customer', '');
+    set('customer', window.Brands.active().audience);
     set('price', '');
     set('edit', '');
     set('query', c.keywords || '');
@@ -764,6 +787,9 @@
     $('[data-canvas-wrap]').hidden = true;
     $('[data-fb-wrap]').hidden = true;
     variations = []; items = []; activeImageDataUrl = '';
+    linked = c.calId ? { id: c.calId, title: c.title } : null;
+    linkedDate = c.date || ''; linkedFormat = c.format || 'Static'; calLabel();
+    window.Brands.toolsTouched = true;
     $('[data-grid]').innerHTML = '<div class="mk-card" style="text-align:center;color:#94a3b8;padding:36px 12px">ดึงข้อมูลมาแล้ว — ตรวจแก้ทางซ้ายแล้วกด <b>"สร้าง Mockup"</b> เมื่อพร้อม</div>';
     window.goTo('mockup');
     say('พร้อมแล้ว — กด "สร้าง Mockup" เมื่อต้องการใช้งาน (ไม่สร้างรูปรอเอง)');
@@ -883,8 +909,8 @@
   // Claude + Canva Mode: รวมข้อมูลจากฟอร์มเป็นคำสั่งเดียว + ซ่อน/แสดงช่องข้อมูล + เก็บลิงก์ Canva ต่อโพสต์
   const CANVA_KEY = 'mcis_canva_links_v1';
   const getCanvaKey = () => `${(f('displayBrand') || f('brand') || 'default').trim()}|${(f('product') || 'post').trim()}`.toLowerCase().slice(0, 120);
-  const loadCanvaMap = () => { try { return JSON.parse(localStorage.getItem(CANVA_KEY) || '{}'); } catch { return {}; } };
-  const saveCanvaMap = (m) => { try { localStorage.setItem(CANVA_KEY, JSON.stringify(m)); } catch {} };
+  const loadCanvaMap = () => { try { return JSON.parse(localStorage.getItem(window.brandKey(CANVA_KEY)) || '{}'); } catch { return {}; } };
+  const saveCanvaMap = (m) => { try { localStorage.setItem(window.brandKey(CANVA_KEY), JSON.stringify(m)); } catch {} };
 
   function syncCanvaLinkUI() {
     const map = loadCanvaMap();

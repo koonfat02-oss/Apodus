@@ -531,7 +531,7 @@
   };
   // เรียกจากรายการที่ import: ใช้ข้อมูลเดิมทั้งหมด ไม่ต้องพิมพ์ซ้ำ
   window.autoTemplate = async (c) => {
-    const brand = String(c.project || '').split(/[_\s(.-]/)[0];
+    const brand = c.brand || String(c.project || '').split(/[_\s(.-]/)[0];
     FIELDS.forEach(([k]) => { $(`[data-t="${k}"]`).value = ''; });
     delete imgs.bg; delete imgs.left; delete imgs.right;
     $('[data-t="brand"]').value = brand;
@@ -574,4 +574,13 @@
     } catch (e) { $('[data-say]').textContent = e.message; }
   };
   $('[data-dl]').onclick = () => { const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = 'compare.png'; a.click(); };
+  // เริ่มจากชื่อและโลโก้ของแบรนด์ที่เลือกอยู่
+  const useBrand = () => {
+    const b = window.Brands.active();
+    delete imgs.logo;
+    $('[data-t="brand"]').value = b.name;
+    if (b.logo) { const im = new Image(); im.onload = () => { imgs.logo = im; }; im.src = b.logo; }
+  };
+  useBrand();
+  window.addEventListener('brandsaved', useBrand);
 })();

@@ -50,6 +50,9 @@
     ['goal', 'type'].forEach((k) => box.querySelectorAll(`[data-${k}]`).forEach((b) => { b.onclick = () => { pick[k] = b.dataset[k]; chips(); }; }));
   }
   chips();
+  const useBrand = () => { const b = window.Brands.active(); $('[name=brand]').value = b.name; $('[name=audience]').value = b.audience || ''; $('[name=tone]').value = b.tone || ''; };
+  useBrand();
+  window.addEventListener('brandsaved', useBrand);
 
   $('[data-unsure]').onclick = (e) => {
     const form = Object.fromEntries(new FormData($('form')));
@@ -77,7 +80,7 @@
       if (!parsed || typeof parsed.hook_score !== 'number') throw new Error('AI ตรวจผลไม่ครบ กรุณากดใหม่อีกครั้ง');
       return parsed;
     }
-    const key = { import: 'contents', storyboard: 'scenes', recommend: 'goal', mockup: 'headline', art_director: 'variations' }[body.step] || 'ideas';
+    const key = { analysis: 'good', import: 'contents', storyboard: 'scenes', recommend: 'goal', mockup: 'headline', art_director: 'variations' }[body.step] || 'ideas';
     if (!parsed?.[key]?.length) throw new Error('AI ตอบไม่ครบ กรุณากดใหม่อีกครั้ง');
     return parsed;
   }
@@ -355,7 +358,8 @@
 
       area.innerHTML = `<p>${esc(d.summary)}</p>
         ${healthHtml}
-        <p style="padding:8px 10px;background:var(--brand-soft);border:1px solid #BFCDEE;border-radius:8px"><b>นำเข้าสำเร็จ: ${contents.length} คอนเทนต์</b> (Static/Album → Mockup · Reel/วิดีโอ → Storyboard)</p>` +
+        <p style="padding:8px 10px;background:var(--brand-soft);border:1px solid #BFCDEE;border-radius:8px"><b>นำเข้าสำเร็จ: ${contents.length} คอนเทนต์</b> (Static/Album → Mockup · Reel/วิดีโอ → Storyboard)</p>
+        <button type="button" data-cal-all style="${btnMock}">เพิ่มทั้งหมดลงปฏิทิน</button> <span data-cal-say role="status"></span>` +
         contents.map((c, i) => {
           const mockOnly = isMockupFormat(c.format);
           const actionBtn = mockOnly
@@ -370,6 +374,10 @@
           </div>`;
         }).join('');
 
+      area.querySelector('[data-cal-all]').onclick = () => {
+        const r = window.Calendar.addMany(contents);
+        area.querySelector('[data-cal-say]').textContent = `เพิ่มแล้ว ${r.added} งาน${r.skipped ? ` มีอยู่ก่อนแล้ว ${r.skipped}` : ''}${r.undated ? ` ยังไม่มีวันที่ ${r.undated}` : ''}`;
+      };
       area.querySelectorAll('[data-idea]').forEach((b) => {
         b.onclick = () => {
           if (!window.openConcepts) return say('ยังโหลดไม่เสร็จ');
@@ -389,23 +397,29 @@
         };
       });
       area.querySelectorAll('[data-make]').forEach((b) => {
-        b.onclick = () => run(b, async () => {
-          const c = contents[b.dataset.make];
-          input = { brand: c.project, topic: c.title, duration: $('[name=duration]').value, goal: c.objective, type: c.format };
-          const result = await ask({ ...input, step: 'storyboard', idea: `${c.title} | สิ่งที่ต้องการ: ${c.need}` });
-          idea = { title: c.title };
-          scenes = result.scenes;
-          caption = result.caption || '';
-          meta.date = c.date;
-          images = [];
-          bases = [];
-          $('[data-ideas]').innerHTML = '';
-          draw();
-          $('[data-board]').scrollIntoView();
-        });
+        b.onclick = () => run(b, () => writeScript(contents[b.dataset.make]));
       });
     } catch (err) { area.textContent = err.message; }
   };
+
+  let source = null; // งานต้นทางของบทที่กำลังเขียน ใช้ตอนเก็บลงปฏิทิน
+  async function writeScript(c) {
+    const next = { brand: c.brand || c.project || window.Brands.active().name, topic: c.title, duration: $('[name=duration]').value, goal: c.objective, type: c.format };
+    const result = await ask({ ...next, step: 'storyboard', idea: `${c.title} | สิ่งที่ต้องการ: ${c.need}` });
+    input = next;
+    source = c;
+    idea = { title: c.title };
+    scenes = result.scenes;
+    caption = result.caption || '';
+    meta.date = c.date || '';
+    images = [];
+    bases = [];
+    $('[data-ideas]').innerHTML = '';
+    draw();
+    $('[data-board]').scrollIntoView();
+  }
+  // เปิดจากปฏิทิน
+  window.openStoryboard = (c) => { window.goTo('storyboard'); run($('form button:not([type])'), () => writeScript(c)); };
 
   async function run(button, job) {
     button.disabled = true;
@@ -429,6 +443,7 @@
       box.querySelectorAll('[data-pick]').forEach((b) => {
         b.onclick = () => run(b, async () => {
           idea = d.ideas[b.dataset.pick];
+          source = null;
           const result = await ask({ ...input, step: 'storyboard', idea: `${idea.title} / ${idea.hook}` });
           scenes = result.scenes;
           caption = result.caption || '';
@@ -460,7 +475,13 @@
         <img data-view="${i}" ${images[i] ? `src="${images[i]}"` : 'hidden'} style="display:block;max-width:180px;border-radius:8px;margin:6px 0">
         <button type="button" data-copy="${i}" style="${btnMock}">คัดลอกคำสั่งสร้างภาพ</button>
         ${[['visual', 'ภาพในเฟรม (Visual / Frame)'], ['action', 'รายละเอียดเหตุการณ์ (Action)'], ['shot', 'ระยะภาพและมุมกล้อง (Shot / Camera Angle)'], ['script', 'บทพูด / เสียงบรรยาย (Dialogue / Voiceover)'], ['text', 'ข้อความบนหน้าจอ (On-screen Text)'], ['seconds', 'ระยะเวลา (วินาที)']].map(([k, n]) => `<label>${n}<textarea rows="2" data-i="${i}" data-k="${k}" style="${css}">${esc(s[k])}</textarea></label>`).join('')}
-      </fieldset>`).join('') + `<button data-pptx style="${btn}">บันทึก PPTX</button> <button data-pdf style="${btn}">บันทึก PDF</button>`;
+      </fieldset>`).join('') + `<button data-pptx style="${btn}">บันทึก PPTX</button> <button data-pdf style="${btn}">บันทึก PDF</button> <button type="button" data-cal style="${btnMock}">${source?.calId ? 'ส่งบทเข้ารอตรวจ' : 'เพิ่มลงปฏิทิน'}</button>`;
+    $('[data-cal]').onclick = () => {
+      if (source?.calId && window.Calendar.get(source.calId)) { if (window.Calendar.update(source.calId, { status: 'review' })) say('เปลี่ยนสถานะเป็นรอตรวจแล้ว'); return; }
+      const r = window.Calendar.add({ title: idea.title, date: meta.date, format: source?.format || 'Reel', objective: input.goal, need: source?.need || idea.hook || caption, project: input.brand, status: 'in_progress' });
+      if (r) say(r.added ? (r.item.date ? 'เพิ่มลงปฏิทินแล้ว' : 'เพิ่มลงปฏิทินแล้ว ยังไม่กำหนดวัน') : 'งานนี้อยู่ในปฏิทินแล้ว');
+    };
+    window.Brands.toolsTouched = true;
 
     const auditBtn = box.querySelector('[data-audit-sb]');
     if (auditBtn) {

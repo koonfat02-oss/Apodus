@@ -22,17 +22,20 @@
     } } };
   </script>
   <link rel="stylesheet" href="/app.css" />
+  <script src="/brands.js"></script>
 </head>
 <body>
   <a class="skip" href="#pageTitle">ข้ามไปเนื้อหา</a>
   <div class="app">
     <aside id="appNav" class="app-nav" aria-label="เมนูหลัก">
       <div class="nav-brand"><b>Content Studio</b><span>รายงานและงานคอนเทนต์รายเดือน</span></div>
+      <div class="nav-brand-pick"><label for="brandSelect">แบรนด์</label><select id="brandSelect"></select></div>
       <nav>
         <div class="nav-group">
           <a href="#home" data-page="home"><i data-lucide="house"></i>เริ่มงาน</a>
         </div>
         <div class="nav-group"><p>ข้อมูล</p>
+          <a href="#brands" data-page="brands"><i data-lucide="store"></i>แบรนด์ลูกค้า</a>
           <a href="#connect" data-page="connect"><i data-lucide="plug"></i>นำข้อมูลเข้า</a>
           <a href="#select" data-page="select"><i data-lucide="list-checks"></i>เลือกโพสต์</a>
         </div>
@@ -43,6 +46,7 @@
           <a href="#yearly" data-page="yearly"><i data-lucide="calendar-range"></i>ภาพรวมรายปี</a>
         </div>
         <div class="nav-group"><p>สร้างคอนเทนต์</p>
+          <a href="#calendar" data-page="calendar"><i data-lucide="calendar-days"></i>ปฏิทินคอนเทนต์</a>
           <a href="#storyboard" data-page="storyboard"><i data-lucide="clapperboard"></i>วางแผนและเขียนบท</a>
           <a href="#mockup" data-page="mockup"><i data-lucide="image"></i>Mockup</a>
           <a href="#template" data-page="template"><i data-lucide="layout-template"></i>เทมเพลตภาพ</a>
@@ -77,6 +81,30 @@
 
       <main>
       <section id="tab-home" class="tab-panel"><ol id="homeSteps" class="steps"></ol></section>
+
+      <section id="tab-brands" class="tab-panel hidden space-y-4">
+        <form id="brandForm" class="card p-5 space-y-4">
+          <div><h2 id="brandTitle" class="panel-title"></h2><p class="panel-note">ค่าเหล่านี้จะเติมให้อัตโนมัติในเครื่องมือสร้างคอนเทนต์และรายงานของแบรนด์นี้</p></div>
+          <div class="sb-grid">
+            <label class="tool-label">ชื่อแบรนด์<input name="name" required maxlength="160" class="field"></label>
+            <label class="tool-label">Facebook Page ID<input name="pageId" inputmode="numeric" class="field"></label>
+            <label class="tool-label">กลุ่มเป้าหมาย<input name="audience" placeholder="เช่น คนขอนแก่น วัยทำงาน" class="field"></label>
+            <label class="tool-label">น้ำเสียง<input name="tone" placeholder="เช่น เป็นกันเอง" class="field"></label>
+          </div>
+          <div class="brand-look">
+            <div class="tool-label">โลโก้<img id="brandLogo" alt="โลโก้ของแบรนด์" hidden><input type="file" name="logoFile" accept="image/png,image/jpeg" aria-label="เลือกไฟล์โลโก้"><button type="button" id="brandLogoClear" class="link-btn" hidden>เอาโลโก้ออก</button></div>
+            <label class="tool-label">สีพื้น<input type="color" name="color0"></label>
+            <label class="tool-label">สีเน้น<input type="color" name="color1"></label>
+            <label class="tool-label">สีตัวอักษร<input type="color" name="color2"></label>
+            <label class="tool-label">ฟอนต์บนภาพ<select name="fontFace" class="field"><option>Prompt</option><option>Kanit</option><option>IBM Plex Sans Thai</option><option>Noto Sans Thai</option><option>Anuphan</option></select></label>
+          </div>
+          <div class="flex flex-wrap items-center gap-3"><button class="btn-main">บันทึกแบรนด์</button><button type="button" id="brandDelete" class="link-btn danger">ลบแบรนด์นี้</button><p id="brandSay" role="status"></p></div>
+        </form>
+        <form id="brandAdd" class="card p-5 space-y-3">
+          <div><h2 class="panel-title">เพิ่มแบรนด์ใหม่</h2><p class="panel-note">รายงาน ปฏิทิน และ Snapshot ของแต่ละแบรนด์จะแยกจากกัน</p></div>
+          <div class="flex flex-wrap gap-3"><input name="newName" required maxlength="160" aria-label="ชื่อแบรนด์ใหม่" placeholder="ชื่อแบรนด์ใหม่" class="field" style="max-width:320px"><button class="btn-line">เพิ่มและเปิดแบรนด์นี้</button></div>
+        </form>
+      </section>
 
       <section id="tab-connect" class="tab-panel hidden space-y-4">
         <div id="apiStatusBanner" class="status-line" data-variant="success" role="status">
@@ -389,6 +417,38 @@
         </div>
       </section>
 
+      <section id="tab-calendar" class="tab-panel hidden">
+        <div class="cal-bar">
+          <div class="rail-year"><button type="button" id="calPrev" aria-label="เดือนก่อนหน้า"><i data-lucide="chevron-left"></i></button><b id="calMonth" aria-live="polite"></b><button type="button" id="calNext" aria-label="เดือนถัดไป"><i data-lucide="chevron-right"></i></button></div>
+          <button type="button" id="calToday" class="link-btn">เดือนนี้</button>
+          <a href="#storyboard" class="btn-line">นำเข้าจากไฟล์แผน</a>
+          <button type="button" id="calAdd" class="btn-main">เพิ่มงาน</button>
+        </div>
+        <div id="calFilters" class="cal-filters" role="group" aria-label="กรองตามสถานะ"></div>
+        <p id="calEmpty" class="cal-empty">เดือนนี้ยังไม่มีงาน กด “เพิ่มงาน” หรือนำเข้าจากไฟล์แผน</p>
+        <div id="calLoose" class="cal-loose" hidden><h2 class="panel-title">ยังไม่กำหนดวัน</h2><div id="calLooseList"></div></div>
+        <div id="calGrid" class="cal-grid"></div>
+        <dialog id="calDialog" class="cal-dialog" aria-labelledby="calDialogTitle">
+          <form id="calForm" class="space-y-4">
+            <div class="flex items-center justify-between gap-3"><h2 id="calDialogTitle" class="panel-title"></h2><button type="button" id="calClose" class="link-btn">ปิด</button></div>
+            <label class="tool-label">หัวข้อ<input name="title" required class="field"></label>
+            <div class="sb-grid">
+              <label class="tool-label">วันที่โพสต์<input name="date" type="date" class="field"></label>
+              <label class="tool-label">สถานะ<select name="status" class="field"></select></label>
+              <label class="tool-label">ช่องทาง<select name="platform" class="field"></select></label>
+              <label class="tool-label">รูปแบบ<select name="format" class="field"></select></label>
+            </div>
+            <label class="tool-label">เป้าหมาย<input name="objective" class="field"></label>
+            <label class="tool-label">รายละเอียด<textarea name="need" rows="3" class="field"></textarea></label>
+            <label class="tool-label">ลิงก์งาน<input name="link" type="text" inputmode="url" placeholder="https://www.canva.com/design/..." class="field"></label>
+            <label class="tool-label">หมายเหตุ<textarea name="notes" rows="2" class="field"></textarea></label>
+            <div id="calTools" class="flex flex-wrap gap-2"><button type="button" data-tool="mockup" class="btn-line">ทำ Mockup</button><button type="button" data-tool="template" class="btn-line">สร้างจากเทมเพลต</button><button type="button" data-tool="storyboard" class="btn-line">เขียนบท</button></div>
+            <p id="calSay" role="alert"></p>
+            <div class="flex items-center gap-4"><button class="btn-main">บันทึกงาน</button><button type="button" id="calDelete" class="link-btn danger">ลบงาน</button></div>
+          </form>
+        </dialog>
+      </section>
+
       <!-- เครื่องมือสร้างคอนเทนต์: เนื้อหามาจาก studio.js, mockup.js และ template.js -->
       <section id="tab-storyboard" class="tab-panel tool hidden"></section>
       <section id="tab-mockup" class="tab-panel tool hidden"></section>
@@ -486,31 +546,36 @@
 
           <!-- Section 3: All 6 Analysis textareas matching report_deck.py labels -->
           <div class="space-y-2.5">
-            <h3 class="font-bold text-sm text-slate-900">3) บทวิเคราะห์ <span class="text-xs font-normal text-slate-500">(ข้อละหนึ่งบรรทัด)</span></h3>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-bold text-sm text-slate-900">3) บทวิเคราะห์ <span class="text-xs font-normal text-slate-500">(ข้อละหนึ่งบรรทัด)</span></h3>
+              <button id="draftInsights" type="button" class="no-print btn-line">ให้ AI ร่างหัวข้อที่ยังว่าง</button>
+            </div>
+            <p class="no-print text-xs text-slate-500">AI จะอ่านหัวข้อโพสต์และตัวเลขของเดือนนี้เทียบกับเดือนก่อน ข้อความที่คุณเขียนไว้แล้วจะไม่ถูกแทนที่</p>
+            <p id="draftSay" role="status" class="no-print text-sm font-semibold text-brand-dark"></p>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <label for="tx_winning" class="block text-xs font-medium text-slate-700 mb-1">คอนเทนต์เด่นมีอะไรร่วมกัน</label>
-                <textarea id="tx_winning" data-tx-key="winning" rows="2" class="tx-area w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/30"></textarea>
+                <textarea id="tx_winning" data-tx-key="winning" rows="4" class="tx-area w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/30"></textarea>
               </div>
               <div>
                 <label for="tx_good" class="block text-xs font-medium text-slate-700 mb-1">สิ่งที่ได้ผล</label>
-                <textarea id="tx_good" data-tx-key="good" rows="2" class="tx-area w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/30"></textarea>
+                <textarea id="tx_good" data-tx-key="good" rows="4" class="tx-area w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/30"></textarea>
               </div>
               <div>
                 <label for="tx_bad" class="block text-xs font-medium text-slate-700 mb-1">สิ่งที่ต้องแก้</label>
-                <textarea id="tx_bad" data-tx-key="bad" rows="2" class="tx-area w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/30"></textarea>
+                <textarea id="tx_bad" data-tx-key="bad" rows="4" class="tx-area w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/30"></textarea>
               </div>
               <div>
                 <label for="tx_problems" class="block text-xs font-medium text-slate-700 mb-1">ปัญหาที่พบ</label>
-                <textarea id="tx_problems" data-tx-key="problems" rows="2" class="tx-area w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/30"></textarea>
+                <textarea id="tx_problems" data-tx-key="problems" rows="4" class="tx-area w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/30"></textarea>
               </div>
               <div>
                 <label for="tx_solutions" class="block text-xs font-medium text-slate-700 mb-1">แนวทางแก้ไข</label>
-                <textarea id="tx_solutions" data-tx-key="solutions" rows="2" class="tx-area w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/30"></textarea>
+                <textarea id="tx_solutions" data-tx-key="solutions" rows="4" class="tx-area w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/30"></textarea>
               </div>
               <div>
                 <label for="tx_next" class="block text-xs font-medium text-slate-700 mb-1">Next step</label>
-                <textarea id="tx_next" data-tx-key="next" rows="2" class="tx-area w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/30"></textarea>
+                <textarea id="tx_next" data-tx-key="next" rows="4" class="tx-area w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/30"></textarea>
               </div>
             </div>
           </div>
@@ -1053,6 +1118,7 @@
 
       document.getElementById("jsonPreviewBox").textContent = JSON.stringify(buildCanvaPayload(s), null, 2);
       window.renderShell?.(s);
+      queueWorkspace();
     }
 
     // --- Yearly Overview Renderer (NEW from v2!) ---
@@ -1532,10 +1598,10 @@
 
     // --- Backup & Restore (v2 compatible schema!) ---
     function loadSnaps() {
-      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); } catch (_) { return []; }
+      try { return JSON.parse(localStorage.getItem(brandKey(STORAGE_KEY)) || "[]"); } catch (_) { return []; }
     }
     function saveSnaps(list) {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); } catch (_) { showToast("ใช้ปุ่มดาวน์โหลด Backup JSON เพื่อเก็บไฟล์ไว้บนเครื่อง", "warning"); }
+      try { localStorage.setItem(brandKey(STORAGE_KEY), JSON.stringify(list)); } catch (_) { showToast("ใช้ปุ่มดาวน์โหลด Backup JSON เพื่อเก็บไฟล์ไว้บนเครื่อง", "warning"); }
     }
     function buildBackupV2() {
       return {
@@ -1551,6 +1617,42 @@
         monthly_snapshots: [],
         saved_post_sets: []
       };
+    }
+    // งานของแต่ละแบรนด์บันทึกเองเมื่อใช้ข้อมูลจริง และเปิดกลับมาเมื่อเข้าเว็บครั้งถัดไป
+    const WORKSPACE_KEY = "mcis_workspace_v1";
+    const DEMO_IDS = new Set(DEMO_POSTS.map(p => p.post_id));
+    let workspaceTimer = null, workspaceWarned = false;
+    function saveWorkspace() {
+      clearTimeout(workspaceTimer); workspaceTimer = null;
+      if (Brands.deleting || state.demoMode || !state.posts.some(p => !DEMO_IDS.has(p.post_id))) return;
+      try { localStorage.setItem(brandKey(WORKSPACE_KEY), JSON.stringify(buildBackupV2())); workspaceWarned = false; }
+      catch (_) {
+        if (!workspaceWarned) showToast("พื้นที่เก็บในเบราว์เซอร์เต็ม รายงานนี้ยังไม่ถูกบันทึก ดาวน์โหลด Backup เก็บไว้ก่อน", "error");
+        workspaceWarned = true;
+      }
+    }
+    function queueWorkspace() { clearTimeout(workspaceTimer); workspaceTimer = setTimeout(saveWorkspace, 500); }
+    function openWorkspace() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(brandKey(WORKSPACE_KEY)) || "null");
+        if (!saved) return false;
+        applyBackupObject(saved);
+        setBanner(`เปิดข้อมูลล่าสุดของ ${Brands.active().name} แล้ว ${state.posts.length} โพสต์`, "success");
+        return true;
+      } catch (_) { return false; }
+    }
+    // บทวิเคราะห์ ตัวเลขที่กรอกเอง และปฏิทิน ไปกับไฟล์ Backup ด้วย
+    function mergeExtras(extra) {
+      if (!extra) return;
+      if (Array.isArray(extra.calendar)) Calendar.merge(extra.calendar);
+      if (extra.client && typeof extra.client === "object") {
+        const st = loadClientStore();
+        ["page", "posts", "texts"].forEach(group => {
+          st[group] = st[group] || {};
+          Object.entries(extra.client[group] || {}).forEach(([k, v]) => { st[group][k] = { ...st[group][k], ...v }; });
+        });
+        saveClientStore(st);
+      }
     }
     function renderSnapshots() {
       const list = loadSnaps();
@@ -1624,10 +1726,10 @@
     const TX_KEYS = ["winning", "good", "bad", "problems", "solutions", "next"];
 
     function loadClientStore() {
-      try { return JSON.parse(localStorage.getItem(CLIENT_STORAGE_KEY) || "{}"); } catch (_) { return {}; }
+      try { return JSON.parse(localStorage.getItem(brandKey(CLIENT_STORAGE_KEY)) || "{}"); } catch (_) { return {}; }
     }
     function saveClientStore(obj) {
-      try { localStorage.setItem(CLIENT_STORAGE_KEY, JSON.stringify(obj)); } catch (_) {}
+      try { localStorage.setItem(brandKey(CLIENT_STORAGE_KEY), JSON.stringify(obj)); } catch (_) {}
     }
     function monthsBackFrom(ym, n) {
       if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return [];
@@ -3283,7 +3385,7 @@
           state.selectedIds = new Set(getMonthPosts("2026-12").map(p => p.post_id));
           renderSelectors(); renderAllViews();
           setBanner("กำลังใช้ข้อมูลตัวอย่าง 2 ปี ลองดูทุกหน้าได้ก่อนเชื่อมข้อมูลจริง", "success");
-        } else {
+        } else if (!openWorkspace()) {
           setBanner("โหมดข้อมูลจริง: กรอก Facebook Page ID และ Page Access Token แล้วกดดึงข้อมูล หรือนำเข้าไฟล์ Backup JSON", "info");
         }
       });
@@ -3404,7 +3506,10 @@
         reader.onload = () => {
           try {
             if (file.name.endsWith(".json")) {
-              applyBackupObject(JSON.parse(reader.result));
+              const data = JSON.parse(reader.result);
+              applyBackupObject(data);
+              mergeExtras(data.studio_extra);
+              renderMonthlyTabs();
             } else {
               const lines = String(reader.result).split(/\r?\n/).filter(l => l.trim());
               const parsed = lines.slice(1).map((line, i) => {
@@ -3433,25 +3538,31 @@
         showToast("บันทึก Snapshot เรียบร้อย (ไม่รวม Token)", "success");
       });
       document.getElementById("downloadBackupBtn").addEventListener("click", () => {
-        downloadBlob(JSON.stringify(buildBackupV2(), null, 2), `backup_${state.activeMonth}_${new Date().toISOString().slice(0, 10)}.json`, "application/json");
+        const extra = { brand: Brands.active().name, calendar: Calendar.all(), client: loadClientStore() };
+        downloadBlob(JSON.stringify({ ...buildBackupV2(), studio_extra: extra }, null, 2), `backup_${Brands.active().name.replace(/[^\p{L}\p{M}\p{N}]+/gu, "_")}_${state.activeMonth}_${new Date().toISOString().slice(0, 10)}.json`, "application/json");
         showToast("เตรียมไฟล์ Backup v2.0 แล้ว", "success");
       });
     }
 
     window.addEventListener("DOMContentLoaded", () => {
       if (window.lucide) lucide.createIcons();
-      renderSelectors();
-      renderAllViews();
+      state.clientName = loadClientStore().brand || Brands.active().name;
+      ["clientNameInput", "clientBrandInput"].forEach(id => { document.getElementById(id).value = state.clientName; });
+      if (!openWorkspace()) { renderSelectors(); renderAllViews(); }
       renderSnapshots();
       wireEvents();
+      Brands.beforeSwitch = saveWorkspace;
+      window.addEventListener("pagehide", () => { if (workspaceTimer) saveWorkspace(); });
     });
   </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="/shell.js"></script>
+<script src="/calendar.js"></script>
 <script src="/auth.js"></script>
 <script src="/studio.js"></script>
 <script src="/mockup.js"></script>
 <script src="/template.js"></script>
 <script src="/concept.js"></script>
+<script src="/insights.js"></script>
 </body>
 </html>

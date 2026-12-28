@@ -5,12 +5,14 @@
   // month: แสดงแถบเดือน เพราะตัวเลขในหน้านั้นเปลี่ยนตามเดือนที่เลือก
   const PAGES = {
     home: { note: 'งานของเดือนนี้ เรียงตามลำดับที่ต้องทำ', month: true },
+    brands: { note: 'ข้อมูล โลโก้ และสีของแบรนด์ที่กำลังทำงาน' },
     connect: { note: 'ดึงโพสต์จาก Facebook หรือเปิดไฟล์ที่สำรองไว้' },
     select: { note: 'เฉพาะโพสต์ที่เลือกจะถูกนับในรายงานของเดือน', month: true },
     dashboard: { note: 'ตัวเลขหลักและไฮไลต์จากโพสต์ที่เลือก', month: true },
     ranking: { note: 'โพสต์ที่ทำได้ดีที่สุด และความเปลี่ยนแปลงจากเดือนที่เทียบ', month: true },
     platform: { note: 'สัดส่วนยอดวิวของแต่ละช่องทาง', month: true },
     yearly: { note: 'แนวโน้มทั้งปีจากทุกโพสต์ ไม่ขึ้นกับการเลือกโพสต์' },
+    calendar: { note: 'งานทั้งหมดของแบรนด์นี้ พร้อมสถานะตั้งแต่วางแผนจนโพสต์' },
     storyboard: { note: 'เปิดไฟล์แผนงาน หรือเริ่มจากโจทย์ แล้วให้ AI ช่วยคิดไอเดียและเขียนบทเป็นฉาก' },
     mockup: { note: 'ออกแบบภาพโพสต์จากข้อมูลงาน แล้วส่งต่อไป Canva หรือดาวน์โหลด' },
     template: { note: 'ภาพโฆษณา 1080×1080 ที่ข้อความสะกดตรงตามที่พิมพ์' },
@@ -49,8 +51,10 @@
     el('pageTitle').textContent = links.find((a) => a.dataset.page === name).textContent.trim();
     el('pageNote').textContent = PAGES[name].note;
     el('monthBar').hidden = !PAGES[name].month;
+    if (name === 'home') renderHome(computeSummary());
     if (name === 'yearly') renderYearlyTab();
     else if (PAGES[name].month || name === 'client') renderMonthlyTabs();
+    if (name === 'calendar') window.renderCalendar();
     onShow[name]?.();
     window.scrollTo(0, 0);
   }
@@ -111,10 +115,12 @@
     const written = TX_KEYS.filter((k) => (texts[k] || '').trim()).length;
     const name = monthName(state.activeMonth);
     const change = s.metrics.views.trend === 'flat' ? '' : ` ${s.metrics.views.text} จาก${monthName(state.compareMonth)}`;
+    const d = new Date();
+    const plan = window.Calendar.counts(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
     const steps = [
       ['นำข้อมูลเข้า', state.demoMode ? 'ตอนนี้เป็นข้อมูลตัวอย่าง เชื่อมเพจหรือเปิดไฟล์สำรองเพื่อใช้ข้อมูลจริง' : `มี ${fmtNum(state.posts.length)} โพสต์ จาก ${months} เดือน`, [['connect', 'นำข้อมูลเข้า']]],
       [`ดูผลของ${name}`, `เลือกไว้ ${s.curr.posts} จาก ${pool} โพสต์ ยอดวิวรวม ${fmtNum(s.curr.views)}${change}`, [['dashboard', 'ดูสรุปเดือน'], ['select', 'เลือกโพสต์']]],
-      ['สร้างคอนเทนต์ชุดถัดไป', 'เริ่มจากไฟล์แผนงานหรือโจทย์ใหม่ แล้วทำบท ภาพ Mockup หรือภาพจากเทมเพลต', [['storyboard', 'วางแผนและเขียนบท'], ['mockup', 'ทำ Mockup'], ['template', 'ใช้เทมเพลตภาพ']]],
+      ['สร้างคอนเทนต์ชุดถัดไป', plan.total ? `ปฏิทินเดือน${MONTHS_FULL[d.getMonth()]}มี ${plan.total} งาน รอตรวจ ${plan.review} งาน` : 'เริ่มจากไฟล์แผนงานหรือโจทย์ใหม่ แล้วเก็บงานลงปฏิทิน', [['calendar', 'เปิดปฏิทิน'], ['storyboard', 'วางแผนและเขียนบท'], ['mockup', 'ทำ Mockup']]],
       ['ส่งรายงานลูกค้า', `บทวิเคราะห์${state.clientMonth ? `ของ${monthName(state.clientMonth)} ` : ''}เขียนแล้ว ${written} จาก ${TX_KEYS.length} หัวข้อ`, [['client', 'เปิดรายงานลูกค้า'], ['export', 'ทำสไลด์']]]
     ];
     el('homeSteps').innerHTML = steps.map(([title, text, actions]) => `<li><div><h2>${esc(title)}</h2><p>${esc(text)}</p></div><div class="step-actions">${actions.map(([page, label], i) => `<a href="#${page}" class="${i ? 'btn-line' : 'btn-main'}">${label}</a>`).join('')}</div></li>`).join('');
