@@ -64,8 +64,10 @@ window.createMockup = (onPage) => {
     </section>
     <section class="card p-5 mk-out">
         <h2 class="panel-title">นำไปใช้</h2>
-        <div class="step-actions mk-left"><button type="button" class="btn-main" data-claude-auto>ให้ Claude สร้างใน Canva</button><button type="button" class="btn-line" data-pptx>PPTX แก้ได้ทุกชิ้น</button><button type="button" class="btn-line" data-download>PNG</button><button type="button" class="btn-line" data-pdf>PDF</button><button type="button" class="btn-line" data-cal>เพิ่มลงปฏิทิน</button></div>
+        <div class="step-actions mk-left"><button type="button" class="btn-main" data-canva-send hidden>ส่งเข้า Canva</button><button type="button" class="btn-main" data-claude-auto>ให้ Claude สร้างใน Canva</button><button type="button" class="btn-line" data-pptx>PPTX แก้ได้ทุกชิ้น</button><button type="button" class="btn-line" data-download>PNG</button><button type="button" class="btn-line" data-pdf>PDF</button><button type="button" class="btn-line" data-cal>เพิ่มลงปฏิทิน</button></div>
         <p class="panel-note">ไฟล์ PPTX นำเข้า Canva ได้ที่ปุ่มอัปโหลดของ Canva ข้อความและภาพจะแยกชิ้นให้แก้ต่อ</p>
+        <p data-canva-out hidden><a class="btn-line" target="_blank" rel="noopener">เปิดงานที่ส่งเข้า Canva</a></p>
+        <div data-canva-link></div>
         <details data-canva-box><summary>คำสั่งสำหรับ Claude และลิงก์ Canva</summary>
           ${input('claudeExtra', 'บอก Claude เพิ่ม', 'เช่น เอาปุ่มออก ขยายตัวเลข')}
           <label class="tool-label">คำสั่งที่จะส่ง<textarea class="field" readonly rows="8" data-claude-preview></textarea></label>
@@ -76,7 +78,7 @@ window.createMockup = (onPage) => {
         </details>
         <details data-fb-box><summary>ดูตัวอย่างในฟีด Facebook</summary><div class="mk-fb"><div class="mk-fb-top"><i data-fb-avatar></i><span><b data-fb-name></b><small>เมื่อสักครู่</small></span></div><p data-fb-cap></p><img data-fb-img alt=""></div></details>
     </section>`;
-  if (onPage) window.mountTool('mockup', box, () => drawUsed());
+  if (onPage) window.mountTool('mockup', box, () => { drawUsed(); window.Canva.check().catch(() => {}); });
 
   const $ = (q) => box.querySelector(q);
   const el = (n) => $(`[data-f="${n}"]`);
@@ -221,16 +223,10 @@ window.createMockup = (onPage) => {
   const bestLeft = () => { const b = readJson(BEST_KEY, {}); return BEST_DAY - (b.day === new Date().toISOString().slice(0, 10) ? b.n : 0); };
   const useBest = () => { const n = bestLeft(); if (n <= 0) return false; writeJson(BEST_KEY, { day: new Date().toISOString().slice(0, 10), n: BEST_DAY - n + 1 }); return true; };
   async function makeImage(prompt, inputs = [], best = false) {
-    const { session } = (await window.sb.auth.getSession()).data;
-    if (!session) throw new Error('กรุณาเข้าสู่ระบบก่อน');
     const small = inputs.slice(0, 4).map((im) => { const k = Math.min(1, 511 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.floor(im.width * k)); c.height = Math.max(1, Math.floor(im.height * k)); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.88).split(',')[1]; });
-    const send = () => fetch('/api/image', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ prompt, aspect_ratio: f('ratio'), refs: small, best: best && useBest() }) });
-    let r = await send();
-    for (const wait of [2500, 6000]) { if (r.status !== 429 && r.status !== 503) break; await new Promise((ok) => setTimeout(ok, wait)); r = await send(); }
-    const out = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(out.error || `สร้างภาพไม่สำเร็จ (${r.status})`);
+    const image = await window.Canva.picture({ prompt, ratio: f('ratio'), refs: small, best: () => best && useBest(), needRefs: small.length > 0 });
     usage(0, 1);
-    return loadImg(out.image);
+    return loadImg(image);
   }
   // ตัวหนังสือไทยหรือข้อความในเครื่องหมายคำพูดใน prompt ทำให้โมเดลวาดตัวหนังสือเพี้ยนลงในภาพ
   const sceneOnly = (s) => String(s || '').replace(/["“”][^"“”]*["“”]/g, '').replace(/[\u0E00-\u0E7F]+/g, '').replace(/\s+/g, ' ').trim();
@@ -629,6 +625,24 @@ window.createMockup = (onPage) => {
   const ready = () => { if (cur()) return true; say('ออกแบบก่อนแล้วจึงบันทึกไฟล์'); return false; };
   $('[data-download]').onclick = () => { if (!ready()) return; const a = document.createElement('a'); a.href = canvas.toDataURL('image/png'); a.download = fileName('png'); a.click(); window.Taste.used(cur()); };
   $('[data-pptx]').onclick = () => { if (ready()) window.Taste.used(cur()); else return; C.pptx([items], f('ratio'), fileName('pptx')).catch((e) => say(e.message)); };
+  if (onPage) {
+    window.Canva.mount($('[data-canva-link]'), say);
+    window.addEventListener('canvastate', () => { const on = window.Canva.on; $('[data-canva-send]').hidden = !on; $('[data-claude-auto]').className = on ? 'btn-line' : 'btn-main'; });
+  }
+  $('[data-canva-send]').onclick = async (e) => {
+    if (!ready()) return;
+    const v = cur(), ratio = f('ratio'), title = f('product') || v.copy.head;
+    e.target.disabled = true; $('[data-canva-out]').hidden = true;
+    say('กำลังส่งเข้า Canva');
+    try {
+      const [url] = await window.Canva.send([items], title, (pages) => C.pptx(pages, ratio));
+      window.Taste.used(v);
+      $('[data-canva-out] a').href = url; $('[data-canva-out]').hidden = false;
+      say('ส่งเข้า Canva แล้ว ข้อความและภาพแยกชิ้นให้แก้ต่อได้');
+      if (v === cur()) { el('canvaUrl').value = url; writeJson(window.brandKey(CANVA_KEY), { ...readJson(window.brandKey(CANVA_KEY), {}), [canvaKey()]: url }); syncCanva(); }
+    } catch (err) { say(err.message); }
+    e.target.disabled = false;
+  };
   $('[data-pdf]').onclick = () => {
     if (!ready()) return;
     const w = window.open('', '_blank');
@@ -660,9 +674,9 @@ window.createMockup = (onPage) => {
       `\nข้อความบนภาพ (สะกดตามนี้ทุกตัว ห้ามเพิ่มตัวเลขหรือเงื่อนไข)`,
       copy.head ? `- พาดหัว: ${copy.head}` : '', copy.sub ? `- คำโปรย: ${copy.sub}` : '', copy.points.trim() ? `- จุดเด่น: ${copy.points.trim().split('\n').join(' / ')}` : '', copy.number ? `- ตัวเลขเด่น: ${copy.number}` : '', copy.cta ? `- ปุ่ม: ${copy.cta}` : '- ไม่ต้องมีปุ่ม',
       `\nโจทย์`, !v && f('content') ? f('content') : '', brief?.insight ? `- ${brief.insight}` : '', f('goal') ? `- เป้าหมาย: ${f('goal')}` : '', f('customer') ? `- กลุ่มลูกค้า: ${f('customer')}` : '',
-      v ? `\nแนวที่เลือกไว้: ${v.style_name}\n- แนวภาพ: ${v.medium}\n- การจัดวาง: ${C.LAYOUTS[v.layout]}\n- สี: พื้น ${v.colors[0]} เน้น ${v.colors[1]} ตัวอักษร ${v.colors[2]}\n- ฟอนต์: ${v.font.startsWith('UserFont_') ? 'ฟอนต์ไทยที่ใกล้เคียงกับแบรนด์' : v.font}\n- ภาพหลัก: ${v.image_prompt}` : (f('concept') ? `\nแนวภาพ: ${f('concept')}` : ''),
+      v ? `\nแนวที่เลือกไว้: ${v.style_name}\n- แนวภาพ: ${v.medium}\n- การจัดวาง: ${C.LAYOUTS[v.layout]}\n- สี: พื้น ${v.colors[0]} เน้น ${v.colors[1]} ตัวอักษร ${v.colors[2]}\n- ฟอนต์: ${v.font.startsWith('UserFont_') ? 'ฟอนต์ไทยที่ใกล้เคียงกับแบรนด์' : v.font}\n- ภาพหลัก: สร้างด้วยตัวสร้างภาพของ Canva เป็นฉากโฆษณาเต็มใบตามนี้ ${sceneBrief(v)}` : (f('concept') ? `\nแนวภาพ: ${f('concept')}` : ''),
       refLook ? `\nสิ่งที่หยิบจากภาพอ้างอิง: ${refLook}` : '', links.length ? `ลิงก์ภาพอ้างอิง (ดูอารมณ์และการจัดวาง ห้ามลอกงานหรือโลโก้)\n${links.map((r) => `- ${r.url}`).join('\n')}` : '',
-      `\nภาพที่สร้างต้องไม่มีตัวหนังสือฝังอยู่ และวางข้อความเป็นชิ้นแยกที่แก้ได้`, extra ? `เพิ่มเติม: ${extra}` : ''
+      `\nวิธีทำให้ดูเป็นงานโฆษณา\n- ภาพหลักเต็มพื้นที่ ไม่มีตัวหนังสือฝังอยู่ และเว้นที่โล่งไว้ให้พาดหัว\n- พาดหัวใหญ่จนอ่านออกบนมือถือ แยกเป็นสองบรรทัดต่างสี และซ้อนตัวหนังสือสีเข้มเยื้องไว้ข้างหลังให้ดูหนา\n- ข้อความทุกชิ้นแก้ได้ ไม่ทับตัวเอกของภาพ และอยู่ห่างขอบ\n- ใส่คำว่า "${window.Creator.LABEL}" ตัวเล็กที่มุมภาพ\n- ดูภาพตัวอย่างหลังจัดเสร็จ ถ้าอ่านยากหรือทับกันให้แก้ก่อนส่ง`, extra ? `เพิ่มเติม: ${extra}` : ''
     ].filter(Boolean).join('\n');
   }
   const copyText = async (txt, done) => { try { await navigator.clipboard.writeText(txt); say(done); } catch { window.prompt('คัดลอกข้อความนี้', txt); } };

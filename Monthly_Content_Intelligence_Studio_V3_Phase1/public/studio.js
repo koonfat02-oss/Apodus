@@ -431,20 +431,12 @@ window.createStoryboard = (onPage) => {
   // สร้างภาพทีละฉาก ฉากแรกที่ได้จะเป็นต้นแบบให้ฉากอื่น ตัวละครและโทนจึงต่อเนื่อง
   async function shootScene(i) {
     const s = scenes[i];
-    const session = window.sb && (await window.sb.auth.getSession()).data.session;
-    if (!session) throw new Error('กรุณาเข้าสู่ระบบก่อน');
     const first = images.findIndex((x, n) => x && n !== Number(i));
     const model = first >= 0 ? (await shrink(bases[first] || images[first])).split(',')[1] : '';
-    const send = () => fetch('/api/image', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-      body: JSON.stringify({ aspect_ratio: input.ratio || '9:16', refs: model ? [model] : [], prompt: `${s.image_prompt || s.action}. ${look ? `Shared look: ${look}. ` : ''}${model ? 'Keep the same main character, clothing, color grade and visual style as the attached frame, but show this new moment with its own camera angle. ' : ''}Single film still, no text, no letters, no logo, no split panels.` })
+    return window.Canva.picture({
+      ratio: input.ratio || '9:16', refs: model ? [model] : [],
+      prompt: `${s.image_prompt || s.action}. ${look ? `Shared look: ${look}. ` : ''}${model ? 'Keep the same main character, clothing, color grade and visual style as the attached frame, but show this new moment with its own camera angle. ' : ''}Single film still, no text, no letters, no logo, no split panels.`
     });
-    let r = await send();
-    for (const wait of [2500, 6000]) { if (r.status !== 429 && r.status !== 503) break; await new Promise((ok) => setTimeout(ok, wait)); r = await send(); }
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(data.error || `สร้างภาพไม่สำเร็จ (${r.status})`);
-    return data.image;
   }
   // คืนข้อความสรุป และหยุดเองถ้าผู้ใช้เริ่มบทใหม่ระหว่างทาง
   async function shootAll() {

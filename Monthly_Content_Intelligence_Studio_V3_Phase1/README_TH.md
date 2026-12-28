@@ -99,6 +99,7 @@
 | `GEMINI_MODEL`, `AI_MODEL` | Backend: เลือกรุ่น AI (ไม่บังคับ) | ไม่จำเป็น |
 | `CF_ACCOUNT_ID`, `CF_API_TOKEN` | Backend: สร้างภาพ | **ห้าม** |
 | `CLOUDFLARE_IMAGE_MODEL` | Backend: เลือกรุ่นสร้างภาพ (ไม่บังคับ) | ไม่จำเป็น |
+| `CANVA_CLIENT_ID`, `CANVA_CLIENT_SECRET` | Backend: ให้ Canva สร้างภาพและรับงานจากเว็บ ไม่บังคับ สร้างที่ canva.com/developers/apps เปิดสิทธิ์ `asset:write` กับ `design:content:write` และใส่ Redirect URL เป็น `https://โดเมนของเว็บ/api/canva` | **ห้าม** |
 | `SERPAPI_API_KEY` | Backend: ค้นภาพอ้างอิงจาก Google Images ถ้าไม่มีหรือโควตาหมด หน้าเว็บจะค้นจาก Openverse ซึ่งไม่ต้องใช้คีย์ แต่จำกัดประมาณ 10 ครั้งต่อวัน | **ห้าม** |
 | `SERPER_API_KEY`, `UNSPLASH_ACCESS_KEY`, `PIXABAY_API_KEY`, `PINTEREST_ACCESS_TOKEN` | Backend: แหล่งค้นภาพเสริม ไม่บังคับ | **ห้าม** |
 | `SUPABASE_SERVICE_ROLE_KEY` | Backend เท่านั้น | **ห้าม** |

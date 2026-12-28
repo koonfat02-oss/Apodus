@@ -333,3 +333,5 @@ dialog::backdrop { background: rgba(22, 36, 74, .5); }
 .ap-goods button { padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
 .ap-goods button:hover img { border-color: #b42318; }
 .ap-goods img { width: 52px; height: 52px; padding: 4px; }
+.cv-steps { margin: 8px 0 0 20px; list-style: decimal; display: grid; gap: 6px; }
+.cv-steps code { overflow-wrap: anywhere; }

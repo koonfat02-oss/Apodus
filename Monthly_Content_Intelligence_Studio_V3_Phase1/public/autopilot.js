@@ -27,7 +27,7 @@
   const saveHead = () => persist({ id: `${brandId}:head`, brand: brandId, file: run.file, issues: run.issues, opts: run.opts, brands: run.brands, total: run.items.length, go: run.go, saved: run.saved });
   const saveItem = (it) => persist({
     id: `${brandId}:${it.n}`, brand: brandId, n: it.n, c: it.c, still: it.still, mode: it.mode, concepts: it.concepts, status: it.status === 'doing' ? 'wait' : it.status, text: it.text,
-    out: it.out?.kind === 'image' ? { ...it.out, variations: it.out.variations.map((v) => ({ ...v, busy: false, photo: v.photo?.src || null })) } : it.out
+    canva: it.canva, out: it.out?.kind === 'image' ? { ...it.out, variations: it.out.variations.map((v) => ({ ...v, busy: false, photo: v.photo?.src || null })) } : it.out
   });
   async function restore() {
     const list = await store('readonly', (s) => s.index('brand').getAll(brandId));
@@ -45,7 +45,7 @@
       <label class="tool-label">ขนาดภาพนิ่ง<select class="field" data-o="ratio"><option value="4:5">ฟีดแนวตั้ง 4:5</option><option value="1:1">จัตุรัส 1:1</option><option value="9:16">สตอรี่ 9:16</option><option value="16:9">แนวนอน 16:9</option></select></label>
       <label class="tool-label">ภาพนิ่งงานละ<select class="field" data-o="count"><option value="1">1 แบบ</option><option value="2">2 แบบ</option><option value="3" selected>3 แบบ</option><option value="4">4 แบบ</option></select></label>
       <label class="tool-label">ความยาวคลิป<select class="field" data-o="duration"><option value="15">15 วินาที</option><option value="30" selected>30 วินาที</option><option value="60">60 วินาที</option></select></label></div>
-      <div class="mk-checks" style="margin-top:10px"><label><input type="checkbox" data-o="start" checked> เริ่มทำทุกงานเองหลังอ่านไฟล์</label><label><input type="checkbox" data-o="save" checked> ดาวน์โหลดผลให้เองเมื่อเสร็จทุกงาน</label><label><input type="checkbox" data-o="review" checked> ให้ AI ตรวจและแก้ภาพก่อนส่ง</label><label><input type="checkbox" data-o="lock" checked> หาสีของแบรนด์แล้วใช้กับทุกงาน</label><label><input type="checkbox" data-o="board"> ใช้ ref ที่เลือกไว้ในคลังกับทุกงาน แทนการค้นใหม่</label><label><input type="checkbox" data-o="label" checked> ใส่ป้าย "${window.Creator.LABEL}" บนภาพ</label></div></details>
+      <div class="mk-checks" style="margin-top:10px"><label><input type="checkbox" data-o="start" checked> เริ่มทำทุกงานเองหลังอ่านไฟล์</label><label><input type="checkbox" data-o="save" checked> ดาวน์โหลดผลให้เองเมื่อเสร็จทุกงาน</label><label><input type="checkbox" data-o="canva" checked> ส่งงานที่เสร็จเข้า Canva ให้เอง (เมื่อเชื่อม Canva แล้ว)</label><label><input type="checkbox" data-o="review" checked> ให้ AI ตรวจและแก้ภาพก่อนส่ง</label><label><input type="checkbox" data-o="lock" checked> หาสีของแบรนด์แล้วใช้กับทุกงาน</label><label><input type="checkbox" data-o="board"> ใช้ ref ที่เลือกไว้ในคลังกับทุกงาน แทนการค้นใหม่</label><label><input type="checkbox" data-o="label" checked> ใส่ป้าย "${window.Creator.LABEL}" บนภาพ</label></div></details><div data-canva-link></div>
     <p role="status" data-say class="rf-say"></p>
     <div data-run hidden><div class="rf-head"><h2 class="panel-title" data-title></h2><div class="rf-row"><button type="button" class="btn-line" data-stop>หยุดหลังงานนี้</button><button type="button" class="btn-main" data-go>ทำต่อ</button><button type="button" class="btn-main" data-zip>ดาวน์โหลดทั้งหมด</button></div></div>
       <div class="ap-bar"><i data-bar></i></div><details data-issues hidden><summary></summary><ul></ul></details><div class="ap-themes" data-themes></div><div class="ap-list" data-list></div></div>`;
@@ -63,7 +63,7 @@
     const half = it.out && it.status === 'error';
     return (it.still
       ? b('auto', half ? 'ทำภาพที่ขาดต่อ' : it.out ? 'สร้างภาพใหม่' : 'สร้างภาพอัตโนมัติ', !it.out || half) + b('concepts', it.concepts ? 'คิดคอนเซ็ปต์ใหม่' : 'ให้ AI คิดคอนเซ็ปต์') + b('open', 'เปิดใน Mockup')
-      : b('auto', half ? 'ทำภาพที่ขาดต่อ' : it.out ? 'เขียนบทและสร้างภาพใหม่' : 'เขียนบทและสร้างภาพ', !it.out || half) + (it.out ? b('open', 'เปิดใน Storyboard') : '')) + (it.out ? b('pptx', 'PPTX') : '');
+      : b('auto', half ? 'ทำภาพที่ขาดต่อ' : it.out ? 'เขียนบทและสร้างภาพใหม่' : 'เขียนบทและสร้างภาพ', !it.out || half) + (it.out ? b('open', 'เปิดใน Storyboard') : '')) + (it.out ? b('pptx', 'PPTX') + (window.Canva.on ? b('canva', it.canva ? 'ส่งเข้า Canva อีกครั้ง' : 'ส่งเข้า Canva') : '') : '');
   }
   const Kit = window.CreatorKit;
   const facts = (c) => [c.title, c.need, c.project, c.date, c.objective, brandOf(c)].join('\n');
@@ -74,7 +74,7 @@
     el.innerHTML = `<div class="rf-row" style="justify-content:space-between"><h3>${it.n + 1}. ${esc(it.c.title)}</h3><span class="ap-tag">${esc([it.c.date, it.c.format].filter((x) => x && x !== '-').join(' '))}</span></div>
       <p class="panel-note">${esc(it.c.need)}</p>${about ? `<p>${esc(about)}</p>` : ''}
       <div class="rf-row">${buttons(it)}</div>
-      <p data-text role="status">${esc(it.text)}</p>
+      <p data-text role="status">${esc(it.text)}</p>${it.canva ? `<div class="rf-row">${it.canva.map((u, i) => `<a class="btn-line" href="${esc(u)}" target="_blank" rel="noopener">เปิดใน Canva${it.canva.length > 1 ? ` ${i + 1}` : ''}</a>`).join('')}</div>` : ''}
       ${it.concepts ? `<ol class="ap-ideas">${it.concepts.map((k) => `<li><b>${esc(k.name)}</b> ${esc(k.idea)}</li>`).join('')}</ol>` : ''}
       ${o?.kind === 'image' ? `${o.refs.length ? `<div class="mk-used" style="margin:0"><span>ref ที่ใช้</span>${o.refs.map((r) => `<a ${r.url ? `href="${esc(r.url)}" target="_blank" rel="noopener"` : ''} title="${esc(r.why || r.by)}"><img src="${r.data}" alt="${esc(r.why || r.by || 'ภาพอ้างอิง')}"></a>`).join('')}</div>` : ''}<div class="ap-out">${o.variations.map((v, i) => `<div data-v="${i}"><button type="button" data-act="open" data-i="${i}"><canvas></canvas>${esc(v.style_name)}</button>${v.verdict ? `<p class="panel-note">ยังไม่ผ่านการตรวจ: ${esc(v.verdict)}</p>` : ''}${v.photo ? window.Taste.row(v) : ''}</div>`).join('')}</div>` : ''}
       ${o?.kind === 'video' ? `<div class="ap-film">${o.scenes.map((s, i) => (o.images[i] ? `<img src="${o.images[i]}" alt="ฉากที่ ${i + 1}: ${esc(s.visual)}">` : '<span></span>')).join('')}</div>` : ''}
@@ -147,6 +147,8 @@
         bad = short ? bad + 1 : 0; if (short) why = out.note;
         const cal = window.Calendar.get(it.c.calId);
         if (!short && cal && ['planned', 'in_progress'].includes(cal.status)) window.Calendar.update(cal.id, { status: 'review' });
+        it.canva = null;
+        if (!short && run.opts.canva !== false && await window.Canva.ready()) await toCanva(it, tell).catch((e) => { it.text = `งานเสร็จแล้ว แต่ส่งเข้า Canva ไม่ได้: ${e.message}`; });
       } catch (e) { it.out = old; it.status = old && !half && it.still ? 'done' : 'error'; it.text = `ยังทำไม่สำเร็จ: ${e.message}`; bad++; why = e.message; } // ของเดิมที่ทำไว้ไม่หาย
       await saveItem(it); await paint(it); drawHead();
       if (bad >= 2) break; // ล้มเหลวติดกัน มักเป็นโควตาหมด ไม่ฝืนทำต่อให้เสียโควตาส่วนอื่น
@@ -236,7 +238,7 @@
       run = {
         file: file.name, issues: plan.issues,
         brands: [...new Set(plan.contents.map(brandOf))].filter((n) => n !== 'แบรนด์ของฉัน').map((name) => ({ name, query: plan.brands.find((b) => brandOf({ brand: b.name }) === name)?.logo_query || '', about: plan.contents.filter((c) => brandOf(c) === name).slice(0, 4).map((c) => `${c.title}: ${c.need}`).join('\n'), note: '' })),
-        opts: { ratio: opt('ratio'), count: Number(opt('count')), duration: opt('duration'), lock: opt('lock'), board: opt('board'), label: opt('label'), review: opt('review'), save: opt('save') },
+        opts: { ratio: opt('ratio'), count: Number(opt('count')), duration: opt('duration'), lock: opt('lock'), board: opt('board'), label: opt('label'), review: opt('review'), save: opt('save'), canva: opt('canva') },
         go: opt('start'), saved: false,
         items: plan.contents.map((c, n) => ({ n, still: isStill(c.format), mode: 'auto', concepts: null, status: 'wait', text: '', out: null, c: { ...c, calId: all.find((x) => x.title === String(c.title).trim() && x.date === dateOf(c))?.id || '' } }))
       };
@@ -253,6 +255,14 @@
 
   const safe = (t) => String(t).replace(/[^\p{L}\p{M}\p{N}]+/gu, '_').slice(0, 50);
   const toPptx = async (o) => (o.kind === 'image' ? window.Compose.pptx(await window.Mockup.pages(o), o.fields.ratio) : (workers ||= { still: window.createMockup(false), video: window.createStoryboard(false) }).video.file(o));
+  async function toCanva(it, tell) {
+    const o = it.out, note = it.text;
+    tell('กำลังส่งเข้า Canva');
+    it.canva = o.kind === 'image'
+      ? await window.Canva.send(await window.Mockup.pages(o), it.c.title, (pages) => window.Compose.pptx(pages, o.fields.ratio))
+      : await window.Canva.send([o], it.c.title, () => toPptx(o));
+    it.text = note;
+  }
   const give = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); };
   async function zip() {
     if (!window.JSZip) await new Promise((ok, fail) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'; s.onload = ok; s.onerror = () => fail(new Error('โหลดตัวรวมไฟล์ไม่ได้')); document.head.append(s); });
@@ -307,6 +317,12 @@
     const it = run.items[b.closest('[data-n]').dataset.n];
     if (b.dataset.act === 'auto' || b.dataset.act === 'concepts') { it.mode = b.dataset.act; it.anew = b.dataset.act === 'concepts'; return work([it], true); }
     if (b.dataset.act === 'pptx') { try { give(await toPptx(it.out), `${safe(it.c.title)}.pptx`); } catch (err) { say(err.message); } return; }
+    if (b.dataset.act === 'canva') {
+      b.disabled = true;
+      const old = it.text;
+      try { await toCanva(it, (t) => { b.textContent = t; }); it.text = old; await saveItem(it); } catch (err) { it.text = old; say(err.message); }
+      return paint(it);
+    }
     if (!it.out) return window.openMockup(whole(it));
     opened.add(it);
     if (it.still) window.Mockup.open(it.out, b.dataset.i ? Number(b.dataset.i) : undefined); else window.Storyboard.open(it.out);
@@ -321,7 +337,11 @@
 
   const restored = restore().catch(() => {});
   restored.then(resume).catch(() => {});
+  window.Canva.mount($('[data-canva-link]'), say);
+  let linked = false;
+  window.addEventListener('canvastate', () => { if (linked === window.Canva.on) return; linked = window.Canva.on; run?.items.forEach((it) => { if (it.out && it.status !== 'doing') paint(it); }); });
   window.mountTool('auto', box, () => restored.then(() => {
+    window.Canva.check().catch(() => {});
     // งานที่เปิดไปแก้ในหน้าอื่น เก็บฉบับล่าสุดเมื่อกลับมา
     opened.forEach((it) => { if (it.out) saveItem(it); });
     if (running) drawHead(); else drawAll();
