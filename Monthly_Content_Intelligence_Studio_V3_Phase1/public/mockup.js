@@ -163,6 +163,7 @@ window.createMockup = (onPage) => {
     if (!typed.has('benefits')) el('benefits').value = (d.points || []).join('\n');
     if (!f('product')) { el('product').value = d.headline; calLabel(); }
     brief = d; briefOf = content;
+    if (d.faq) await polish([[d, 'caption'], ...d.faq.flatMap((x) => [[x, 'q', true], [x, 'a', true]]), ...['headline', 'sub', 'price', 'cta', 'benefits'].filter((n) => !typed.has(n)).map((n) => [el(n), 'value', n !== 'headline'])]);
   }
 
   async function findRefs({ board = true, words = 2 } = {}) {
@@ -292,8 +293,10 @@ window.createMockup = (onPage) => {
   const Kit = window.CreatorKit;
   const source = () => [f('content'), f('need'), f('campaignInternal'), brandName(), ...['product', 'headline', 'sub', 'price', 'benefits', 'cta'].filter((n) => typed.has(n)).map(f)].join('\n');
   function drawPlan() {
-    $('[data-plan]').innerHTML = brief ? `${Kit.tags(brief)}${Kit.block('แคปชันพร้อมโพสต์', brief.caption)}${Kit.block('คำถามที่ลูกค้าน่าจะถาม', Kit.faqText(brief.faq))}${Kit.works(works)}` : '';
+    $('[data-plan]').innerHTML = brief ? `${Kit.block('แคปชันพร้อมโพสต์', brief.caption)}${Kit.block('คำถามที่ลูกค้าน่าจะถาม', Kit.faqText(brief.faq))}` : '';
   }
+  // แก้ข้อความที่ตรวจไม่ผ่านให้เอง ช่องที่ผู้ใช้พิมพ์จะไม่ถูกแตะ
+  const polish = (fields) => Kit.fix(fields, source(), brandName());
   const drawCheck = () => { const v = cur(); $('[data-check]').innerHTML = v && brief ? Kit.checks(Kit.review({ kind: 'image', brief, variations: [v] }, source())) : ''; };
   $('[data-ai-label]').onchange = (e) => { variations.forEach((v) => { if ('ai' in v) v.ai = e.target.checked; }); if (variations.length) { drawGrid(); refresh(); } };
 
@@ -321,19 +324,25 @@ window.createMockup = (onPage) => {
         copy: { head: typed.has('headline') && f('headline') ? f('headline') : v.headline || f('headline') || f('product'), sub: typed.has('sub') ? f('sub') : v.sub, points: el('benefits').value, number: f('price'), cta: f('cta'), brand: brandName() }
       };
     });
+    await polish(variations.flatMap((v) => [...(typed.has('headline') ? [] : [[v.copy, 'head']]), ...(typed.has('sub') ? [] : [[v.copy, 'sub', true]])]));
     variations.forEach((v) => { v.made = v.colors.join(); });
     sel = 0;
     await getReady(variations);
     drawGrid(); refresh();
     writeJson(window.brandKey(HISTORY_KEY), [...readJson(window.brandKey(HISTORY_KEY), []), ...variations.map(({ style_name, layout, medium }) => ({ style_name, layout, medium }))].slice(-5));
-    const queue = [...variations];
-    let done = 0;
+    await shootAll();
+  }
+  // สร้างเฉพาะแบบที่ยังไม่มีภาพ
+  async function shootAll() {
+    const queue = variations.filter((v) => !v.photo);
+    let done = variations.length - queue.length;
     const tell = () => say(`กำลังสร้างภาพ ${done} จาก ${variations.length}`);
     tell();
     const batch = variations;
     await Promise.all([1, 2].map(async () => {
       while (queue.length) {
         const v = queue.shift();
+        v.busy = true; v.error = '';
         try { await shoot(v); } catch (e) { v.error = e.message; }
         v.busy = false; done++;
         if (batch !== variations) return;
@@ -590,10 +599,17 @@ window.createMockup = (onPage) => {
   // ---------- ให้โหมดอัตโนมัติเรียกใช้
   const FIELDS = ['content', 'ratio', 'varCount', 'concept', 'product', 'headline', 'sub', 'price', 'benefits', 'need', 'cta', 'displayBrand', 'customer', 'goal', 'extra', 'campaignInternal', 'canvaUrl'];
   const snapshot = () => ({ kind: 'image', fields: Object.fromEntries(FIELDS.map((n) => [n, el(n).value])), typed: [...typed], variations, sel, brief, briefOf, refs, refLook, works, linked, linkedDate, linkedFormat, theme, otherBrand });
+  function load(s) {
+    FIELDS.forEach((n) => { el(n).value = s.fields[n] || ''; });
+    typed.clear(); s.typed.forEach((n) => typed.add(n));
+    ({ variations, brief, briefOf, refs, refLook, works = [], linked, linkedDate, linkedFormat, theme = null, otherBrand = false } = s);
+    sel = s.sel;
+  }
   return {
-    async auto(c, { ratio, count, lock, board, extra = '', label = true }, tell) {
+    async auto(c, { ratio, count, lock, board, extra = '', label = true }, tell, half) {
       onSay = tell;
       await brandReady;
+      if (half) { load(half); await getReady(variations); await shootAll(); return { ...snapshot(), note: '' }; }
       fill(c);
       el('ratio').value = ratio; el('varCount').value = String(count); $('[data-lock]').checked = lock; $('[data-ai-label]').checked = label; el('extra').value = extra;
       say('กำลังวิเคราะห์เนื้อหาและกลุ่มลูกค้า');
@@ -606,9 +622,7 @@ window.createMockup = (onPage) => {
     },
     open(s, i = s.sel) {
       if (working) { window.goTo('mockup'); return say('กำลังออกแบบงานก่อนหน้าอยู่ รอให้เสร็จก่อน'); }
-      FIELDS.forEach((n) => { el(n).value = s.fields[n] || ''; });
-      typed.clear(); s.typed.forEach((n) => typed.add(n));
-      ({ variations, brief, briefOf, refs, refLook, works = [], linked, linkedDate, linkedFormat, theme = null, otherBrand = false } = s);
+      load(s);
       sel = i; s.sel = i;
       calLabel(); syncCanva();
       $('[data-brief]').hidden = false; $('[data-insight]').textContent = brief?.insight || '';

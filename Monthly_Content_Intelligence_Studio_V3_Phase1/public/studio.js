@@ -34,7 +34,7 @@ window.createStoryboard = (onPage) => {
   let onSay = null;
   const say = (t) => { $('[data-status]').textContent = t; onSay?.(t); };
   let input, scenes = [], idea, images = [];
-  let look = '', plan = {}, works = [], job = 0, tint = 'agency'; // สีเอกสาร: แดงของเอเจนซี่ หรือสีแบรนด์
+  let look = '', plan = {}, job = 0, tint = 'agency'; // สีเอกสาร: แดงของเอเจนซี่ หรือสีแบรนด์
   let product, bases = [], caption = '', logo, meta = { agency: 'JUST MAKE IT', date: '' };
 
   const GOALS = {
@@ -87,7 +87,7 @@ window.createStoryboard = (onPage) => {
       if (!parsed || typeof parsed.hook_score !== 'number') throw new Error('AI ตรวจผลไม่ครบ กรุณากดใหม่อีกครั้ง');
       return parsed;
     }
-    const key = { analysis: 'good', import: 'contents', storyboard: 'scenes', recommend: 'goal', mockup: 'headline', art_director: 'variations', brief: 'headline', read_refs: 'picks', concepts: 'concepts', brand_theme: 'found', check_image: 'text' }[body.step] || 'ideas';
+    const key = { analysis: 'good', import: 'contents', storyboard: 'scenes', recommend: 'goal', mockup: 'headline', art_director: 'variations', brief: 'headline', read_refs: 'picks', concepts: 'concepts', brand_theme: 'found', check_image: 'text', repair: 'texts' }[body.step] || 'ideas';
     if (!parsed?.[key]?.length) throw new Error('AI ตอบไม่ครบ กรุณากดใหม่อีกครั้ง');
     return parsed;
   }
@@ -354,10 +354,14 @@ window.createStoryboard = (onPage) => {
   let source = null; // งานต้นทางของบทที่กำลังเขียน ใช้ตอนเก็บลงปฏิทิน
   async function script(next, about) {
     const refs = window.Refs.chosen().map((r) => r.data.split(',')[1]);
-    const found = window.CreatorKit.pick(`${next.topic} ${about}`, { video: true });
+    const found = kit.pick(`${next.topic} ${about}`, { video: true });
     const d = await ask({ ...next, step: 'storyboard', idea: about, look: next.look, refs, examples: found.map((w) => w.id) });
-    works = found;
-    plan = { hook_type: d.hook_type, story: d.story, faq: d.faq || [], about };
+    const p = { hook_type: d.hook_type, story: d.story, faq: d.faq || [], about };
+    if (kit.review({ kind: 'video', caption: d.caption, scenes: d.scenes, plan: p }, facts(next, p)).length) {
+      say('กำลังแก้ข้อความที่ตรวจไม่ผ่าน');
+      await kit.fix([[d, 'caption'], ...p.faq.flatMap((x) => [[x, 'q', true], [x, 'a', true]]), ...d.scenes.flatMap((s) => [[s, 'script'], [s, 'text', true]])], facts(next, p), next.brand);
+    }
+    plan = p;
     input = next;
     scenes = d.scenes;
     caption = d.caption || '';
@@ -460,13 +464,13 @@ window.createStoryboard = (onPage) => {
   }
 
   const kit = window.CreatorKit;
-  const sourceText = () => [input.topic, plan.about, input.brand, source?.need, source?.project].join('\n');
+  const facts = (i, p) => [i.topic, p.about, i.brand, source?.need, source?.project].join('\n');
   function draw() {
     const field = (i, k, n, rows = 2) => `<label>${n}<textarea rows="${rows}" data-i="${i}" data-k="${k}" class="field">${esc(scenes[i][k])}</textarea></label>`;
     $('[data-board]').innerHTML = `<h3>${esc(idea.title)}</h3>
       <div class="rf-row" style="margin-top:8px"><button type="button" data-gen-all class="btn-main">สร้างภาพทุกฉากที่ยังไม่มี</button><button type="button" data-pptx class="btn-line">บันทึก PPTX</button><button type="button" data-pdf class="btn-line">บันทึก PDF</button><button type="button" data-cal class="btn-line">${source?.calId ? 'ส่งบทเข้ารอตรวจ' : 'เพิ่มลงปฏิทิน'}</button><button type="button" data-audit-sb class="btn-line">ตรวจคำผิดและให้คะแนน Hook</button></div>
       <div data-audit-sb-out></div>
-      <div class="ck-kit">${kit.tags(plan)}${kit.checks(kit.review({ kind: 'video', caption, scenes, plan }, sourceText()))}${kit.block('คำถามที่ลูกค้าน่าจะถาม', kit.faqText(plan.faq))}${kit.works(works)}</div>
+      <div class="ck-kit">${kit.checks(kit.review({ kind: 'video', caption, scenes, plan }, facts(input, plan)))}${kit.block('คำถามที่ลูกค้าน่าจะถาม', kit.faqText(plan.faq))}</div>
       <div class="sb-board">${scenes.map((s, i) => `<fieldset class="card sb-scene">
         <legend>ฉากที่ ${i + 1} (${esc(s.seconds)} วินาที)</legend>
         <div class="sb-pic"><img data-view="${i}" alt="ภาพฉากที่ ${i + 1}" ${images[i] ? `src="${images[i]}"` : 'hidden'}><span ${images[i] ? 'hidden' : ''}>ยังไม่มีภาพ</span></div>
@@ -658,7 +662,7 @@ window.createStoryboard = (onPage) => {
   }
 
   // ---------- ให้โหมดอัตโนมัติเรียกใช้
-  const restore = (s) => { ({ input, scenes, images, bases, idea, caption, look, source, plan = {}, works = [] } = s); Object.assign(meta, s.meta); job++; draw(); };
+  const restore = (s) => { ({ input, scenes, images, bases, idea, caption, look, source, plan = {} } = s); Object.assign(meta, s.meta); job++; draw(); };
   return {
     readPlan,
     async auto(c, { duration }, tell, half) {
@@ -667,7 +671,7 @@ window.createStoryboard = (onPage) => {
       if (half) restore(half); // บทเสร็จแล้วแต่ภาพยังไม่ครบ ทำต่อเฉพาะภาพที่ขาด
       else { say('กำลังวิเคราะห์เรื่องและเขียนบท'); await writeScript(c); }
       const note = await shootAll();
-      return { kind: 'video', input, scenes, images, bases, idea, caption, look, source, plan, works, meta: { date: meta.date }, note: images.filter(Boolean).length < scenes.length ? note : '' };
+      return { kind: 'video', input, scenes, images, bases, idea, caption, look, source, plan, meta: { date: meta.date }, note: images.filter(Boolean).length < scenes.length ? note : '' };
     },
     open(s) { restore(s); $('[data-ideas]').innerHTML = ''; say(''); window.goTo('storyboard'); $('[data-board]').scrollIntoView(); },
     async file(s) { restore(s); return pptx(true); }
