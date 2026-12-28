@@ -70,12 +70,13 @@
     const on = pinned(), list = lib.refs.filter((r) => (!filter.role || r.roles?.includes(filter.role)) && (!filter.kind || r.kind === filter.kind) && (!filter.topic || r.topic === filter.topic)).sort((a, b) => on.includes(b.id) - on.includes(a.id));
     const shown = open ? list : list.slice(0, 12);
     shelf.innerHTML = `<div class="rf-head"><h2 class="panel-title">ตัวอย่างงานจริงที่คัดไว้ <span>${lib.refs.length} ชิ้น</span></h2></div>
-      <p class="panel-note">ระบบเลือกงานที่ใกล้โจทย์ให้เองทุกครั้งโดยไม่ใช้โควตาค้นภาพ ถ้าอยากกำหนดเอง กดใช้แนวนี้ได้ไม่เกิน ${MAX} ชิ้น AI หยิบเฉพาะโครงและอารมณ์ ไม่ลอกงาน</p>
+      <p class="panel-note">ระบบเลือกงานที่ใกล้โจทย์ให้เองทุกครั้งโดยไม่ใช้โควตาค้นภาพ ถ้าอยากกำหนดเอง กดใช้แนวนี้ได้ไม่เกิน ${MAX} ชิ้น AI หยิบเฉพาะโครงและอารมณ์ ไม่ลอกงาน บางชิ้นเป็นผลงานพอร์ตของนักออกแบบ ไม่ใช่แคมเปญทางการของแบรนด์</p>
       <div class="mk-opts ex-by">${select('topic', 'ธุรกิจ', TOPICS)}${select('kind', 'รูปแบบ', KIND)}${select('role', 'หน้าที่', Object.fromEntries(Object.entries(K.ROLES).map(([k, r]) => [k, r.name])))}</div>
       <p role="status" class="panel-note" data-ex-say>${on.length ? `ใช้แนวที่เลือกเอง ${on.length} ชิ้นกับทุกงานของแบรนด์นี้` : ''}</p>
-      <ul class="ex-list">${shown.map((r) => `<li class="${on.includes(r.id) ? 'on' : ''}"><div><a href="${web(r.url) ? esc(r.url) : '#refs'}" target="_blank" rel="noopener">${esc(r.title)}</a><span>${esc([r.by, KIND[r.kind], r.industry].filter(Boolean).join(', '))}</span></div><p>${esc(r.take)}</p><button type="button" class="btn-line" data-pin="${esc(r.id)}" aria-pressed="${on.includes(r.id)}">${on.includes(r.id) ? 'เลิกใช้' : 'ใช้แนวนี้'}</button></li>`).join('') || '<li><p>ไม่มีตัวอย่างตรงตัวกรองนี้</p></li>'}</ul>
+      <ul class="ex-list">${shown.map((r) => `<li class="${on.includes(r.id) ? 'on' : ''}"><a class="ex-pic" href="${web(r.url) ? esc(r.url) : '#refs'}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">${web(r.image) ? `<img src="${esc(r.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</a><div><a href="${web(r.url) ? esc(r.url) : '#refs'}" target="_blank" rel="noopener">${esc(r.title)}</a><span>${esc([r.by, KIND[r.kind], r.industry].filter(Boolean).join(', '))}</span></div><p>${esc(r.take)}</p><button type="button" class="btn-line" data-pin="${esc(r.id)}" aria-pressed="${on.includes(r.id)}">${on.includes(r.id) ? 'เลิกใช้' : 'ใช้แนวนี้'}</button></li>`).join('') || '<li><p>ไม่มีตัวอย่างตรงตัวกรองนี้</p></li>'}</ul>
       ${list.length > shown.length ? `<button type="button" class="btn-line" data-all>ดูอีก ${list.length - shown.length} ชิ้น</button>` : ''}`;
   }
+  shelf.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.remove(); }, true); // เจ้าของลบภาพแล้ว ยังเหลือลิงก์และคำอธิบาย
   shelf.addEventListener('change', (e) => { const k = e.target.dataset.by; if (k) { filter[k] = e.target.value; drawShelf(); shelf.querySelector(`[data-by="${k}"]`).focus(); } });
   shelf.addEventListener('click', (e) => {
     if (e.target.closest('[data-all]')) { open = true; return drawShelf(); }

@@ -333,11 +333,14 @@ dialog::backdrop { background: rgba(22, 36, 74, .5); }
 .kn-unit summary span { margin-left: 8px; padding: 1px 8px; border-radius: 4px; background: #FFF1CC; color: #6B4700; font-size: 13px; font-weight: 400; }
 .kn-unit[open] { padding-bottom: 14px; }
 .ex-by { margin: 12px 0; }
-.ex-list { margin: 0 0 16px; padding: 0; list-style: none; }
-.ex-list li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto; gap: 6px 24px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line-strong); }
-.ex-list li.on { box-shadow: inset 4px 0 0 var(--brand); padding-left: 16px; }
-.ex-list p { margin: 0; }
+.ex-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 24px 18px; margin: 0 0 20px; padding: 0; list-style: none; }
+.ex-list li { display: grid; grid-template-rows: auto auto 1fr auto; gap: 6px; min-width: 0; }
+.ex-pic { display: block; aspect-ratio: 4 / 3; border: 3px solid transparent; border-radius: 8px; background: var(--line); overflow: hidden; }
+.ex-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ex-list li.on .ex-pic { border-color: var(--brand); }
+.ex-list p { margin: 0; font-size: 14px; }
 .ex-list span { display: block; font-size: 13px; color: var(--muted); }
+.ex-list .btn-line { justify-self: start; }
 .ck-kit { display: grid; gap: 6px; min-width: 0; }
 .ck-kit summary { cursor: pointer; }
 .ck-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 !important; }
@@ -353,6 +356,5 @@ dialog::backdrop { background: rgba(22, 36, 74, .5); }
   .kn-roles { position: static; display: flex; flex-wrap: wrap; gap: 6px; }
   .kn-roles button { border: 1px solid var(--line-strong); background: var(--surface); }
   .kn-table th { width: 38%; }
-  .ex-list li { grid-template-columns: minmax(0, 1fr); }
-  .ex-list .btn-line { justify-self: start; }
+  .ex-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
