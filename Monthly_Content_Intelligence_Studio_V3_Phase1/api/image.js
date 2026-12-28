@@ -1,5 +1,4 @@
-// สร้างภาพโฆษณา / Storyboard ด้วย Gemini Nano Banana (หลัก)
-// รองรับ Cloudflare Workers AI เป็นตัวช่วย/Fallback ถ้าตั้งตัวแปรไว้
+// สร้างภาพด้วย Cloudflare Workers AI (FLUX.2 klein ใช้ภาพอ้างอิงได้)
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -8,8 +7,6 @@ export default async function handler(req, res) {
     SUPABASE_URL,
     SUPABASE_ANON_KEY,
     ALLOWED_EMAILS,
-    GEMINI_API_KEY,
-    GEMINI_IMAGE_MODEL,
     CF_ACCOUNT_ID,
     CF_API_TOKEN,
     CLOUDFLARE_IMAGE_MODEL
@@ -18,8 +15,8 @@ export default async function handler(req, res) {
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !ALLOWED_EMAILS) {
     return res.status(500).json({ error: 'ยังตั้ง Environment Variables ของระบบยืนยันตัวตนไม่ครบ' });
   }
-  if (!GEMINI_API_KEY && !(CF_ACCOUNT_ID && CF_API_TOKEN)) {
-    return res.status(500).json({ error: 'กรุณาตั้ง GEMINI_API_KEY (หรือ Cloudflare Variables) ใน Vercel' });
+  if (!(CF_ACCOUNT_ID && CF_API_TOKEN)) {
+    return res.status(500).json({ error: 'กรุณาตั้ง CF_ACCOUNT_ID และ CF_API_TOKEN ใน Vercel' });
   }
 
   try {
@@ -31,99 +28,30 @@ export default async function handler(req, res) {
     const allowed = ALLOWED_EMAILS.split(',').map((e) => e.trim().toLowerCase());
     if (!allowed.includes(email)) return res.status(403).json({ error: 'บัญชีนี้ไม่มีสิทธิ์สร้างภาพ' });
 
-    const { prompt, provider = 'gemini', refs = [], aspect_ratio = '1:1' } = req.body || {};
+    const { prompt, refs = [] } = req.body || {};
     const cleanPrompt = String(prompt || '').trim().slice(0, 8000);
     if (!cleanPrompt) return res.status(400).json({ error: 'กรุณาระบุ prompt สำหรับสร้างภาพ' });
 
-    const hasGemini = Boolean(GEMINI_API_KEY);
-    const hasCF = Boolean(CF_ACCOUNT_ID && CF_API_TOKEN);
-
-    // ฟังก์ชันเรียก Gemini Nano Banana Image Generation API
-    const callGemini = async () => {
-      const model = GEMINI_IMAGE_MODEL || 'gemini-nano-banana-2.1';
-      const refParts = (Array.isArray(refs) ? refs.slice(0, 4) : []).map((d) => ({
-        inline_data: { mime_type: 'image/jpeg', data: String(d).replace(/^data:image\/\w+;base64,/, '') }
-      }));
-
-      const makeReq = () => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: 'POST',
-        headers: { 'x-goog-api-key': GEMINI_API_KEY, 'content-type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: cleanPrompt }, ...refParts] }],
-          generationConfig: {
-            responseModalities: ['IMAGE'],
-            imageConfig: { aspectRatio: aspect_ratio, imageSize: '1K' }
-          }
-        })
-      });
-
-      let r = await makeReq();
-      for (const wait of [2500, 6000]) {
-        if (r.status !== 429 && r.status !== 503) break;
-        await new Promise((ok) => setTimeout(ok, wait));
-        r = await makeReq();
-      }
-      const out = await r.json().catch(() => ({}));
-      if (!r.ok) {
-        const msg = out.error?.message || `Gemini Image API error (${r.status})`;
-        const err = new Error(msg);
-        err.status = r.status;
-        throw err;
-      }
-      const parts = out.candidates?.[0]?.content?.parts || [];
-      const imgPart = parts.find((p) => p.inlineData?.data || p.inline_data?.data);
-      const inline = imgPart?.inlineData || imgPart?.inline_data;
-      if (!inline?.data) throw new Error('Gemini ไม่ได้ส่งข้อมูลรูปภาพกลับมา');
-      return {
-        image: `data:${inline.mimeType || inline.mime_type || 'image/png'};base64,${inline.data}`,
-        provider: 'gemini',
-        model
-      };
-    };
-
-    // ฟังก์ชันเรียก Cloudflare Workers AI (ใช้เป็นตัวเสริม/Fallback)
-    const callCloudflare = async () => {
-      const cfModel = CLOUDFLARE_IMAGE_MODEL || '@cf/black-forest-labs/flux-1-schnell';
-      const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/ai/run/${cfModel}`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${CF_API_TOKEN}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: cleanPrompt.slice(0, 1800), steps: 4 })
-      });
-      const contentType = r.headers.get('content-type') || '';
-      if (!r.ok) {
-        const errJson = contentType.includes('json') ? await r.json().catch(() => ({})) : {};
-        throw new Error(errJson.errors?.[0]?.message || `Cloudflare AI error (${r.status})`);
-      }
-      if (contentType.includes('json')) {
-        const data = await r.json();
-        const b64 = data.result?.image;
-        if (!b64) throw new Error('Cloudflare ไม่ได้ส่งรูปกลับมา');
-        return { image: `data:image/jpeg;base64,${b64}`, provider: 'cloudflare', model: cfModel };
-      }
-      const buf = Buffer.from(await r.arrayBuffer());
-      return { image: `data:${contentType || 'image/png'};base64,${buf.toString('base64')}`, provider: 'cloudflare', model: cfModel };
-    };
-
-    // เลือกลำดับการทำงานตาม provider:
-    // 'gemini' (ค่าเริ่มต้น): ใช้ Nano Banana ก่อน -> ถ้าพลาดและมี Cloudflare ค่อย Fallback
-    // 'cloudflare': ใช้ Cloudflare ก่อน -> ถ้าโควตาหมด/พลาดและมี Gemini ค่อย Fallback
-    // Cloudflare อ่านภาพอ้างอิงไม่ได้ จึงไม่ fallback ไปเมื่อมีเรฟ
-    const useRefs = Array.isArray(refs) && refs.length > 0;
-    if (useRefs && !hasGemini) return res.status(500).json({ error: 'การใช้ภาพอ้างอิงต้องตั้ง GEMINI_API_KEY' });
-    const order = useRefs ? [callGemini] : provider === 'cloudflare'
-      ? [hasCF && callCloudflare, hasGemini && callGemini].filter(Boolean)
-      : [hasGemini && callGemini, hasCF && callCloudflare].filter(Boolean);
-
-    let lastErr;
-    for (const fn of order) {
-      try {
-        const result = await fn();
-        return res.status(200).json(result);
-      } catch (err) {
-        lastErr = err;
-      }
-    }
-    return res.status(lastErr?.status || 502).json({ error: lastErr?.message || 'สร้างภาพไม่สำเร็จ' });
+    // FLUX.2 klein รับ multipart และภาพอ้างอิงได้สูงสุด 4 ภาพ (แต่ละภาพต้องเล็กกว่า 512x512)
+    const model = /flux-2/.test(CLOUDFLARE_IMAGE_MODEL || '') ? CLOUDFLARE_IMAGE_MODEL : '@cf/black-forest-labs/flux-2-klein-4b';
+    const size = { '1:1': [1024, 1024], '4:5': [896, 1120], '9:16': [720, 1280] }[req.body.aspect_ratio] || [1024, 1024];
+    const form = new FormData();
+    form.append('prompt', cleanPrompt.slice(0, 2048));
+    form.append('width', String(size[0]));
+    form.append('height', String(size[1]));
+    (Array.isArray(refs) ? refs.slice(0, 4) : []).forEach((d, i) => {
+      const bytes = Buffer.from(String(d).replace(/^data:image\/[\w+.-]+;base64,/, ''), 'base64');
+      form.append(`input_image_${i}`, new Blob([bytes], { type: 'image/jpeg' }), `ref${i}.jpg`);
+    });
+    const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/ai/run/${model}`, {
+      method: 'POST', headers: { Authorization: `Bearer ${CF_API_TOKEN}` }, body: form
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) return res.status(r.status).json({ error: data.errors?.[0]?.message || `Cloudflare AI error (${r.status})` });
+    const b64 = data.result?.image;
+    if (!b64) return res.status(502).json({ error: 'Cloudflare ไม่ได้ส่งรูปกลับมา' });
+    const mime = b64.startsWith('iVBOR') ? 'image/png' : 'image/jpeg';
+    return res.status(200).json({ image: `data:${mime};base64,${b64}`, provider: 'cloudflare', model });
   } catch (e) {
     return res.status(502).json({ error: e.message || 'ติดต่อบริการสร้างภาพไม่ได้' });
   }
