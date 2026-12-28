@@ -119,7 +119,7 @@
     add.forEach((it) => { if (queue.includes(it)) queue.splice(queue.indexOf(it), 1); });
     if (front) queue.unshift(...add); else queue.push(...add);
     if (running) { add.forEach((it) => { it.text = 'ทำเป็นงานถัดไป'; paint(it); }); return; }
-    running = true; stopping = false; quiet(); hold();
+    running = true; quiet(); hold(); // กดหยุดไว้ตั้งแต่ตอนอ่านไฟล์ก็ต้องหยุด
     window.Brands.toolsTouched = true;
     workers ||= { still: window.createMockup(false), video: window.createStoryboard(false) };
     let bad = 0, why = '';
@@ -246,8 +246,8 @@
       await saveHead();
       await Promise.all(run.items.map(saveItem));
       running = false;
-      if (opt('start')) await work(run.items); else { drawAll(); say(`แยกได้ ${run.items.length} งาน เลือกปุ่มในงานที่ต้องการ หรือกดทำทุกงาน`); }
-    } catch (e) { running = false; drawHead(); say(e.message); }
+      if (opt('start')) await work(run.items); else { stopping = false; drawAll(); say(`แยกได้ ${run.items.length} งาน เลือกปุ่มในงานที่ต้องการ หรือกดทำทุกงาน`); }
+    } catch (e) { running = stopping = false; drawHead(); say(e.message); }
   }
 
   const safe = (t) => String(t).replace(/[^\p{L}\p{M}\p{N}]+/gu, '_').slice(0, 50);
