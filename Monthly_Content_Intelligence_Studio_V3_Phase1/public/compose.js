@@ -363,7 +363,7 @@
       const spots = [];
       for (const [x0, y0, x1, y1] of [[l, t, r, b], [0, 0, W, H]]) for (const y of [y1 - gap - h, y0 + gap, (y0 + y1 - h) / 2]) for (const x of [x1 - gap - w, x0 + gap, (x0 + x1 - w) / 2]) spots.push([x, y]);
       for (let y = b - gap - h; y > t; y -= 40) spots.push([r - gap - w, y], [l + gap, y]);
-      const busy = items.filter((x) => x.type === 'text' || x.g || x.key === 'product' || (x.fixed && x.key !== 'photo' && x.type === 'rect' && x.w * x.h < W * H * 0.6));
+      const busy = items.filter((x) => x.type === 'text' || x.g || x.key === 'product' || x.type === 'ticket' || (x.fixed && x.key !== 'photo' && x.type === 'rect' && x.w * x.h < W * H * 0.6));
       if (tall) busy.push({ x: 0, y: 0, w: W, h: H * 0.14 }, { x: 0, y: H * 0.8, w: W, h: H * 0.2 }); // ปุ่มของแอปบังช่วงบนและล่างของสตอรี่
       const cover = ([x, y]) => busy.reduce((n, i) => n + Math.max(0, Math.min(x + w, i.x + i.w) - Math.max(x, i.x) + 8) * Math.max(0, Math.min(y + h, i.y + i.h) - Math.max(y, i.y) + 8), 0);
       const [x, y] = spots.find((p) => !cover(p)) || spots.sort((p, q) => cover(p) - cover(q))[0], g = ++group;
