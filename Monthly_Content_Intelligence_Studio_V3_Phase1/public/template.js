@@ -22,12 +22,14 @@
   box.innerHTML = `<button data-close style="float:right;${btn}">ปิด</button><h2 style="margin-top:0">เทมเพลตเปรียบเทียบ 1080×1080</h2>
     <div style="display:flex;flex-wrap:wrap;gap:14px"><div style="flex:1 1 300px;display:grid;gap:6px;font-size:13px">
     <textarea data-brief rows="2" placeholder="บรีฟ (ให้ AI ช่วยเติมข้อความ)" style="${css}"></textarea><button data-ai style="${btn};background:#dc2626">⚡ อ่านบรีฟ แล้วสร้างทั้งหมด</button>
-    <select data-t="layout" style="${css}"><option value="compare">เลย์เอาต์เปรียบเทียบ</option><option value="promo">เลย์เอาต์โปรโมชัน 3 ข้อ (ตาราง: หัวข้อ | รายละเอียด)</option></select>
+    <select data-t="layout" style="${css}"><option value="calendar">เลย์เอาต์ปฏิทินออมทอง 12 เดือน</option><option value="compare">เลย์เอาต์เปรียบเทียบ</option><option value="promo">เลย์เอาต์โปรโมชัน 3 ข้อ (ตาราง: หัวข้อ | รายละเอียด)</option></select>
     <select data-t="arrange" style="${css}"><option value="auto">จัดวางอัตโนมัติ (ดูจากเนื้อหา)</option><option value="hero">ตัวเลขเด่นเป็นพระเอก</option><option value="row">การ์ดเรียงแถว</option></select>
     <select data-t="theme" style="${css}"><option value="concrete">ธีมคอนกรีต</option><option value="gold">ธีมทอง</option><option value="fresh">ธีมสดใส</option></select>
     ${[['bgPrompt', 'คำสั่งภาพพื้นหลัง'], ['leftPrompt', 'คำสั่งภาพสินค้าซ้าย / ภาพหลัก'], ['rightPrompt', 'คำสั่งภาพสินค้าขวา']].map(([k, l]) => `<label>${l}<textarea data-t="${k}" rows="1" style="${css}"></textarea></label>`).join('')}
     <button data-art style="${btn}">สร้างรูปใหม่จากคำสั่ง</button>
     ${FIELDS.map(([k, l]) => `<label>${l}<textarea data-t="${k}" rows="${k === 'rows' ? 4 : 1}" style="${css}"></textarea></label>`).join('')}
+    <label>ภาพเรฟสไตล์/ฉาก (ให้ AI ดูสี แสง บรรยากาศ สูงสุด 2)<input type="file" accept="image/*" multiple data-ref="style" style="${css}"></label>
+    <label>ภาพเรฟสินค้า (ให้ AI วาดสินค้าตามนี้ สูงสุด 2)<input type="file" accept="image/*" multiple data-ref="product" style="${css}"></label>
     ${file('bg', 'ภาพพื้นหลัง (ไม่มีตัวหนังสือ)')}${file('left', 'รูปสินค้าซ้าย (PNG โปร่งใสสวยสุด)')}${file('right', 'รูปสินค้าขวา')}${file('logo', 'โลโก้')}
     <span data-say></span></div>
     <div style="flex:2 1 420px"><canvas width="1080" height="1080" style="width:100%;border-radius:10px"></canvas><button data-dl style="${btn}">ดาวน์โหลด PNG</button></div></div>`;
@@ -182,8 +184,43 @@
     }
   }
 
+  // AI บางครั้งส่งตารางมาเป็นบรรทัดเดียว จึงแบ่งตามจำนวนคอลัมน์ให้
+  const table = (cols) => {
+    const lines = t('rows').split('\n').filter(Boolean).map((r) => r.split('|').map((x) => x.trim()));
+    if (lines.length !== 1 || lines[0].length <= cols) return lines;
+    return Array.from({ length: Math.ceil(lines[0].length / cols) }, (_, i) => lines[0].slice(i * cols, (i + 1) * cols));
+  };
+  const monthly = () => {
+    const m = `${$('[data-brief]').value} ${t('rows')}`.match(/(?:เดือนละ\s*([\d,]+))|(?:([\d,]+)\s*บาท\s*(?:ต่อ|\/)\s*เดือน)/);
+    return m ? Number((m[1] || m[2]).replace(/,/g, '')) : 0;
+  };
+  function calendar() {
+    const pay = monthly(), baht = (n) => n.toLocaleString('en-US');
+    ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'].forEach((name, i) => {
+      const x = 30 + (i % 4) * 257, y = 345 + Math.floor(i / 4) * 160, last = i === 11;
+      panel(x, y, 249, 150, 18, grad(y, 150, ...GOLD), 14);
+      panel(x + 4, y + 46, 241, 100, 14, last ? grad(y + 46, 100, '#d4222d', '#8c0a14') : '#fffdf5', 0);
+      text(name, x + 124, y + 25, 220, 30, '#3d2400');
+      text(pay ? baht(pay * (i + 1)) : '-', x + 124, y + 90, 225, 54, last ? '#fff' : '#7a1420');
+      text('บาทสะสม', x + 124, y + 128, 220, 20, last ? '#fff' : '#6b5b45', { weight: 400 });
+    });
+    panel(30, 835, 1020, 140, 24, grad(835, 140, '#14624c', '#062b21'), 24);
+    if (goldImg.complete && goldImg.width) fit(goldImg, 45, 842, 330, 126);
+    text(pay ? `ออมเดือนละ ${baht(pay)} บาท` : 'ใส่ยอด "เดือนละ … บาท" ในบรีฟ', 705, 872, 620, 34, '#fff');
+    if (pay) text(`ครบปีสะสม ${baht(pay * 12)} บาท`, 705, 932, 640, 64, grad(900, 64, ...GOLD), { stroke: '#2b1d00', line: 8 });
+    if (t('cta')) { panel(340, 988, 400, 62, 31, grad(988, 62, ...GOLD), 12); text(t('cta'), 540, 1021, 360, 32, '#3d2400'); }
+    text(t('terms'), 540, 1064, 1000, 18, '#f3e3c3', { weight: 400 });
+    brandTab();
+    [[95, 215, 26], [985, 300, 20], [350, 850, 14]].forEach((p) => sparkle(...p));
+  }
+  function brandTab() {
+    if (!imgs.logo && !t('brand')) return;
+    poly([[0, 0], [215, 0], [172, 88], [0, 88]], '#0b0807'); ribbon([215, 0, 200, 30, 186, 58, 172, 88], 5);
+    if (imgs.logo) fit(imgs.logo, 16, 10, 150, 68); else text(t('brand'), 88, 44, 150, 50, grad(18, 52, ...GOLD), { weight: 600 });
+  }
+
   function draw() {
-    const th = THEMES[t('theme')] || THEMES.concrete, green = th.L, blue = th.R, promo = t('layout') === 'promo';
+    const th = THEMES[t('theme')] || THEMES.concrete, green = th.L, blue = th.R, promo = t('layout') === 'promo', cal = t('layout') === 'calendar';
     g.clearRect(0, 0, 1080, 1080);
     if (imgs.bg) fit(imgs.bg, 0, 0, 1080, 1080, true);
     else {
@@ -191,12 +228,13 @@
     }
     if (promo) scene();
     if (t('badge')) { panel(330, 28, 420, 82, 22, '#fff'); panel(337, 34, 406, 70, 17, grad(34, 70, '#f0323a', '#b30d17'), 0); text(t('badge'), 540, 72, 370, 46, '#fff'); }
-    text(t('h1'), 540, 165, 900, 62, th.h1, { stroke: th.h1s, line: 12 });
-    text(t('h2'), 540, 262, 990, 116, grad(205, 115, ...th.h2), { stroke: th.h2s, line: 18, depth: th.depth, grain: th.grain });
+    text(t('h1'), 540, 158, 900, 62, th.h1, { stroke: th.h1s, line: 12 });
+    text(t('h2'), 540, 274, 990, 116, grad(217, 115, ...th.h2), { stroke: th.h2s, line: 18, depth: th.depth, grain: th.grain });
     if (t('theme') === 'gold') [[95, 215, 30], [985, 300, 24], [850, 140, 16], [200, 390, 18]].forEach((s) => sparkle(...s));
-    if (imgs.logo && !promo) { panel(930, -20, 122, 148, 20, '#fff'); fit(imgs.logo, 941, 12, 100, 100); }
+    if (imgs.logo && !promo && !cal) { panel(930, -20, 122, 148, 20, '#fff'); fit(imgs.logo, 941, 12, 100, 100); }
 
-    const rows = t('rows').split('\n').filter(Boolean).slice(0, 4).map((r) => r.split('|').map((s) => s.trim()));
+    if (cal) { calendar(); return; }
+    const rows = table(promo ? 2 : 3).slice(0, 4);
     if (promo) { promoLayout(rows); return; }
     if (imgs.left) fit(imgs.left, 40, 335, 420, 260);
     if (imgs.right) fit(imgs.right, 620, 335, 420, 260);
@@ -224,6 +262,7 @@
         if (t(k)) text(t('note'), x, 980, 440, 20, '#334155', { weight: 400 });
       });
     }
+    if (!t('slogan') && !t('phone')) { brandTab(); return; }
     g.fillStyle = grad(1006, 74, ...green); g.fillRect(0, 1006, 640, 74);
     g.fillStyle = grad(1006, 74, ...blue); g.beginPath(); g.moveTo(660, 1006); g.lineTo(1080, 1006); g.lineTo(1080, 1080); g.lineTo(625, 1080); g.fill();
     text(t('slogan'), 318, 1043, 580, 30, '#fff', { weight: 400 }); text(t('phone'), 860, 1043, 390, 36, '#fff');
@@ -236,6 +275,21 @@
       const url = URL.createObjectURL(el.files[0]), im = new Image();
       im.onload = () => { imgs[el.dataset.img] = im; URL.revokeObjectURL(url); redraw(); };
       im.src = url;
+    };
+  });
+  const refs = { style: [], product: [] };
+  box.querySelectorAll('[data-ref]').forEach((el) => {
+    el.onchange = async () => {
+      try {
+        refs[el.dataset.ref] = await Promise.all([...el.files].slice(0, 2).map(async (file) => {
+          const url = URL.createObjectURL(file), im = new Image(); im.src = url; await im.decode(); URL.revokeObjectURL(url);
+          const k = Math.min(1, 511 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+          c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+          const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+          return c.toDataURL('image/jpeg', 0.85).split(',')[1];
+        }));
+        $('[data-say]').textContent = 'รับภาพเรฟแล้ว กด "สร้างรูปใหม่จากคำสั่ง" หรือปุ่มสร้างทั้งหมด';
+      } catch { $('[data-say]').textContent = 'เปิดภาพเรฟไม่ได้'; }
     };
   });
   function cutWhite(im) {
@@ -261,13 +315,24 @@
     const session = window.sb && (await window.sb.auth.getSession()).data.session;
     if (!session) return say('กรุณาเข้าสู่ระบบก่อน');
     // โปรทองมีฉากและทองแท่งในระบบแล้ว ไม่ต้องเสียโควตา
-    const builtIn = t('layout') === 'promo' && t('theme') === 'gold';
-    const jobs = builtIn ? [] : [['bg', 'bgPrompt'], ['left', 'leftPrompt'], ['right', 'rightPrompt']].filter(([k, p]) => t(p) && !(t('layout') === 'promo' && (k === 'right' || (k === 'left' && t('theme') === 'gold'))));
+    const builtIn = t('layout') === 'calendar' || (t('layout') === 'promo' && t('theme') === 'gold');
+    // มีเรฟ = สร้างภาพนั้นใหม่ แม้เลย์เอาต์จะมีภาพในระบบอยู่แล้ว
+    const want = (k, p) => {
+      if (k === 'bg') return refs.style.length > 0 || (!builtIn && t(p));
+      if (t('layout') === 'calendar' || (k === 'right' && t('layout') === 'promo')) return false;
+      return refs.product.length > 0 || (!builtIn && t(p));
+    };
+    const jobs = [['bg', 'bgPrompt'], ['left', 'leftPrompt'], ['right', 'rightPrompt']].filter(([k, p]) => want(k, p));
     let n = 0;
     for (const [k, p] of jobs) {
       say(`กำลังสร้างรูป ${++n}/${jobs.length}...`);
       const extra = k === 'bg' ? 'photorealistic advertising background, calm empty space' : 'photorealistic product shot, isolated on pure white background, whole object visible, no shadow';
-      const r = await fetch('/api/image', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ provider: 'cloudflare', prompt: `${t(p)}, ${extra}, no text, no letters, no logo` }) });
+      const use = k === 'bg' ? refs.style : refs.product;
+      const base = t(p) || (k === 'bg' ? 'advertising backdrop' : 'the product');
+      const guide = !use.length ? '' : k === 'bg'
+        ? ' Match the colours, lighting and mood of the reference images. Do not copy their words, logos or people.'
+        : ' Show the same product as in the reference images, same shape, material and colour.';
+      const r = await fetch('/api/image', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ provider: 'cloudflare', prompt: `${base}, ${extra}, no text, no letters, no logo.${guide}`, refs: use }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) return say(`ข้อความเสร็จแล้ว แต่สร้างรูปไม่สำเร็จ: ${d.error || r.status}`);
       const im = new Image(); im.src = d.image; await im.decode();
@@ -288,8 +353,10 @@
       const d = await r.json();
       if (!r.ok) throw new Error(d.error);
       const out = JSON.parse(d.text.replace(/^```(json)?|```$/g, '').trim());
-      [...FIELDS.map(([k]) => k).filter((k) => !['slogan', 'phone'].includes(k)), 'bgPrompt', 'leftPrompt', 'rightPrompt'].forEach((k) => { $(`[data-t="${k}"]`).value = out[k] || ''; });
+      [...FIELDS.map(([k]) => k).filter((k) => !['slogan', 'phone'].includes(k)), 'bgPrompt', 'leftPrompt', 'rightPrompt'].forEach((k) => { $(`[data-t="${k}"]`).value = Array.isArray(out[k]) ? out[k].join('\n') : out[k] || ''; });
       ['layout', 'theme'].forEach((k) => { const el = $(`[data-t="${k}"]`); if ([...el.options].some((o) => o.value === out[k])) el.value = out[k]; });
+      // แผนออมรายเดือนใช้ปฏิทินเสมอ
+      if (/ออม/.test(brief) && monthly()) { $('[data-t="layout"]').value = 'calendar'; $('[data-t="theme"]').value = 'gold'; }
       delete imgs.bg; delete imgs.left; delete imgs.right; await redraw(); await art();
     } catch (err) { say(err.message); }
     e.target.disabled = false;
@@ -306,6 +373,8 @@
     await redraw();
     await $('[data-ai]').onclick({ target: $('[data-ai]') });
   };
+  $('[data-t="layout"]').addEventListener('change', () => redraw());
+  $('[data-t="theme"]').addEventListener('change', () => redraw());
   $('[data-dl]').onclick = () => { const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = 'compare.png'; a.click(); };
   open.onclick = () => { box.showModal(); redraw(); };
   $('[data-close]').onclick = () => box.close();

@@ -1,6 +1,6 @@
 // Mockup Studio v2: UI 2 คอลัมน์แบ่งแท็บอ่านง่าย ไม่รก
 // รวม: Brand Kit, Element Selector, Token Tracker, กันสร้างรูปรอเอง, Art Director 3 แบบ,
-// แก้เฉพาะรูปที่เลือก (Image-to-Image), สลับ Nano Banana / Cloudflare, Facebook Feed Preview, Canva (ทดลอง), Canvas ลากวาง, Export PNG/PPTX/PDF
+// แก้เฉพาะรูปที่เลือก (Image-to-Image), Facebook Feed Preview, Canva (ทดลอง), Canvas ลากวาง, Export PNG/PPTX/PDF
 (() => {
   const S = {
     input: 'width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;font-size:13px;background:#fff;color:#0f172a',
@@ -114,7 +114,7 @@
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap">
       <div>
         <h2 style="margin:0;font-size:19px">Mockup Studio</h2>
-        <small style="color:#64748b">Art Director 3 แบบไม่ซ้ำเดิม · รองรับ Nano Banana & Cloudflare</small>
+        <small style="color:#64748b">Art Director 3 แบบไม่ซ้ำเดิม</small>
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
         <span data-usage style="font-size:12px;padding:5px 10px;border-radius:20px;background:#fef3c7;color:#92400e;font-weight:600">📊 โควตา: 0 ภาพ (~0 บาท)</span>
@@ -170,7 +170,6 @@
             ${select('ratio', 'สัดส่วนภาพ', Object.keys(RATIOS))}
             <label style="${S.label}"><span>ผู้ให้บริการสร้างภาพ</span>
               <select data-f="provider" style="${S.input}">
-                <option value="gemini">Nano Banana (สวย + ไทยคม)</option>
                 <option value="cloudflare">Cloudflare (ฟรี/ประหยัด)</option>
               </select>
             </label>
@@ -182,7 +181,6 @@
             </span>
             <select data-f="genMode" disabled style="${S.input};background:#f1f5f9">
               <option value="clean2step" selected>🔒 Hybrid: ภาพ/Element AI (ไร้ตัวหนังสือ) + เลเยอร์ข้อความย้ายจัดเรียงได้ (ไทยคม 100%)</option>
-              <option value="ready3">ให้ AI เจนพร้อมโพสต์ในภาพเดียว (ใช้กับ Nano Banana แบบเปิด Billing)</option>
             </select>
           </label>
           <div style="display:flex;gap:10px;align-items:center;font-size:12px">
@@ -492,7 +490,15 @@
     : ' Follow the layout of the attached reference images closely, but use only the text requested above. Do not copy their words or logos.';
 
   async function callImageAPI(promptText, session, refImages = []) {
-    const provider = f('provider') || 'gemini';
+    const provider = 'cloudflare';
+    // ภาพอ้างอิงต้องเล็กกว่า 512px
+    refImages = await Promise.all((refImages || []).slice(0, 4).map(async (d) => {
+      const im = new Image(); im.src = String(d).startsWith('data:') ? d : `data:image/jpeg;base64,${d}`; await im.decode();
+      const k = Math.min(1, 511 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.85).split(',')[1];
+    }));
     const makeReq = () => fetch('/api/image', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` },
