@@ -98,6 +98,9 @@
     throw first;
   }
 
+  // โฆษณาทั้งใบพร้อมตัวหนังสือไทย มีแค่ตัวสร้างภาพของ Canva ที่สะกดได้ จึงไม่สลับไปใช้ของเว็บ
+  const canAd = async () => !isDry('canva') && ready();
+
   // แบ่งไฟล์เองเมื่อใหญ่เกินที่ส่งได้ คืนลิงก์งานใน Canva
   async function send(pages, title, pack) {
     const file = await pack(pages);
@@ -134,5 +137,5 @@
     draw();
   }
 
-  window.Canva = { STEP: 2000, check, ready, connect, picture, send, mount, get on() { return Boolean(state?.connected); } };
+  window.Canva = { STEP: 2000, check, ready, connect, picture, canAd, ad: byCanva, get dry() { return isDry('canva'); }, send, mount, get on() { return Boolean(state?.connected); } };
 })();

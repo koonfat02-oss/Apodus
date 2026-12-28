@@ -218,6 +218,59 @@ window.createMockup = (onPage) => {
       'Style: luxury 3D advertising key visual, polished product render, high contrast. Mood: festive, generous, premium. All surfaces are plain and unmarked.'
     ].join(' ');
   };
+  // โฆษณาทั้งใบ: Canva วาดภาพ ตัวหนังสือสามมิติ และไอคอนเป็นชิ้นเดียวกัน จึงต้องบอกข้อความทุกตัว
+  const adKind = (v) => (v.layout === 'ready' ? v.kind : v.layout === 'versus' || v.layout === 'info' ? v.layout : 'promo');
+  function adParts(v) {
+    const kind = adKind(v), row = (t) => String(t || '').split('\n').map((x) => x.trim()).filter(Boolean);
+    const own = v.copy.points, pick = (name) => row(textKind(v.layout === 'ready' ? v.kind : v.layout) === name ? own : v.texts?.[name]);
+    if (kind === 'versus') {
+      const cells = pick('compare').map((x) => x.split('|').map((y) => y.trim())), names = cells.find((x) => x.length === 2), rows = cells.filter((x) => x.length === 3).slice(0, 4);
+      if (names && rows.length > 1) return { kind, names, rows };
+    }
+    if (kind === 'info') {
+      const items = pick('details').slice(0, 4).map((x) => { const [a, ...rest] = x.split(':'); return [a.trim(), rest.join(':').trim()]; });
+      if (items.length > 2) return { kind, items };
+    }
+    return { kind: 'promo', points: pick('points').slice(0, 3) };
+  }
+  const flat = (t) => String(t || '').replace(/["“”\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+  function adTexts(v) {
+    const p = adParts(v), c = v.copy, mark = v.logo || (!v.noLogo && files.logo?.[0]);
+    const extra = p.kind === 'versus' ? [...p.names, ...p.rows.flat()] : p.kind === 'info' ? p.items.flat() : [...p.points, c.number && ![c.head, c.sub, ...p.points].join(' ').includes(c.number) ? c.number : ''];
+    return [c.head, p.kind === 'promo' ? c.sub : '', ...extra, c.cta, mark ? '' : c.brand].map(flat).filter(Boolean);
+  }
+  function adBrief(v) {
+    const p = adParts(v), q = (t) => `"${flat(t)}"`, c = v.copy, [base, pop] = v.colors, tone = colorName(base), logo = v.logo || (!v.noLogo && files.logo?.[0]), wide = f('ratio') === '16:9';
+    const hero = sceneOnly(v.image_prompt).slice(0, 700), all = adTexts(v), number = all.includes(flat(c.number)) && p.kind === 'promo' && !p.points.includes(c.number) ? c.number : '';
+    const lead = `The headline ${q(c.head)} is the biggest thing in the frame: huge chunky inflated 3D Thai lettering with a thick contrasting outline and glossy highlights, on one or two lines${v.big && c.head.includes(v.big) ? `, with the word ${q(v.big)} even larger and in a second colour` : ''}.`;
+    const body = p.kind === 'versus' ? [
+      `A split-screen comparison infographic: left half ${tone} (${base}), right half a much darker shade of the same colour. ${lead} It spans both halves at the top.`,
+      `Under it a cute 3D cartoon character with the matching objects stands on each side, and a starburst badge reading "VS" sits between them. Subject: ${hero}`,
+      `White name plates: left ${q(p.names[0])}, right ${q(p.names[1])}.`,
+      `Below, ${p.rows.length} rows of white rounded cards, each card with its own detailed 3D icon beside large dark text, and a yellow pill with the topic between the two cards: ${p.rows.map(([t, l, r], i) => `row ${i + 1}: pill ${q(t)}, left card ${q(l)}, right card ${q(r)}`).join('; ')}.`
+    ] : p.kind === 'info' ? [
+      `A rich infographic poster on a ${tone} (${base}) background. ${lead}`,
+      `A friendly 3D cartoon character presents the topic beside the headline. Subject: ${hero}`,
+      `Below, ${p.items.length} white rounded cards, each with its own large detailed 3D illustration that explains it, a bold title and a smaller line: ${p.items.map(([a, b], i) => `card ${i + 1}: title ${q(a)}${b ? `, line ${q(b)}` : ''}`).join('; ')}.`
+    ] : [
+      `${lead} It sits ${wide ? 'on the left half' : 'across the top third'}.`,
+      `Hero, huge and slightly overlapping the lower edge of the lettering without hiding any letter: ${hero}`,
+      v.variant % 2 ? 'Style: cinematic luxury 3D product render, dramatic light rays, mirror-like reflections.' : 'A charming, expressive 3D mascot character interacts with the hero objects. Style: cheerful high-end 3D render like a big brand campaign.',
+      `The whole set is one colour: ${tone} (${base}) in light and deep shades with ${colorName(pop)} accents, sunburst rays and soft clouds behind, ${sceneOnly(v.floating).slice(0, 160) || 'glossy confetti and ribbons'} flying at many depths, some large and blurred near the lens.`,
+      c.sub ? `A curved ribbon banner near the headline reads ${q(c.sub)}.` : '',
+      number ? `A glossy round badge reads ${q(number)}.` : '',
+      p.points.length ? `Along the bottom a rounded strip holds ${p.points.length} benefits side by side, each with a simple line icon: ${p.points.map(q).join(', ')}.` : ''
+    ];
+    return [
+      `A finished, professional Thai social media advertisement, ${{ '1:1': 'square', '4:5': 'portrait 4:5', '9:16': 'vertical story 9:16', '16:9': 'landscape 16:9' }[f('ratio')]}.`,
+      ...body,
+      c.cta ? `A glossy button reads ${q(c.cta)}.` : '',
+      logo ? 'Keep the top left corner a plain clean area for a logo that is added later, and draw no logo or brand name.' : c.brand ? `The brand name ${q(c.brand)} appears once, small, as plain text.` : '',
+      'Keep the bottom right corner free of text. Keep every text at least 5% away from the edges, large and readable on a phone.',
+      `Spell the Thai exactly as written, with every vowel and tone mark. The only text in the image is: ${all.map(q).join(', ')}${p.kind === 'versus' ? ', "VS"' : ''}. No other words, numbers, prices, logos or watermarks. Coins, bars, screens and signs are blank.`
+    ].filter(Boolean).join(' ');
+  }
+
   // รุ่นภาพที่ละเอียดกว่ากินโควตาฟรีราว 13 เท่า จึงใช้กับภาพหลักวันละไม่เกิน 4 ภาพ ที่เหลือพอให้รุ่นเร็วทำต่อทั้งวัน
   const BEST_KEY = 'mcis_best_images_v1', BEST_DAY = 4;
   const bestLeft = () => { const b = readJson(BEST_KEY, {}); return BEST_DAY - (b.day === new Date().toISOString().slice(0, 10) ? b.n : 0); };
@@ -236,7 +289,46 @@ window.createMockup = (onPage) => {
     c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
     return window.studioAI({ step: 'check_image', brand: '-', refs: [c.toDataURL('image/jpeg', 0.8).split(',')[1]] }).then((d) => d.text === 'yes', () => false);
   };
+  // อ่านตัวหนังสือในโฆษณาเทียบกับข้อความจริง คืนค่าว่างเมื่อถูกทุกตัว
+  async function proof(v, im) {
+    const k = Math.min(1, 1280 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+    c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    const d = await window.studioAI({ step: 'check_ad', brand: '-', texts: adTexts(v), refs: [c.toDataURL('image/jpeg', 0.88).split(',')[1]] });
+    usage(1);
+    return d.text === 'yes' ? '' : d.why || 'สะกดไม่ตรง';
+  }
+  // คืน true เมื่อได้โฆษณาที่ตัวสะกดผ่าน ตรวจไม่ได้ถือว่าไม่ผ่าน เพราะคำผิดในภาพแก้ทีหลังไม่ได้
+  async function shootAd(v, tries, ask = '') {
+    let wrong = '';
+    for (let i = 0; i < tries; i++) {
+      const im = await loadImg(await window.Canva.ad({ prompt: `${adBrief(v)}${ask ? ` Change requested by the client: ${flat(ask)}.` : ''}${wrong ? ' The previous attempt had misspelled or missing text, so render every Thai text with extra care.' : ''}`, ratio: f('ratio') }));
+      usage(0, 1);
+      wrong = await proof(v, im);
+      if (!wrong) { v.photo = im; v.cut = false; v.smudge = false; return true; }
+    }
+    return false;
+  }
+  // ภาพโฆษณามีตัวหนังสือในตัว ใช้เป็นพื้นของการจัดวางอื่นไม่ได้ เก็บไว้แยกกันจะได้สลับไปมาโดยไม่ต้องสร้างใหม่
+  const stash = new WeakMap();
+  function swap(v, id) {
+    const from = v.layout === 'ready', to = id === 'ready';
+    if (from !== to) {
+      const keep = stash.get(v) || {};
+      keep[from] = [v.photo, v.cut, v.smudge]; stash.set(v, keep);
+      [v.photo, v.cut, v.smudge] = keep[to] || [null, false, false];
+      if (to) v.kind = adKind(v);
+    }
+    setLayout(v, id);
+  }
+
   async function shoot(v, once = false) {
+    if (v.layout === 'ready') {
+      if (await shootAd(v, once ? 1 : 2).catch(() => false)) return;
+      if (once) throw new Error('โฆษณาที่ได้สะกดไม่ตรงหรือ Canva ยังสร้างไม่ได้');
+      if (v.photo) throw new Error('ภาพใหม่สะกดไม่ตรงหรือ Canva ยังสร้างไม่ได้ จึงเก็บภาพเดิมไว้');
+      setLayout(v, v.kind === 'promo' ? 'scene' : v.kind); // ใช้ภาพเปล่าแล้วให้เว็บวางข้อความเองแทน
+    }
     if (files.bg?.[0]) { v.photo = files.bg[0]; return; }
     const alone = C.SHOW.includes(v.layout);
     if (alone || (v.layout === 'gain' && heroOf(v))) {
@@ -285,7 +377,8 @@ window.createMockup = (onPage) => {
   const getReady = (list) => Promise.all(list.flatMap((v) => [C.loadFont(v.font), hand || loadImg('/img/hand.webp').then((im) => { hand = im; }, () => {}), ...window.Themes.products(v.who || '').filter((p) => !marks.has(p)).map((p) => loadImg(p).then((im) => marks.set(p, im), () => {})), v.logo && !marks.has(v.logo) ? loadImg(v.logo).then((im) => marks.set(v.logo, window.Cutout.logo(im)), () => {}) : null]));
   // อินโฟกราฟิกและตารางเทียบใช้ข้อความคนละชุดกับข้อดีสั้น ๆ เปลี่ยนการจัดวางเมื่อไรก็หยิบชุดที่ตรงกัน
   const textKind = (id) => (id === 'info' ? 'details' : id === 'versus' ? 'compare' : 'points');
-  const pointsFor = (v, layout) => (textKind(layout) === textKind(v.layout) ? v.copy.points : v.texts?.[textKind(layout)] || (layout === 'versus' ? '' : v.texts?.points || v.copy.points));
+  const kindOf = (v, id = v.layout) => textKind(id === 'ready' ? v.kind : id);
+  const pointsFor = (v, layout) => (kindOf(v, layout) === kindOf(v) ? v.copy.points : v.texts?.[kindOf(v, layout)] || (layout === 'versus' ? '' : v.texts?.points || v.copy.points));
   // ข้อดีที่พูดซ้ำพาดหัวไม่บอกอะไรเพิ่ม ตัดออกเว้นแต่ผู้ใช้พิมพ์เอง
   const fresh = (points, head) => {
     if (typed.has('benefits')) return points;
@@ -294,10 +387,10 @@ window.createMockup = (onPage) => {
   };
   const setLayout = (v, id) => {
     const points = pointsFor(v, id);
-    v.texts = { ...v.texts, [textKind(v.layout)]: v.copy.points };
+    v.texts = { ...v.texts, [kindOf(v)]: v.copy.points };
     v.copy.points = points; v.layout = id;
   };
-  const spec = (v, layout = v.layout, ratio = f('ratio')) => ({ layout, variant: v.variant || 0, ratio, font: v.font, colors: v.colors, hand, cut: Boolean(v.cut), hero: heroOf(v), copy: { ...v.copy, big: v.big, points: pointsFor(v, layout).split('\n').map((s) => s.trim()).filter(Boolean) }, photo: v.photo, note: v.ai && v.photo && !(['road', 'stage', 'gain'].includes(layout) && heroOf(v)) && v.photo !== files.bg?.[0] ? window.Creator.LABEL : '', logo: (v.logo && marks.get(v.logo)) || (v.noLogo ? null : files.logo?.[0]), products: productMode() === 'cut' ? files.product : [] });
+  const spec = (v, layout = v.layout, ratio = f('ratio')) => ({ layout, variant: v.variant || 0, ratio, font: v.font, colors: v.colors, hand, cut: Boolean(v.cut), hero: heroOf(v), copy: { ...v.copy, big: v.big, points: pointsFor(v, layout).split('\n').map((s) => s.trim()).filter(Boolean) }, photo: (layout === 'ready') === (v.layout === 'ready') ? v.photo : null, note: v.ai && v.photo && !(['road', 'stage', 'gain'].includes(layout) && heroOf(v)) && v.photo !== files.bg?.[0] ? window.Creator.LABEL : '', logo: (v.logo && marks.get(v.logo)) || (v.noLogo ? null : files.logo?.[0]), products: productMode() === 'cut' ? files.product : [] });
   // ชิ้นที่อยู่กลุ่มเดียวกันย้ายพร้อมกัน จำระยะที่ลากไว้ แม้แก้ข้อความแล้ววางใหม่
   const moveKey = (list, it) => (it.g ? list.find((x) => x.g === it.g && x.key)?.key : it.key) || '';
   const compose = (v, ratio) => { const list = C.build(spec(v, v.layout, ratio)); list.forEach((it) => { const m = !it.fixed && v.moves[moveKey(list, it)]; if (m) { it.x += m[0]; it.y += m[1]; } }); return list; };
@@ -385,7 +478,7 @@ window.createMockup = (onPage) => {
     });
     const d = await window.studioAI({
       step: 'review', brand: brandName() || '-', topic: f('content') || f('product') || f('headline'), insight: brief?.insight || '', taste: window.Taste.text(brandName()), count: list.length, refs: shots,
-      designs: list.map((v, i) => ({ n: i + 1, layout: v.layout, object: C.SHOW.includes(v.layout), realProduct: Boolean(heroOf(v)), headline: v.copy.head, sub: v.copy.sub }))
+      designs: list.map((v, i) => ({ n: i + 1, layout: v.layout, baked: v.layout === 'ready', object: C.SHOW.includes(v.layout), realProduct: Boolean(heroOf(v)), headline: v.copy.head, sub: v.copy.sub }))
     });
     usage(1);
     return list.map((v, i) => { const r = d.designs.find((x) => x.n === i + 1); return r && Number.isFinite(r.score) ? r : null; });
@@ -408,9 +501,9 @@ window.createMockup = (onPage) => {
         if (!r) continue;
         v.score = r.score; v.verdict = r.score < PASS ? r.why : '';
         if (r.score >= PASS || mark(v) !== before[i]) continue; // ผ่านแล้ว หรือผู้ใช้แก้เองระหว่างตรวจ
-        const old = { layout: v.layout, photo: v.photo, cut: v.cut, smudge: v.smudge, image_prompt: v.image_prompt, big: v.big, texts: v.texts, copy: { ...v.copy }, score: v.score, verdict: v.verdict };
+        const baked = v.layout === 'ready', old = { layout: v.layout, photo: v.photo, cut: v.cut, smudge: v.smudge, image_prompt: v.image_prompt, big: v.big, texts: v.texts, copy: { ...v.copy }, score: v.score, verdict: v.verdict };
         const real = v.photo === files.bg?.[0] || ([...C.SHOW, 'gain'].includes(v.layout) && heroOf(v)); // รูปของผู้ใช้เอง สร้างใหม่ไม่ได้
-        const no = [...window.Taste.avoid(), ...batch.map((x) => x.layout).filter((x) => x !== 'scene'), ...Object.keys(C.LAYOUTS).filter((x) => !C.fits(x, about(v)))];
+        const no = [...window.Taste.avoid(), ...batch.map((x) => x.layout).filter((x) => !['scene', 'ready'].includes(x)), ...Object.keys(C.LAYOUTS).filter((x) => !C.fits(x, about(v)))];
         const head = String(r.headline || '').trim();
         if (r.issue === 'photo' && !real && images < 2 && sceneOnly(r.image_prompt).length > 20) {
           images++;
@@ -419,10 +512,10 @@ window.createMockup = (onPage) => {
           try { await shoot(v, true); } catch { Object.assign(v, old); v.busy = false; continue; }
           v.busy = false;
           if (v.smudge) { Object.assign(v, old); continue; } // ภาพใหม่มีตัวหนังสือปน
-        } else if (r.issue === 'words' && !typed.has('headline') && head.length > 3) {
+        } else if (r.issue === 'words' && !baked && !typed.has('headline') && head.length > 3) {
           v.copy.head = head; v.big = head.includes(r.big) ? r.big : '';
           await polish([[v.copy, 'head']]);
-        } else if (r.issue === 'layout' && C.LAYOUTS[r.layout] && !no.includes(r.layout)) {
+        } else if (r.issue === 'layout' && !baked && C.LAYOUTS[r.layout] && !no.includes(r.layout)) {
           setLayout(v, r.layout);
         } else continue;
         if (gone()) return;
@@ -458,6 +551,9 @@ window.createMockup = (onPage) => {
     // เรื่องให้ความรู้ได้อินโฟกราฟิกหรือตารางเทียบหนึ่งแบบ ที่เหลือเป็นฉากโฆษณา สลับกับแนวที่ AI เลือกเอง
     const want = Number(f('varCount')), teach = [facts.rows >= 2 && 'versus', brief?.details?.length >= 3 && 'info'].find((x) => can.includes(x));
     const plan = Array.from({ length: want }, (_, i) => (teach && i === 1 ? teach : i % 3 === 2 && !(teach && i === 2) ? (real && ['touch', 'road', 'stage'].find((x) => can.includes(x))) || '' : can.includes('scene') ? 'scene' : ''));
+    // เชื่อม Canva แล้วให้วาดโฆษณาทั้งใบ เหลือไว้หนึ่งแบบที่แก้ข้อความในเว็บได้ งานที่ต้องเห็นรูปของผู้ใช้เองไม่ใช้ทางนี้
+    const ads = !files.bg?.[0] && !files.product?.length && await window.Canva.canAd() ? plan.map((x) => ['scene', 'versus', 'info'].includes(x)) : [];
+    if (want > 1 && ads.length && ads.every(Boolean)) ads[want - 1] = false;
     works = Kit.pick(topic, { stage: brief?.stage });
     drawPlan();
     const d = await window.studioAI({
@@ -476,8 +572,9 @@ window.createMockup = (onPage) => {
       used.add(layout);
       const texts = { points: el('benefits').value, details: (brief?.details || []).join('\n'), compare: (brief?.compare || []).join('\n') };
       const plain = ['#16324f', '#f2b035', '#ffffff'], variant = layout === 'scene' ? scenes++ : 0, nth = ['scene', 'info', 'versus', 'touch', 'road', 'life', 'gain', 'stage'].includes(layout) ? 0 : used.size - 1;
+      const ad = ads[at] && ['scene', 'versus', 'info'].includes(layout);
       return {
-        ...v, why: String(v.why || '').replace(/(ใช้\s*)?(การจัดวาง\s*)?\(?layout\s*[a-z]*\)?\s*/gi, '').trim(), layout, variant, lead: layout === 'scene' && !variant, slot: nth, slot2: at, who: brandName(), cut: false, moves: {}, photo: null, ai: $('[data-ai-label]').checked, busy: true, error: '',
+        ...v, kind: layout === 'scene' ? 'promo' : layout, why: String(v.why || '').replace(/(ใช้\s*)?(การจัดวาง\s*)?\(?layout\s*[a-z]*\)?\s*/gi, '').trim(), layout: ad ? 'ready' : layout, variant, lead: layout === 'scene' && !variant, slot: nth, slot2: at, who: brandName(), cut: false, moves: {}, photo: null, ai: $('[data-ai-label]').checked, busy: true, error: '',
         texts, noLogo: otherBrand, logo: theme?.logo || '', font: own && C.FONTS[own.font] ? own.font : lock && C.FONTS[b.fontFace] ? b.fontFace : C.FONTS[v.font] ? v.font : 'Prompt',
         colors: own ? window.Themes.palette(own.colors, nth) : lock && b.colors?.length === 3 ? [...b.colors] : [v.bg, v.accent, v.ink].map((c, i) => ok(c, i, plain)),
         copy: { head: typed.has('headline') && f('headline') ? f('headline') : v.headline || f('headline') || f('product'), sub: typed.has('sub') ? f('sub') : v.sub, points: textKind(layout) === 'points' ? fresh(texts.points, `${v.headline || ''}${headNow}${f('price')}`) : texts[textKind(layout)] || texts.points, number: f('price'), cta: f('cta'), brand: brandName() }
@@ -548,10 +645,17 @@ window.createMockup = (onPage) => {
   function drawThumbs() {
     const v = cur();
     if (!v || !box.isConnected) return;
-    $('[data-layouts]').innerHTML = Object.entries(C.LAYOUTS).filter(([id]) => id !== 'versus' || id === v.layout || lines(v.texts?.compare) >= 3).map(([id, name]) => `<button type="button" data-layout="${id}" aria-pressed="${id === v.layout}"><canvas></canvas>${name}</button>`).join('');
+    $('[data-layouts]').innerHTML = Object.entries(C.LAYOUTS).filter(([id]) => id === v.layout || (id === 'ready' ? window.Canva.on && !window.Canva.dry && !files.product?.length : id !== 'versus' || lines(v.texts?.compare) >= 3)).map(([id, name]) => `<button type="button" data-layout="${id}" aria-pressed="${id === v.layout}"><canvas></canvas>${name}</button>`).join('');
     $('[data-layouts]').querySelectorAll('button').forEach((b) => {
       C.draw(b.firstChild, C.build(spec(v, b.dataset.layout)), f('ratio'), 0.13);
-      b.onclick = () => { setLayout(v, b.dataset.layout); v.moves = {}; refresh(); };
+      b.onclick = async () => {
+        if (v.busy || working) return;
+        const had = v.photo, back = v.layout;
+        swap(v, b.dataset.layout); v.moves = {}; drawGrid(); refresh();
+        if (v.photo || !had) return;
+        await redo($('[data-regen]'), v.layout !== 'ready' ? shoot : async () => { if (!await shootAd(v, 2)) throw new Error('โฆษณาที่ได้สะกดไม่ตรง จึงกลับไปใช้แบบเดิม'); })();
+        if (!v.photo) { swap(v, back); drawGrid(); refresh(); }
+      };
     });
   }
   // วาดแบบที่เลือกใหม่ทั้งภาพใหญ่ ภาพย่อ และช่องแก้ไข
@@ -570,7 +674,7 @@ window.createMockup = (onPage) => {
     $('[data-reset-pos]').hidden = !Object.keys(v.moves).length;
     const shown = new Set(items.map((x) => x.key));
     const lost = [[v.copy.points.trim() && !shown.has('point0'), 'จุดเด่น'], [v.copy.cta && !shown.has('cta'), 'ปุ่ม'], [v.copy.number && !shown.has('number') && !v.copy.head.includes(v.copy.number), 'ตัวเลขเด่น'], [v.copy.sub && !shown.has('sub'), 'คำโปรย']].filter(([x]) => x).map(([, n]) => n);
-    $('[data-missing]').textContent = lost.length ? `การจัดวางนี้มีที่ไม่พอสำหรับ${lost.join(' และ')} เลือกแบบอื่นถ้าต้องการให้แสดง` : '';
+    $('[data-missing]').textContent = v.layout === 'ready' ? 'ตัวหนังสือของแบบนี้อยู่ในภาพ แก้ข้อความแล้วกดสร้างภาพใหม่ ถ้าอยากแก้ทีละชิ้นให้เลือกการจัดวางอื่น หรือส่งเข้า Canva แล้วใช้ Magic Layers แยกชิ้น' : lost.length ? `การจัดวางนี้มีที่ไม่พอสำหรับ${lost.join(' และ')} เลือกแบบอื่นถ้าต้องการให้แสดง` : '';
     drawCheck();
     preview();
   }
@@ -604,7 +708,7 @@ window.createMockup = (onPage) => {
   $('[data-edit-one]').onclick = () => {
     if (!cur()?.photo) return say('แบบนี้ยังไม่มีภาพ กดสร้างภาพใหม่ก่อน');
     if (!f('edit')) return say('พิมพ์ก่อนว่าอยากแก้อะไร');
-    redo($('[data-edit-one]'), async (v) => { v.photo = await makeImage(`Edit the attached image: ${f('edit')}. Keep everything else the same. No text, letters, numbers or logos.`, [v.photo]); })();
+    redo($('[data-edit-one]'), async (v) => { if (v.layout === 'ready') { if (!await shootAd(v, 2, f('edit'))) throw new Error('ภาพใหม่สะกดไม่ตรง จึงเก็บภาพเดิมไว้ ลองอีกครั้งได้'); return; } v.photo = await makeImage(`Edit the attached image: ${f('edit')}. Keep everything else the same. No text, letters, numbers or logos.`, [v.photo]); })();
   };
 
   // ลากย้าย
@@ -638,7 +742,7 @@ window.createMockup = (onPage) => {
       const [url] = await window.Canva.send([items], title, (pages) => C.pptx(pages, ratio));
       window.Taste.used(v);
       $('[data-canva-out] a').href = url; $('[data-canva-out]').hidden = false;
-      say('ส่งเข้า Canva แล้ว ข้อความและภาพแยกชิ้นให้แก้ต่อได้');
+      say(v.layout === 'ready' ? 'ส่งเข้า Canva แล้ว แบบนี้เป็นภาพเดียว เลือกภาพแล้วใช้ Magic Layers ใน Canva เพื่อแยกชิ้น' : 'ส่งเข้า Canva แล้ว ข้อความและภาพแยกชิ้นให้แก้ต่อได้');
       if (v === cur()) { el('canvaUrl').value = url; writeJson(window.brandKey(CANVA_KEY), { ...readJson(window.brandKey(CANVA_KEY), {}), [canvaKey()]: url }); syncCanva(); }
     } catch (err) { say(err.message); }
     e.target.disabled = false;
@@ -674,9 +778,14 @@ window.createMockup = (onPage) => {
       `\nข้อความบนภาพ (สะกดตามนี้ทุกตัว ห้ามเพิ่มตัวเลขหรือเงื่อนไข)`,
       copy.head ? `- พาดหัว: ${copy.head}` : '', copy.sub ? `- คำโปรย: ${copy.sub}` : '', copy.points.trim() ? `- จุดเด่น: ${copy.points.trim().split('\n').join(' / ')}` : '', copy.number ? `- ตัวเลขเด่น: ${copy.number}` : '', copy.cta ? `- ปุ่ม: ${copy.cta}` : '- ไม่ต้องมีปุ่ม',
       `\nโจทย์`, !v && f('content') ? f('content') : '', brief?.insight ? `- ${brief.insight}` : '', f('goal') ? `- เป้าหมาย: ${f('goal')}` : '', f('customer') ? `- กลุ่มลูกค้า: ${f('customer')}` : '',
-      v ? `\nแนวที่เลือกไว้: ${v.style_name}\n- แนวภาพ: ${v.medium}\n- การจัดวาง: ${C.LAYOUTS[v.layout]}\n- สี: พื้น ${v.colors[0]} เน้น ${v.colors[1]} ตัวอักษร ${v.colors[2]}\n- ฟอนต์: ${v.font.startsWith('UserFont_') ? 'ฟอนต์ไทยที่ใกล้เคียงกับแบรนด์' : v.font}\n- ภาพหลัก: สร้างด้วยตัวสร้างภาพของ Canva เป็นฉากโฆษณาเต็มใบตามนี้ ${sceneBrief(v)}` : (f('concept') ? `\nแนวภาพ: ${f('concept')}` : ''),
+      v ? `\nแนวที่เลือกไว้: ${v.style_name}\n- แนวภาพ: ${v.medium}\n- การจัดวาง: ${C.LAYOUTS[v.layout]}\n- สี: พื้น ${v.colors[0]} เน้น ${v.colors[1]} ตัวอักษร ${v.colors[2]}\n- ฟอนต์: ${v.font.startsWith('UserFont_') ? 'ฟอนต์ไทยที่ใกล้เคียงกับแบรนด์' : v.font}` : (f('concept') ? `\nแนวภาพ: ${f('concept')}` : ''),
       refLook ? `\nสิ่งที่หยิบจากภาพอ้างอิง: ${refLook}` : '', links.length ? `ลิงก์ภาพอ้างอิง (ดูอารมณ์และการจัดวาง ห้ามลอกงานหรือโลโก้)\n${links.map((r) => `- ${r.url}`).join('\n')}` : '',
-      `\nวิธีทำให้ดูเป็นงานโฆษณา\n- ภาพหลักเต็มพื้นที่ ไม่มีตัวหนังสือฝังอยู่ และเว้นที่โล่งไว้ให้พาดหัว\n- พาดหัวใหญ่จนอ่านออกบนมือถือ แยกเป็นสองบรรทัดต่างสี และซ้อนตัวหนังสือสีเข้มเยื้องไว้ข้างหลังให้ดูหนา\n- ข้อความทุกชิ้นแก้ได้ ไม่ทับตัวเอกของภาพ และอยู่ห่างขอบ\n- ใส่คำว่า "${window.Creator.LABEL}" ตัวเล็กที่มุมภาพ\n- ดูภาพตัวอย่างหลังจัดเสร็จ ถ้าอ่านยากหรือทับกันให้แก้ก่อนส่ง`, extra ? `เพิ่มเติม: ${extra}` : ''
+      `\nวิธีทำ (ทำตามลำดับ)
+1. ให้ตัวสร้างภาพของ Canva วาดโฆษณาทั้งใบพร้อมตัวหนังสือไทยในภาพ${v ? ` ด้วยคำสั่งนี้\n${adBrief(v)}` : ' พาดหัวเป็นตัวหนังสือสามมิติหนาใหญ่ มีตัวเอกสามมิติซ้อนพาดหัวเล็กน้อย ริบบิ้น และแถบข้อดีมีไอคอน ฉากเป็นสีแบรนด์ทั้งใบ'}
+2. อ่านตัวสะกดทีละคำเทียบกับข้อความด้านบน ถ้าผิดให้สร้างใหม่
+3. แยกภาพนั้นเป็นชิ้น (separate image layers) เพื่อให้ฉันย้ายและแก้ทุกชิ้นได้
+4. เทียบกับภาพก่อนแยก ถ้าพาดหัวกลายเป็นตัวแบน ให้สร้างเฉพาะพาดหัวสามมิติบนพื้นขาว ลบพื้นหลัง แล้ววางแทน ป้ายที่เสียให้ทำใหม่ด้วยรูปทรงและข้อความจริงของ Canva
+5. ใส่คำว่า "${window.Creator.LABEL}" ตัวเล็กที่มุมภาพ แล้วดูภาพตัวอย่าง ถ้าอ่านยาก ทับกัน หรือชิดขอบ ให้แก้ก่อนส่ง`, extra ? `เพิ่มเติม: ${extra}` : ''
     ].filter(Boolean).join('\n');
   }
   const copyText = async (txt, done) => { try { await navigator.clipboard.writeText(txt); say(done); } catch { window.prompt('คัดลอกข้อความนี้', txt); } };

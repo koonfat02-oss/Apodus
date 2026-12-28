@@ -27,7 +27,7 @@
   function avoid() {
     const sum = {};
     all().forEach((x) => { if (x.like) sum[x.layout] = (sum[x.layout] || 0) - 1; else if (WHY[x.why] !== false) sum[x.layout] = (sum[x.layout] || 0) + 1; });
-    return Object.keys(sum).filter((k) => k !== 'scene' && sum[k] >= 2); // ฉากโฆษณาเปลี่ยนไอเดียทุกครั้ง จึงไม่ตัดทั้งแนว
+    return Object.keys(sum).filter((k) => !['scene', 'ready'].includes(k) && sum[k] >= 2); // ฉากโฆษณาเปลี่ยนไอเดียทุกครั้ง จึงไม่ตัดทั้งแนว
   }
 
   function row(v) {

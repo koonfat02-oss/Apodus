@@ -2,7 +2,7 @@
 // ข้อความไทยวาดจากฟอนต์จริงเสมอ จึงไม่เพี้ยนเหมือนให้ AI วาดตัวหนังสือ
 (() => {
   // ต้องตรงกับ LAYOUTS และ FONTS ใน api/storyboard.js
-  const LAYOUTS = { scene: 'ฉากโฆษณา', info: 'อินโฟกราฟิก', versus: 'เปรียบเทียบ', touch: 'นิ้วแตะสินค้า', road: 'คำใหญ่กับสินค้า', life: 'คนใช้จริง', gain: 'เลขใหญ่กับข้อดี', stage: 'สินค้าบนเวที', cover: 'ภาพเต็ม ข้อความล่าง', sky: 'ภาพเต็ม ข้อความบน', side: 'แบ่งครึ่ง', slant: 'ตัดเฉียง', frame: 'กรอบนิตยสาร', type: 'ตัวอักษรใหญ่', arch: 'ช่องโค้ง', card: 'การ์ดซ้อนภาพ', ticket: 'ตั๋วคูปอง', list: 'รายการข้อ', poster: 'แถบโปสเตอร์', bubble: 'วงกลมใหญ่' };
+  const LAYOUTS = { ready: 'โฆษณาสำเร็จรูป', scene: 'ฉากโฆษณา', info: 'อินโฟกราฟิก', versus: 'เปรียบเทียบ', touch: 'นิ้วแตะสินค้า', road: 'คำใหญ่กับสินค้า', life: 'คนใช้จริง', gain: 'เลขใหญ่กับข้อดี', stage: 'สินค้าบนเวที', cover: 'ภาพเต็ม ข้อความล่าง', sky: 'ภาพเต็ม ข้อความบน', side: 'แบ่งครึ่ง', slant: 'ตัดเฉียง', frame: 'กรอบนิตยสาร', type: 'ตัวอักษรใหญ่', arch: 'ช่องโค้ง', card: 'การ์ดซ้อนภาพ', ticket: 'ตั๋วคูปอง', list: 'รายการข้อ', poster: 'แถบโปสเตอร์', bubble: 'วงกลมใหญ่' };
   const FONTS = { Prompt: 700, Kanit: 700, Anuphan: 700, 'IBM Plex Sans Thai': 700, 'Noto Serif Thai': 700, Trirong: 700, Chonburi: 400, Mitr: 600, 'Bai Jamjuree': 700, Itim: 400, Sriracha: 400, Pridi: 600 };
   const BODY = { Chonburi: 'Anuphan', Sriracha: 'Anuphan' }; // ฟอนต์หัวเรื่องที่อ่านยากเมื่อตัวเล็ก
   const RATIOS = { '1:1': 1080, '4:5': 1350, '9:16': 1920, '16:9': 608 };
@@ -241,6 +241,16 @@
     const pair = (p) => { const i = p.search(/[:：]/); return i > 1 ? [p.slice(0, i).trim(), p.slice(i + 1).trim()] : [p, '']; };
 
     const draw = {
+      // โฆษณาที่ Canva วาดมาทั้งใบรวมตัวหนังสือ เว็บเติมแค่โลโก้จริง ภาพคนละสัดส่วนให้เห็นครบทั้งใบ ไม่ตัดข้อความทิ้ง
+      ready() {
+        const im = spec.photo, k = im ? Math.min(W / im.width, H / im.height) : 0, near = !im || Math.min(im.width * k / W, im.height * k / H) > 0.94;
+        if (near) photo(0, 0, W, H);
+        else {
+          rect(0, 0, W, H, bg, { fixed: true });
+          photo((W - im.width * k) / 2, (H - im.height * k) / 2, im.width * k, im.height * k);
+        }
+        if (spec.logo) mark(isWide ? 32 : 44, (tall ? H * 0.12 : 0) + (isWide ? 28 : 40));
+      },
       // ภาพทั้งฉากจาก AI ข้อความวางตรงที่ว่างจริงของภาพนั้น
       scene() {
         photo(0, 0, W, H);
@@ -672,7 +682,7 @@
     };
     (draw[spec.layout] || draw.cover)();
     // สินค้าจริงที่อัปโหลด วางในส่วนภาพของแบบนั้น
-    (['touch', 'road', 'life', 'info', 'versus'].includes(spec.layout) ? [] : spec.products || []).forEach((img, i, all) => {
+    (['ready', 'touch', 'road', 'life', 'info', 'versus'].includes(spec.layout) ? [] : spec.products || []).forEach((img, i, all) => {
       const w = focus.w * (all.length > 1 ? 0.62 / all.length : 0.56), h = focus.h * 0.78;
       const at = items.findIndex((x) => x.type === 'text' || x.g);
       items.splice(at < 0 ? items.length : at, 0, { type: 'img', key: 'product', img, fit: 'contain', shadow: true, x: focus.x + focus.w * (0.5 + (i - (all.length - 1) / 2) * 0.32) - w / 2, y: focus.y + focus.h * 0.14, w, h });
@@ -814,6 +824,7 @@
   // แต่ละแนวใช้ได้เมื่อเข้ากับเรื่องของโพสต์เท่านั้น แนวที่สินค้าเป็นพระเอกต้องมีรูปสินค้าจริง
   const SHOW = ['touch', 'road', 'stage'];
   function fits(id, { head = '', about = '', points = 0, hero = false, big = '', brand = '', rows = 0 }) {
+    if (id === 'ready') return false; // หน้า Mockup เลือกเองเมื่อ Canva พร้อม
     if (SHOW.includes(id) && !hero) return false;
     if (id === 'touch') return /นิ้ว|แตะ|ออนไลน์|แอป|คลิก|กดสั่ง|กดจอง|หน้าจอ|มือถือ/.test(`${head} ${about}`);
     if (id === 'road') return /ไกล|ใกล้|ระยะทาง|เดินทาง|ส่งถึง|ถึงบ้าน|ถึงที่/.test(head) && (!big || (head.includes(big) && big !== brand && /[ก-๙]{2}/.test(big)));
