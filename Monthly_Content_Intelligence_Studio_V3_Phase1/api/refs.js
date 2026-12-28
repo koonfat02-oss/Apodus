@@ -32,6 +32,8 @@ export default async function handler(req, res) {
       return res.status(403).json({ error: 'บัญชีนี้ไม่มีสิทธิ์' });
     }
 
+    if (req.query.img) return await sendImage(String(req.query.img), res);
+
     const rawQ = String(req.query.q || '').slice(0, 100).trim();
     if (!rawQ) return res.status(400).json({ error: 'กรุณาพิมพ์คำค้นหา' });
     const q = encodeURIComponent(rawQ);
@@ -67,6 +69,22 @@ export default async function handler(req, res) {
   }
 }
 
+// ส่งภาพย่อผ่านเซิร์ฟเวอร์ เพราะเว็บต้นทางไม่ยอมให้หน้าเว็บอื่นอ่านพิกเซลไปใช้เป็นภาพอ้างอิง
+// รับเฉพาะโฮสต์ของบริการค้นภาพที่ใช้อยู่ เพื่อไม่ให้ถูกใช้ยิงไปที่อื่น
+const IMAGE_HOSTS = /^(encrypted-tbn\d\.gstatic\.com|images\.unsplash\.com|plus\.unsplash\.com|i\.pinimg\.com)$/;
+async function sendImage(link, res) {
+  let url;
+  try { url = new URL(link); } catch { return res.status(400).json({ error: 'ลิงก์ภาพไม่ถูกต้อง' }); }
+  if (url.protocol !== 'https:' || url.port || !IMAGE_HOSTS.test(url.hostname)) return res.status(400).json({ error: 'ไม่รองรับภาพจากเว็บนี้' });
+  const r = await fetch(url, { redirect: 'error' });
+  const type = r.headers.get('content-type') || '';
+  if (!r.ok || !/^image\/(jpeg|png|webp|gif|avif)/.test(type) || Number(r.headers.get('content-length')) > 4e6) return res.status(502).json({ error: 'เปิดภาพต้นทางไม่ได้' });
+  const body = Buffer.from(await r.arrayBuffer());
+  if (body.length > 4e6) return res.status(502).json({ error: 'ภาพต้นทางใหญ่เกินไป' });
+  res.setHeader('Content-Type', type);
+  return res.status(200).send(body);
+}
+
 // Serper.dev Google Images API (ฟรี 2,500 ครั้ง ไม่ต้องผูกบัตร; เน้นผลลัพธ์ไทยและติดรูปจาก Pinterest ด้วย)
 async function fromSerper(rawQ, apiKey) {
   const r = await fetch('https://google.serper.dev/images', {
@@ -85,13 +103,14 @@ async function fromSerper(rawQ, apiKey) {
   if (!r.ok) throw new Error('serper');
   const data = await r.json();
   return (data.images || []).slice(0, 12).map((p) => {
-    const src = p.thumbnailUrl || p.imageUrl;
+    const src = p.thumbnailUrl;
     if (!src) return null;
     const sourceLabel = p.source ? `${p.source} / Google` : 'Google Images';
     return {
       src,
       url: p.link || p.imageUrl || `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(rawQ)}`,
-      by: `${(p.title || 'Ref').slice(0, 48)} (${sourceLabel})`
+      by: `${(p.title || 'Ref').slice(0, 48)} (${sourceLabel})`,
+      w: p.thumbnailWidth, h: p.thumbnailHeight
     };
   }).filter(Boolean);
 }

@@ -119,13 +119,14 @@
       open(id, 'brands');
     };
 
-    el('brandDelete').onclick = () => {
+    el('brandDelete').onclick = async () => {
       const b = active();
       if (db.list.length < 2) return;
-      if (!window.confirm(`ลบ “${b.name}” พร้อมรายงาน ปฏิทิน และ Snapshot ทั้งหมดของแบรนด์นี้ การลบนี้กู้คืนไม่ได้`)) return;
+      if (!window.confirm(`ลบ “${b.name}” พร้อมรายงาน ปฏิทิน ภาพอ้างอิง และ Snapshot ทั้งหมดของแบรนด์นี้ การลบนี้กู้คืนไม่ได้`)) return;
       window.Brands.beforeSwitch = null;
       window.Brands.deleting = true;
       DATA_KEYS.forEach((k) => localStorage.removeItem(keyFor(k, b.id)));
+      await window.Refs?.clear(b.id).catch(() => {});
       db.list = db.list.filter((x) => x.id !== b.id);
       open(db.list[0].id, 'brands');
     };

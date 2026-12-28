@@ -34,7 +34,7 @@ export default async function handler(req, res) {
 
     // FLUX.2 klein รับ multipart และภาพอ้างอิงได้สูงสุด 4 ภาพ (แต่ละภาพต้องเล็กกว่า 512x512)
     const model = /flux-2/.test(CLOUDFLARE_IMAGE_MODEL || '') ? CLOUDFLARE_IMAGE_MODEL : '@cf/black-forest-labs/flux-2-klein-4b';
-    const size = { '1:1': [1024, 1024], '4:5': [896, 1120], '9:16': [720, 1280] }[req.body.aspect_ratio] || [1024, 1024];
+    const size = { '1:1': [1024, 1024], '4:5': [896, 1120], '9:16': [720, 1280], '16:9': [1280, 720] }[req.body.aspect_ratio] || [1024, 1024];
     const form = new FormData();
     form.append('prompt', cleanPrompt.slice(0, 2048));
     form.append('width', String(size[0]));
