@@ -21,11 +21,11 @@
   window.Autopilot = { clear };
 
   let run = null, running = false, stopping = false, saveFailed = false, workers = null;
-  const opened = new Set();
+  const opened = new Set(), queue = [];
   const persist = (rec) => store('readwrite', (s) => s.put(rec)).catch(() => { saveFailed = true; });
   const saveHead = () => persist({ id: `${brandId}:head`, brand: brandId, file: run.file, issues: run.issues, opts: run.opts, total: run.items.length });
   const saveItem = (it) => persist({
-    id: `${brandId}:${it.n}`, brand: brandId, n: it.n, c: it.c, still: it.still, status: it.status === 'doing' ? 'wait' : it.status, text: it.text,
+    id: `${brandId}:${it.n}`, brand: brandId, n: it.n, c: it.c, still: it.still, mode: it.mode, concepts: it.concepts, status: it.status === 'doing' ? 'wait' : it.status, text: it.text,
     out: it.out?.kind === 'image' ? { ...it.out, variations: it.out.variations.map((v) => ({ ...v, busy: false, photo: v.photo?.src || null })) } : it.out
   });
   async function restore() {
@@ -39,12 +39,12 @@
 
   const box = document.createElement('div');
   box.innerHTML = `
-    <label class="card drop ap-drop"><b>วางไฟล์แผนที่นี่ หรือกดเพื่อเลือกไฟล์</b><span class="panel-note">PowerPoint, PDF, Word, Excel, CSV, ข้อความ หรือรูปถ่ายแผน เลือกไฟล์แล้วระบบเริ่มทำทันที</span><input type="file" accept=".pptx,.pdf,.docx,.xlsx,.xls,.csv,.txt,.md,image/png,image/jpeg,image/webp" data-file></label>
+    <label class="card drop ap-drop"><b>วางไฟล์แผนที่นี่ หรือกดเพื่อเลือกไฟล์</b><span class="panel-note">PowerPoint, PDF, Word, Excel, CSV, ข้อความ หรือรูปถ่ายแผน ระบบแยกงานแล้วทำให้เองทุกงาน</span><input type="file" accept=".pptx,.pdf,.docx,.xlsx,.xls,.csv,.txt,.md,image/png,image/jpeg,image/webp" data-file></label>
     <details class="ap-set"><summary>ตั้งค่า</summary><div class="mk-opts" style="margin-top:8px">
       <label class="tool-label">ขนาดภาพนิ่ง<select class="field" data-o="ratio"><option value="1:1">จัตุรัส 1:1</option><option value="4:5">ฟีดแนวตั้ง 4:5</option><option value="9:16">สตอรี่ 9:16</option><option value="16:9">แนวนอน 16:9</option></select></label>
       <label class="tool-label">ภาพนิ่งงานละ<select class="field" data-o="count"><option value="1">1 แบบ</option><option value="2" selected>2 แบบ</option><option value="4">4 แบบ</option></select></label>
       <label class="tool-label">ความยาวคลิป<select class="field" data-o="duration"><option value="15">15 วินาที</option><option value="30" selected>30 วินาที</option><option value="60">60 วินาที</option></select></label></div>
-      <div class="mk-checks" style="margin-top:10px"><label><input type="checkbox" data-o="lock"> ใช้สีและฟอนต์ของแบรนด์ทุกงาน</label><label><input type="checkbox" data-o="board"> ใช้ ref ที่เลือกไว้ในคลังกับทุกงาน แทนการค้นใหม่</label></div></details>
+      <div class="mk-checks" style="margin-top:10px"><label><input type="checkbox" data-o="start" checked> เริ่มทำทุกงานเองหลังอ่านไฟล์</label><label><input type="checkbox" data-o="lock"> ใช้สีและฟอนต์ของแบรนด์ทุกงาน</label><label><input type="checkbox" data-o="board"> ใช้ ref ที่เลือกไว้ในคลังกับทุกงาน แทนการค้นใหม่</label></div></details>
     <p role="status" data-say class="rf-say"></p>
     <div data-run hidden><div class="rf-head"><h2 class="panel-title" data-title></h2><div class="rf-row"><button type="button" class="btn-line" data-stop>หยุดหลังงานนี้</button><button type="button" class="btn-main" data-go>ทำต่อ</button><button type="button" class="btn-main" data-zip>ดาวน์โหลดทั้งหมด</button></div></div>
       <div class="ap-bar"><i data-bar></i></div><details data-issues hidden><summary></summary><ul></ul></details><div class="ap-list" data-list></div></div>`;
@@ -53,16 +53,29 @@
   const opt = (n) => { const e = $(`[data-o="${n}"]`); return e.type === 'checkbox' ? e.checked : e.value; };
 
   const card = (it) => $(`[data-n="${it.n}"]`);
-  const buttons = (it) => (it.out && it.status !== 'doing' ? `<button type="button" class="btn-line" data-act="open">${it.still ? 'เปิดแก้' : 'เปิดบท'}</button><button type="button" class="btn-line" data-act="pptx">PPTX</button><button type="button" class="link-btn" data-act="redo" ${running ? 'disabled' : ''}>${it.status === 'error' ? 'ทำภาพที่ขาดต่อ' : 'ทำใหม่'}</button>` : it.status === 'error' ? `<button type="button" class="btn-line" data-act="redo" ${running ? 'disabled' : ''}>ลองใหม่</button>` : '');
+  const REFS = [['Google Images', 'https://www.google.com/search?tbm=isch&q=', ' advertising'], ['Pinterest', 'https://www.pinterest.com/search/pins/?q=', ' ad design'], ['Behance', 'https://www.behance.net/search/projects?search=', ' social media'], ['Meta Ad Library', 'https://www.facebook.com/ads/library/?active_status=all&ad_type=all&country=TH&q='], ['TikTok', 'https://www.tiktok.com/search?q=']];
+  const links = (c) => REFS.map(([name, base, tail]) => { const url = esc(base + encodeURIComponent(tail && c.keywords && c.keywords !== '-' ? c.keywords + tail : c.title)); return `<li><a href="${url}" target="_blank" rel="noopener">${name}</a> <button type="button" class="link-btn" data-url="${url}">คัดลอก URL</button></li>`; }).join('');
+  // ทุกปุ่มทำเองจนจบ ถ้ามีงานอื่นทำอยู่จะเข้าคิวเป็นงานถัดไป
+  function buttons(it) {
+    if (it.status === 'doing') return '';
+    const b = (act, text, main) => `<button type="button" class="${main ? 'btn-main' : 'btn-line'}" data-act="${act}">${text}</button>`;
+    const half = it.out && it.status === 'error' && !it.still;
+    return (it.still
+      ? b('auto', it.out ? 'สร้างภาพใหม่' : 'สร้างภาพอัตโนมัติ', !it.out) + b('concepts', it.concepts ? 'คิดคอนเซ็ปต์ใหม่' : 'ให้ AI คิดคอนเซ็ปต์') + b('open', 'เปิดใน Mockup')
+      : b('auto', half ? 'ทำภาพที่ขาดต่อ' : it.out ? 'เขียนบทและสร้างภาพใหม่' : 'เขียนบทและสร้างภาพ', !it.out || half) + (it.out ? b('open', 'เปิดใน Storyboard') : '')) + (it.out ? b('pptx', 'PPTX') : '');
+  }
   async function paint(it) {
     const el = card(it), o = it.out;
     if (!el) return;
-    const about = o?.kind === 'image' ? o.brief?.insight : o ? o.caption : it.c.need;
-    el.innerHTML = `<div class="rf-row" style="justify-content:space-between"><h3>${esc(it.c.title)}</h3><span class="panel-note">${esc([it.c.date, it.c.format].filter((x) => x && x !== '-').join(' '))}</span></div>
-      <p class="panel-note">${esc(about)}</p><p data-text>${esc(it.text)}</p>
+    const about = o?.kind === 'image' ? o.brief?.insight : o?.caption;
+    el.innerHTML = `<div class="rf-row" style="justify-content:space-between"><h3>${it.n + 1}. ${esc(it.c.title)}</h3><span class="ap-tag">${esc([it.c.date, it.c.format].filter((x) => x && x !== '-').join(' '))}</span></div>
+      <p class="panel-note">${esc(it.c.need)}</p>${about ? `<p>${esc(about)}</p>` : ''}
+      <div class="rf-row">${buttons(it)}</div>
+      <p data-text role="status">${esc(it.text)}</p>
+      ${it.concepts ? `<ol class="ap-ideas">${it.concepts.map((k) => `<li><b>${esc(k.name)}</b> ${esc(k.idea)}</li>`).join('')}</ol>` : ''}
       ${o?.kind === 'image' ? `${o.refs.length ? `<div class="mk-used" style="margin:0"><span>ref ที่ใช้</span>${o.refs.map((r) => `<a ${r.url ? `href="${esc(r.url)}" target="_blank" rel="noopener"` : ''} title="${esc(r.why || r.by)}"><img src="${r.data}" alt="${esc(r.why || r.by || 'ภาพอ้างอิง')}"></a>`).join('')}</div>` : ''}<div class="ap-out">${o.variations.map((v, i) => `<button type="button" data-act="open" data-i="${i}"><canvas></canvas>${esc(v.style_name)}</button>`).join('')}</div>` : ''}
       ${o?.kind === 'video' ? `<div class="ap-film">${o.scenes.map((s, i) => (o.images[i] ? `<img src="${o.images[i]}" alt="ฉากที่ ${i + 1}: ${esc(s.visual)}">` : '<span></span>')).join('')}</div>` : ''}
-      <div class="rf-row">${buttons(it)}</div>`;
+      <details><summary>Reference</summary><ul class="ap-refs">${links(it.c)}</ul></details>`;
     if (o?.kind === 'image') { const pages = await window.Mockup.pages(o); el.querySelectorAll('canvas').forEach((c, i) => window.Compose.draw(c, pages[i], o.fields.ratio, 0.45)); }
   }
   function drawHead() {
@@ -70,11 +83,11 @@
     $('.ap-drop').classList.toggle('busy', Boolean(run));
     $('[data-file]').disabled = running;
     if (!run) return;
-    const done = run.items.filter((x) => x.status === 'done').length, left = run.items.some((x) => x.status === 'wait' || x.status === 'error');
+    const done = run.items.filter((x) => x.status === 'done').length, left = run.items.some(isLeft);
     $('[data-title]').textContent = `${run.file} เสร็จ ${done} จาก ${run.items.length} งาน`;
     $('[data-bar]').style.width = `${(done / run.items.length) * 100}%`;
     $('[data-stop]').hidden = !running; $('[data-stop]').disabled = stopping;
-    $('[data-go]').hidden = running || !left;
+    $('[data-go]').hidden = running || !left; $('[data-go]').textContent = done ? 'ทำต่อ' : 'ทำทุกงาน';
     $('[data-zip]').hidden = running || !run.items.some((x) => x.out);
     $('[data-issues]').hidden = !run.issues.length;
     $('[data-issues] summary').textContent = `ข้อสังเกตในไฟล์ ${run.issues.length} จุด`;
@@ -87,42 +100,55 @@
     run.items.forEach(paint);
   }
 
-  async function work(only) {
-    if (running) return;
+  const isLeft = (x) => x.status === 'wait' || x.status === 'error';
+  async function think(it, tell) {
+    tell('กำลังคิดคอนเซ็ปต์');
+    const d = await window.studioAI({ step: 'concepts', brand: window.Brands.active().name, topic: `หัวข้อ: ${it.c.title}\nเป้าหมาย: ${it.c.objective || '-'}\nรายละเอียด: ${it.c.need || '-'}\nห้ามซ้ำกับไอเดียเหล่านี้: ${(it.concepts || []).map((k) => k.name).join(' / ') || '-'}` });
+    return d.concepts.slice(0, 3);
+  }
+  const asOrder = (list) => `ทำ ${list.length} แบบ แบบละ 1 คอนเซ็ปต์ตามลำดับนี้ และใช้ชื่อคอนเซ็ปต์เป็น style_name ${list.map((k, i) => `${i + 1}) ${k.name}: ${k.idea} พาดหัว "${k.headline}" ข้อความรอง "${k.sub}" ภาพ: ${String(k.visual).slice(0, 500)}`).join(' ')}`;
+
+  async function work(list, front) {
+    list.forEach((it) => { if (it.status !== 'doing' && !queue.includes(it)) it.text = 'รอคิว'; });
+    const add = list.filter((it) => it.status !== 'doing');
+    add.forEach((it) => { if (queue.includes(it)) queue.splice(queue.indexOf(it), 1); });
+    if (front) queue.unshift(...add); else queue.push(...add);
+    if (running) { add.forEach((it) => { it.text = 'ทำเป็นงานถัดไป'; paint(it); }); return; }
     running = true; stopping = false;
     window.Brands.toolsTouched = true;
     workers ||= { still: window.createMockup(false), video: window.createStoryboard(false) };
-    const queue = only || run.items.filter((x) => x.status === 'wait' || x.status === 'error');
     let bad = 0, why = '';
     drawAll();
-    for (const it of queue) {
-      if (stopping) break;
-      const half = it.status === 'error' && !it.still ? it.out : null;
+    while (queue.length && !stopping) {
+      const it = queue.shift(), old = it.out;
+      const half = it.status === 'error' && !it.still ? old : null;
       it.status = 'doing'; it.out = half; it.text = '';
       say(`กำลังทำงานที่ ${it.n + 1} จาก ${run.items.length} เปิดแท็บนี้ค้างไว้ได้เลย`);
       await paint(it); drawHead();
       const tell = (t) => { it.text = t; const p = card(it)?.querySelector('[data-text]'); if (p) p.textContent = t; };
       try {
         const c = { ...it.c, brand: window.Brands.active().name };
+        const fresh = it.still && it.mode === 'concepts' ? await think(it, tell) : null;
         const out = it.still
-          ? await workers.still.auto(c, { ...run.opts, ratio: /story|สตอรี่/i.test(it.c.format) ? '9:16' : run.opts.ratio }, tell)
+          ? await workers.still.auto(c, { ...run.opts, ratio: /story|สตอรี่/i.test(it.c.format) ? '9:16' : run.opts.ratio, ...(fresh ? { count: fresh.length, extra: asOrder(fresh) } : {}) }, tell)
           : await workers.video.auto(c, run.opts, tell, half);
         const pics = out.kind === 'image' ? out.variations.filter((v) => v.photo).length : out.images.filter(Boolean).length;
         if (out.kind === 'image' && !pics) throw new Error(out.variations[0]?.error || 'สร้างภาพไม่สำเร็จ');
         const short = out.kind === 'video' && pics < out.scenes.length;
-        it.out = out; it.status = short ? 'error' : 'done'; it.text = out.note || '';
+        it.out = out; it.concepts = fresh; it.status = short ? 'error' : 'done'; it.text = out.note || '';
         bad = short ? bad + 1 : 0; if (short) why = out.note;
         const cal = window.Calendar.get(it.c.calId);
         if (!short && cal && ['planned', 'in_progress'].includes(cal.status)) window.Calendar.update(cal.id, { status: 'review' });
-      } catch (e) { it.status = 'error'; it.text = `ยังทำไม่สำเร็จ: ${e.message}`; bad++; why = e.message; }
+      } catch (e) { it.out = old; it.status = old && it.still ? 'done' : 'error'; it.text = `ยังทำไม่สำเร็จ: ${e.message}`; bad++; why = e.message; } // ของเดิมที่ทำไว้ไม่หาย
       await saveItem(it); await paint(it); drawHead();
       if (bad >= 2) break; // ล้มเหลวติดกัน มักเป็นโควตาหมด ไม่ฝืนทำต่อให้เสียโควตาส่วนอื่น
     }
     const paused = stopping;
+    queue.splice(0).forEach((it) => { it.text = ''; });
     running = stopping = false;
     drawAll();
     const left = run.items.filter((x) => x.status !== 'done').length;
-    say([bad >= 2 ? `หยุดไว้ก่อนเพราะสร้างไม่สำเร็จติดกัน 2 งาน (${why}) กดทำต่อเมื่อพร้อม` : paused && left ? `หยุดแล้ว เหลือ ${left} งาน` : left ? `ทำครบแล้ว แต่มี ${left} งานที่ยังไม่สำเร็จ กดทำต่อเพื่อลองใหม่` : 'เสร็จทุกงานแล้ว งานในปฏิทินอยู่ในสถานะรอตรวจ', saveFailed ? 'เบราว์เซอร์เก็บผลไว้ไม่ได้ ดาวน์โหลดก่อนปิดหน้านี้' : ''].filter(Boolean).join(' '));
+    say([bad >= 2 ? `หยุดไว้ก่อนเพราะสร้างไม่สำเร็จติดกัน 2 งาน (${why}) กดทำต่อเมื่อพร้อม` : paused ? `หยุดแล้ว เหลือ ${left} งาน` : left ? `เหลือ ${left} งาน กดทำต่อเพื่อให้ระบบทำจนครบ` : bad ? `ทำใหม่ไม่สำเร็จ ผลเดิมยังอยู่ (${why})` : 'เสร็จทุกงานแล้ว งานในปฏิทินอยู่ในสถานะรอตรวจ', saveFailed ? 'เบราว์เซอร์เก็บผลไว้ไม่ได้ ดาวน์โหลดก่อนปิดหน้านี้' : ''].filter(Boolean).join(' '));
   }
 
   async function start(file) {
@@ -140,13 +166,13 @@
       run = {
         file: file.name, issues: plan.issues,
         opts: { ratio: opt('ratio'), count: Number(opt('count')), duration: opt('duration'), lock: opt('lock'), board: opt('board') },
-        items: plan.contents.map((c, n) => ({ n, still: isStill(c.format), status: 'wait', text: 'รอคิว', out: null, c: { ...c, calId: all.find((x) => x.title === String(c.title).trim() && x.date === dateOf(c))?.id || '' } }))
+        items: plan.contents.map((c, n) => ({ n, still: isStill(c.format), mode: 'auto', concepts: null, status: 'wait', text: '', out: null, c: { ...c, calId: all.find((x) => x.title === String(c.title).trim() && x.date === dateOf(c))?.id || '' } }))
       };
       if (cal.undated) run.issues.push(`${cal.undated} งานไม่มีวันที่ อยู่ในช่องยังไม่กำหนดวันของปฏิทิน`);
       await saveHead();
       await Promise.all(run.items.map(saveItem));
       running = false;
-      await work();
+      if (opt('start')) await work(run.items); else { drawAll(); say(`แยกได้ ${run.items.length} งาน เลือกปุ่มในงานที่ต้องการ หรือกดทำทุกงาน`); }
     } catch (e) { running = false; drawHead(); say(e.message); }
   }
 
@@ -178,14 +204,17 @@
   drop.ondragleave = () => drop.classList.remove('over');
   drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); start(e.dataTransfer.files[0]); };
   $('[data-stop]').onclick = () => { stopping = true; drawHead(); };
-  $('[data-go]').onclick = () => work();
+  $('[data-go]').onclick = () => work(run.items.filter(isLeft));
   $('[data-zip]').onclick = async (e) => { e.target.disabled = true; try { await zip(); } catch (err) { say(err.message); } e.target.disabled = false; };
   $('[data-list]').onclick = async (e) => {
+    const link = e.target.closest('[data-url]');
+    if (link) { try { await navigator.clipboard.writeText(link.dataset.url); link.textContent = 'คัดลอกแล้ว'; } catch { link.textContent = 'คัดลอกไม่ได้'; } return; }
     const b = e.target.closest('[data-act]');
     if (!b) return;
     const it = run.items[b.closest('[data-n]').dataset.n];
-    if (b.dataset.act === 'redo') return work([it]);
+    if (b.dataset.act === 'auto' || b.dataset.act === 'concepts') { it.mode = b.dataset.act; return work([it], true); }
     if (b.dataset.act === 'pptx') { try { give(await toPptx(it.out), `${safe(it.c.title)}.pptx`); } catch (err) { say(err.message); } return; }
+    if (!it.out) return window.openMockup({ ...it.c, brand: window.Brands.active().name });
     opened.add(it);
     if (it.still) window.Mockup.open(it.out, b.dataset.i ? Number(b.dataset.i) : undefined); else window.Storyboard.open(it.out);
   };

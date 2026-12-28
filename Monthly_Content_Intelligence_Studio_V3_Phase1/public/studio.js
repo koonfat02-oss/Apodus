@@ -87,7 +87,7 @@ window.createStoryboard = (onPage) => {
       if (!parsed || typeof parsed.hook_score !== 'number') throw new Error('AI ตรวจผลไม่ครบ กรุณากดใหม่อีกครั้ง');
       return parsed;
     }
-    const key = { analysis: 'good', import: 'contents', storyboard: 'scenes', recommend: 'goal', mockup: 'headline', art_director: 'variations', brief: 'headline', read_refs: 'picks' }[body.step] || 'ideas';
+    const key = { analysis: 'good', import: 'contents', storyboard: 'scenes', recommend: 'goal', mockup: 'headline', art_director: 'variations', brief: 'headline', read_refs: 'picks', concepts: 'concepts' }[body.step] || 'ideas';
     if (!parsed?.[key]?.length) throw new Error('AI ตอบไม่ครบ กรุณากดใหม่อีกครั้ง');
     return parsed;
   }

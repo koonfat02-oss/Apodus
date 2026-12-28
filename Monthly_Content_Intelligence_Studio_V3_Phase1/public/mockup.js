@@ -20,7 +20,7 @@ window.createMockup = (onPage) => {
       <label class="tool-label">เนื้อหาโพสต์หรือโจทย์<textarea class="field" data-f="content" rows="4" placeholder="วางแคปชัน บรีฟ หรือพิมพ์สั้น ๆ ว่าอยากได้ภาพอะไร"></textarea></label>
       <div class="mk-opts">
         <label class="tool-label">ขนาด<select class="field" data-f="ratio"><option value="1:1">จัตุรัส 1:1</option><option value="4:5">ฟีดแนวตั้ง 4:5</option><option value="9:16">สตอรี่ 9:16</option><option value="16:9">แนวนอน 16:9</option></select></label>
-        <label class="tool-label">จำนวนแบบ<select class="field" data-f="varCount"><option>2</option><option selected>4</option><option>6</option></select></label>
+        <label class="tool-label">จำนวนแบบ<select class="field" data-f="varCount"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>6</option></select></label>
         <label class="tool-label">แนวภาพ<input class="field" data-f="concept" list="mkLooks" placeholder="เว้นว่างให้ AI เลือกหลายแนว"><datalist id="mkLooks">${LOOKS.map((l) => `<option value="${l}">`).join('')}</datalist></label>
       </div>
       <div class="mk-checks"><label><input type="checkbox" data-web-refs checked> หา ref จากอินเทอร์เน็ตก่อนออกแบบ</label><label><input type="checkbox" data-lock> ใช้สีและฟอนต์ของแบรนด์ทุกแบบ</label></div>
@@ -462,7 +462,7 @@ window.createMockup = (onPage) => {
     $('[data-brief]').hidden = true; $('[data-grid]').innerHTML = ''; refresh();
     window.Brands.toolsTouched = true;
   }
-  if (onPage) window.openMockup = (c) => { if (working) { window.goTo('mockup'); return say('กำลังออกแบบงานก่อนหน้าอยู่ รอให้เสร็จก่อน'); } fill(c); window.goTo('mockup'); say('ดึงข้อมูลงานมาแล้ว กดปุ่มเดียวเพื่อเริ่มออกแบบ'); };
+  if (onPage) window.openMockup = (c) => { if (working) { window.goTo('mockup'); return say('กำลังออกแบบงานก่อนหน้าอยู่ รอให้เสร็จก่อน'); } fill(c); window.goTo('mockup'); $('[data-make]').click(); };
 
   $('[data-audit-mk]').onclick = async (e) => {
     const out = $('[data-audit-mk-out]');
@@ -496,11 +496,11 @@ window.createMockup = (onPage) => {
   const FIELDS = ['content', 'ratio', 'varCount', 'concept', 'product', 'headline', 'sub', 'price', 'benefits', 'need', 'cta', 'displayBrand', 'customer', 'goal', 'extra', 'campaignInternal', 'canvaUrl'];
   const snapshot = () => ({ kind: 'image', fields: Object.fromEntries(FIELDS.map((n) => [n, el(n).value])), typed: [...typed], variations, sel, brief, briefOf, refs, refLook, linked, linkedDate, linkedFormat });
   return {
-    async auto(c, { ratio, count, lock, board }, tell) {
+    async auto(c, { ratio, count, lock, board, extra = '' }, tell) {
       onSay = tell;
       await brandReady;
       fill(c);
-      el('ratio').value = ratio; el('varCount').value = String(count); $('[data-lock]').checked = lock;
+      el('ratio').value = ratio; el('varCount').value = String(count); $('[data-lock]').checked = lock; el('extra').value = extra;
       say('กำลังวิเคราะห์เนื้อหาและกลุ่มลูกค้า');
       await analyse();
       say('กำลังหาภาพอ้างอิง');
