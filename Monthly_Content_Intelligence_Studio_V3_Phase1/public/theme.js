@@ -16,7 +16,8 @@
   const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
   const far = (a, b) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
   const vivid = (h) => { const c = rgb(h); return Math.max(...c) - Math.min(...c); };
-  const readable = (bg, want) => (want && contrast(bg, want) >= 4.5 ? want : contrast(bg, '#ffffff') >= contrast(bg, '#1a1a1a') ? '#ffffff' : '#1a1a1a');
+  // ตัวหนังสือบนภาพเป็นตัวใหญ่ จึงใช้เกณฑ์ตัวใหญ่ พื้นแดงหรือส้มสดจะได้ตัวขาวตามที่แบรนด์ใช้จริง
+  const readable = (bg, want) => (want && contrast(bg, want) >= 3.2 ? want : contrast(bg, '#ffffff') >= 3.2 ? '#ffffff' : '#1a1a1a');
 
   // สีเด่นในภาพ: สีที่กินพื้นที่มากที่สุด รวมกับสีสดที่อาจมีพื้นที่น้อย
   function colorsOf(im) {
@@ -71,6 +72,7 @@
     return out;
   }
 
+  const RULES = 2; // เพิ่มเมื่อวิธีเลือกสีเปลี่ยน สีที่ระบบเคยเลือกด้วยวิธีเก่าจะถูกหาใหม่หนึ่งครั้ง
   let lib = read(), saveFailed = false;
   // ย้ายสีที่เคยเก็บแยกตามพื้นที่ทำงานเข้าคลังกลาง
   const OLD = window.brandKey('mcis_brand_themes_v1');
@@ -106,6 +108,8 @@
     const logo = mark ? { logo: mark.logo, useLogo: true, ownLogo: true } : { logo: t?.logo || '', useLogo: Boolean(t?.logo && t.useLogo) };
     return colors ? { ...logo, colors: colors.colors, font: colors.fontFace || '', from: `จากหน้าแบรนด์ ${colors.name}`, fixed: true } : { ...t, ...logo };
   }
+  // มีสีที่เชื่อได้แล้ว: ตั้งเอง อัปโหลดโลโก้เอง หรือเลือกด้วยวิธีล่าสุด
+  const known = (name) => { const t = get(name); return Boolean(t && (t.fixed || t.uploaded || t.from === 'ตั้งเอง' || t.rules === RULES)); };
   const missed = (name) => lib[norm(name)]?.miss || '';
 
   // ให้ AI ตัดสินว่าภาพไหนเป็นของแบรนด์ แล้วเลือกสีจากที่วัดได้
@@ -118,13 +122,16 @@
       refs: shots.length ? [window.Refs.sheet(shots)] : []
     });
     const pool = [...new Set([...shots.flatMap((p) => p.colors.map((c) => c.hex)), ...fileColors])];
-    const snap = (h) => (/^#[0-9a-f]{6}$/i.test(h) ? pool.reduce((a, b) => (far(b, h) < far(a, h) ? b : a)) : null);
-    const bg = d.found === 'yes' && snap(d.bg);
-    if (!bg) return null;
-    let accent = snap(d.accent);
-    if (!accent || far(accent, bg) < 60) accent = mix(bg, readable(bg), 0.72); // แบรนด์สีเดียว ใช้เฉดของสีเดิมเป็นสีเน้น
+    const snap = (h, from = pool) => (/^#[0-9a-f]{6}$/i.test(h) ? from.reduce((a, b) => (far(b, h) < far(a, h) ? b : a)) : null);
     const logo = shots[Number(d.logo) - 1];
-    return { colors: [bg, accent, readable(bg, /^#[0-9a-f]{6}$/i.test(d.ink) ? d.ink : '')], why: d.why, from: logo ? (logo.url ? 'จากภาพที่ค้นเจอ' : 'จากภาพในไฟล์') : 'จากสีในไฟล์', logo: logo ? small(logo.im) : '', useLogo: false, url: logo?.url || '' };
+    // สีหลักต้องมีอยู่ในโลโก้ที่เลือก สีของสินค้าในภาพอื่นจึงแทรกเข้ามาไม่ได้
+    const mine = logo ? logo.colors.map((c) => c.hex) : pool, main = logo?.colors.find((c) => vivid(c.hex) > 50)?.hex;
+    let bg = d.found === 'yes' && snap(d.bg, mine);
+    if (bg && main && far(bg, d.bg) > 90) bg = main; // AI ตอบสีที่ไม่มีในโลโก้ ใช้สีสดที่กินพื้นที่มากสุดในโลโก้แทน
+    if (!bg) return null;
+    let accent = snap(d.accent, mine);
+    if (!accent || far(accent, bg) < 60) accent = mix(bg, readable(bg), 0.72); // แบรนด์สีเดียว ใช้เฉดของสีเดิมเป็นสีเน้น
+    return { colors: [bg, accent, readable(bg, /^#[0-9a-f]{6}$/i.test(d.ink) ? d.ink : '')], why: d.why, from: logo ? (logo.url ? 'จากภาพที่ค้นเจอ' : 'จากภาพในไฟล์') : 'จากสีในไฟล์', logo: logo ? small(logo.im) : '', useLogo: false, url: logo?.url || '', rules: RULES };
   }
   // ดูจากโลโก้ที่อัปโหลดไว้และภาพในไฟล์ก่อน ไม่พอค่อยค้นเว็บ (เสีย SerpApi 1 ครั้ง)
   async function find({ name, query, about = '' }, file, again) {
@@ -147,12 +154,21 @@
     throw new Error('ไม่พบภาพที่แน่ใจว่าเป็นของแบรนด์นี้');
   }
 
+  // เปลี่ยนสีและโลโก้ให้แบบที่ทำเสร็จแล้ว ยกเว้นแบบที่ผู้ใช้แก้เอง ไม่ต้องสร้างภาพใหม่
+  const markOf = (t) => (t?.useLogo ? t.logo : '');
+  function apply(variations, before, after) {
+    variations.forEach((v, i) => {
+      if (v.colors.join() === palette(before.colors, i).join()) v.colors = palette(after.colors, i);
+      if ((v.logo || '') === markOf(before)) v.logo = markOf(after);
+    });
+  }
+
   // แถวสีและโลโก้ ใช้ทั้งในหน้าทำให้ทั้งไฟล์และหน้าแบรนด์ลูกค้า
   function row(name, { note = '', find: canFind = false, busy = false, drop = false } = {}) {
     const t = get(name), miss = note || missed(name);
     const text = t ? `${esc(t.from)}${/^https?:/.test(t.url || '') ? ` <a href="${esc(t.url)}" target="_blank" rel="noopener">ดูที่มา</a>` : ''}${t.why ? ` ${esc(t.why)}` : ''}${note ? `<br>หาใหม่ไม่สำเร็จ: ${esc(note)}` : ''}${saveFailed ? '<br>เบราว์เซอร์เก็บข้อมูลเต็ม สีนี้จะหายเมื่อปิดหน้า' : ''}` : miss ? `ยังหาสีไม่ได้: ${esc(miss)} ระบบจะให้ AI เลือกสีตามเนื้อหา` : 'รอหาสี';
     return `<div class="card ap-theme" data-brand="${esc(name)}">${t?.logo ? `<img src="${esc(t.logo)}" alt="โลโก้ของ ${esc(name)}">` : ''}<div><b>${esc(name)}</b><p class="panel-note">${text}</p>
-      <div class="rf-row">${t?.logo && !t.ownLogo ? `<label class="ap-check"><input type="checkbox" data-use ${t.useLogo ? 'checked' : ''}> ใส่โลโก้นี้บนภาพ</label>` : ''}${t && !t.ownLogo ? `<label class="link-btn rf-up">${t.logo ? 'เปลี่ยนโลโก้' : 'เพิ่มโลโก้'}<input type="file" accept="image/png,image/jpeg,image/webp" data-logo></label>` : ''}</div></div>
+      <div class="rf-row">${t?.logo && !t.ownLogo ? `<label class="ap-check"><input type="checkbox" data-use ${t.useLogo ? 'checked' : ''}> ใส่โลโก้นี้บนภาพ</label>` : ''}${!t?.ownLogo ? `<label class="link-btn rf-up">${t?.logo ? 'เปลี่ยนโลโก้' : 'อัปโหลดโลโก้'}<input type="file" accept="image/png,image/jpeg,image/webp" data-logo></label>` : ''}</div></div>
       <div class="rf-row">${t ? ['พื้น', 'เน้น', 'ตัวหนังสือ'].map((n, k) => `<label>${n}<input type="color" data-k="${k}" value="${t.colors[k]}" ${t.fixed ? 'disabled' : ''}></label>`).join('') : ''}
       ${t?.fixed ? '<a class="btn-line" href="#brands">แก้ที่หน้าแบรนด์</a>' : `${t ? '' : '<button type="button" class="btn-line" data-own>ตั้งสีเอง</button>'}${canFind ? `<button type="button" class="btn-line" data-find title="ใช้ SerpApi 1 ครั้ง" ${busy ? 'disabled' : ''}>ค้นใหม่</button>` : ''}`}${drop ? '<button type="button" class="link-btn danger" data-drop>ลบ</button>' : ''}</div></div>`;
   }
@@ -165,7 +181,13 @@
       else if ('use' in e.target.dataset) save(name, { useLogo: e.target.checked });
       else if (e.target.files?.[0]) {
         const url = URL.createObjectURL(e.target.files[0]);
-        try { save(name, { logo: small(await window.Refs.decode(url), true), useLogo: true, uploaded: true, url: '' }); } catch { return 'เปิดไฟล์โลโก้ไม่ได้ ลองใช้ PNG หรือ JPG'; } finally { URL.revokeObjectURL(url); }
+        try {
+          const im = await window.Refs.decode(url), old = lib[norm(name)];
+          save(name, { logo: small(im, true), useLogo: true, uploaded: true, url: '' });
+          // วัดสีจากโลโก้จริงให้เลย ถ้าผู้ใช้ยังไม่ได้ตั้งสีเอง ไม่ใช้ SerpApi
+          const t = old?.from === 'ตั้งเอง' ? null : await judge(name, '', [{ im, by: 'โลโก้ที่อัปโหลด', url: '' }], []).catch(() => null);
+          if (t) save(name, { colors: t.colors, why: t.why, from: 'จากโลโก้ที่อัปโหลด', rules: RULES });
+        } catch { return 'เปิดไฟล์โลโก้ไม่ได้ ลองใช้ PNG หรือ JPG'; } finally { URL.revokeObjectURL(url); }
       }
       return saveFailed ? 'เบราว์เซอร์เก็บข้อมูลเต็ม สีและโลโก้นี้จะหายเมื่อปิดหน้า' : 'บันทึกแล้ว';
     }
@@ -204,5 +226,5 @@
     return [[bg, accent, ink], [pale, strong, readable(pale, mix(bg, '#000000', 0.45))], [accent, bg, readable(accent)]][i % 3];
   }
 
-  window.Themes = { get, find, fromFile, palette, isActive, missed, row, edit, merge, all: () => lib };
+  window.Themes = { get, find, fromFile, palette, isActive, missed, known, apply, markOf, row, edit, merge, all: () => lib };
 })();

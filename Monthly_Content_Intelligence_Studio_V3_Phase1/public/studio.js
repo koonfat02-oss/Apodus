@@ -87,7 +87,7 @@ window.createStoryboard = (onPage) => {
       if (!parsed || typeof parsed.hook_score !== 'number') throw new Error('AI ตรวจผลไม่ครบ กรุณากดใหม่อีกครั้ง');
       return parsed;
     }
-    const key = { analysis: 'good', import: 'contents', storyboard: 'scenes', recommend: 'goal', mockup: 'headline', art_director: 'variations', brief: 'headline', read_refs: 'picks', concepts: 'concepts', brand_theme: 'found' }[body.step] || 'ideas';
+    const key = { analysis: 'good', import: 'contents', storyboard: 'scenes', recommend: 'goal', mockup: 'headline', art_director: 'variations', brief: 'headline', read_refs: 'picks', concepts: 'concepts', brand_theme: 'found', check_image: 'text' }[body.step] || 'ideas';
     if (!parsed?.[key]?.length) throw new Error('AI ตอบไม่ครบ กรุณากดใหม่อีกครั้ง');
     return parsed;
   }
@@ -366,6 +366,8 @@ window.createStoryboard = (onPage) => {
   }
   async function writeScript(c) {
     const v = values();
+    const known = !c.theme && window.Themes.get(c.brand || window.Brands.active().name);
+    if (known) c = { ...c, theme: { colors: known.colors } };
     idea = { title: c.title };
     source = c;
     meta.date = c.date || '';

@@ -47,6 +47,7 @@ window.createMockup = (onPage) => {
     <p role="status" data-status class="rf-say"></p>
     <div data-audit-mk-out hidden></div>
     <section data-brief hidden class="mk-brief"><div><h2 class="panel-title">สิ่งที่ AI อ่านได้จากเนื้อหา</h2><p data-insight></p></div><div><h2 class="panel-title">ref ที่ใช้</h2><div data-used class="mk-used"></div></div></section>
+    <div data-theme class="ap-themes"></div>
     <div data-grid class="mk-grid"></div>
     <section data-editor hidden class="card p-5 mk-edit">
       <div class="mk-stage"><canvas data-canvas aria-label="ภาพที่กำลังแก้"></canvas><p class="panel-note">ลากข้อความหรือรูปเพื่อย้ายตำแหน่ง <button type="button" class="link-btn" data-reset-pos hidden>คืนตำแหน่งเดิม</button></p><p class="panel-note" data-missing></p></div>
@@ -85,7 +86,7 @@ window.createMockup = (onPage) => {
   const canvas = $('[data-canvas]');
   const files = {};
   const typed = new Set(); // ช่องที่ผู้ใช้พิมพ์เอง AI จะไม่เขียนทับ
-  let variations = [], sel = 0, brief = null, briefOf = '', refs = [], refLook = '', items = [], drag = null, working = false, theme = null, otherBrand = false;
+  let variations = [], sel = 0, brief = null, briefOf = '', refs = [], refLook = '', items = [], drag = null, working = false, theme = null, otherBrand = false, askTheme = true, themeNote = '';
   const cur = () => variations[sel];
   const loadImg = (src) => window.Refs.decode(src);
 
@@ -195,14 +196,29 @@ window.createMockup = (onPage) => {
     usage(0, 1);
     return loadImg(out.image);
   }
+  // ตัวหนังสือไทยหรือข้อความในเครื่องหมายคำพูดใน prompt ทำให้โมเดลวาดตัวหนังสือเพี้ยนลงในภาพ
+  const sceneOnly = (s) => String(s || '').replace(/["“”][^"“”]*["“”]/g, '').replace(/[\u0E00-\u0E7F]+/g, '').replace(/\s+/g, ' ').trim();
+  const hasText = async (im) => {
+    const k = Math.min(1, 768 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+    c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    return window.studioAI({ step: 'check_image', brand: '-', refs: [c.toDataURL('image/jpeg', 0.8).split(',')[1]] }).then((d) => d.text === 'yes', () => false);
+  };
   async function shoot(v) {
     if (files.bg?.[0]) { v.photo = files.bg[0]; return; }
     const scene = productMode() === 'scene';
-    v.photo = await makeImage([
-      v.image_prompt, `Style: ${v.medium}.`, `Composition: ${HINT[v.layout] || ''}.`, f('extra') ? `Include: ${f('extra')}.` : '',
+    const prompt = [
+      sceneOnly(v.image_prompt), `Composition: ${HINT[v.layout] || ''}.`,
       scene ? 'Use the exact product shown in the attached image as the hero, keep its shape, colors and label unchanged.' : '',
-      'Professional advertising image, refined lighting, clean surfaces without any writing, letters, numbers, logos or watermarks.'
-    ].filter(Boolean).join(' '), scene ? files.product : []);
+      'Pure photographic scene, refined lighting, plain unmarked surfaces, no writing of any kind.'
+    ].filter(Boolean).join(' ');
+    v.photo = await makeImage(prompt, scene ? files.product : []);
+    v.smudge = false;
+    if (scene || !await hasText(v.photo)) return;
+    // มีตัวหนังสือปน สร้างใหม่ให้หนึ่งครั้ง
+    const again = await makeImage(`${prompt} Empty walls and blank background, objects without labels.`).catch(() => null);
+    if (again) v.photo = again;
+    v.smudge = !again || await hasText(again);
   }
 
   // โลโก้จากคลังแบรนด์ติดไปกับแต่ละแบบ ต้องเปิดภาพให้พร้อมก่อนวาด
@@ -212,6 +228,48 @@ window.createMockup = (onPage) => {
   // ชิ้นที่อยู่กลุ่มเดียวกันย้ายพร้อมกัน จำระยะที่ลากไว้ แม้แก้ข้อความแล้ววางใหม่
   const moveKey = (list, it) => (it.g ? list.find((x) => x.g === it.g && x.key)?.key : it.key) || '';
   const compose = (v, ratio) => { const list = C.build(spec(v, v.layout, ratio)); list.forEach((it) => { const m = !it.fixed && v.moves[moveKey(list, it)]; if (m) { it.x += m[0]; it.y += m[1]; } }); return list; };
+
+  // รู้ว่าเป็นงานของแบรนด์ไหน แล้วใช้สีในคลัง ถ้ายังไม่มีค่อยหา
+  const DEFAULT_NAME = 'แบรนด์ของฉัน';
+  async function findBrand() {
+    const found = cleanBrandName(brief?.brand === '-' ? '' : brief?.brand), T = window.Themes;
+    if (found && !typed.has('displayBrand') && askTheme && (window.Brands.active().name === DEFAULT_NAME || !f('displayBrand'))) el('displayBrand').value = found;
+    if (!askTheme) return;
+    const name = cleanBrandName(f('displayBrand'));
+    theme = null; themeNote = ''; otherBrand = Boolean(name) && !T.isActive(name);
+    if (!name || name === DEFAULT_NAME) return;
+    if (!T.known(name) && !T.missed(name)) {
+      say(`กำลังหาสีของแบรนด์ ${name}`);
+      try { await T.find({ name, query: brief?.logo_query, about: f('content') }, { colors: [], images: [] }); } catch (e) { themeNote = e.message; }
+    }
+    const t = T.get(name);
+    if (t) theme = { colors: t.colors, font: t.font || '', logo: T.markOf(t) };
+    drawTheme();
+  }
+  function drawTheme() {
+    const name = cleanBrandName(f('displayBrand'));
+    $('[data-theme]').innerHTML = onPage && brief && name && name !== DEFAULT_NAME ? window.Themes.row(name, { note: themeNote, find: true, busy: working }) : '';
+  }
+  if (onPage) {
+    $('[data-theme]').onchange = async (e) => { e.stopPropagation(); const t = await window.Themes.edit(e); if (t) say(t); };
+    $('[data-theme]').onclick = async (e) => {
+      if (!e.target.closest('[data-find]')) return window.Themes.edit(e);
+      if (working) return;
+      const name = cleanBrandName(f('displayBrand'));
+      e.target.disabled = true; themeNote = '';
+      try { await window.Themes.find({ name, query: brief?.logo_query, about: f('content') }, { colors: [], images: [] }, true); say(`จำสีและโลโก้ของ ${name} ไว้แล้ว`); } catch (err) { themeNote = err.message; }
+      drawTheme();
+    };
+    window.addEventListener('brandtheme', async ({ detail: { name, before, after } }) => {
+      if (name !== cleanBrandName(f('displayBrand')) || !after) return;
+      theme = { colors: after.colors, font: after.font || '', logo: window.Themes.markOf(after) };
+      drawTheme();
+      if (!before || !variations.length || working) return;
+      window.Themes.apply(variations, before, after);
+      await getReady(variations);
+      drawGrid(); refresh();
+    });
+  }
 
   async function design(edit = '') {
     const b = window.Brands.active(), lock = $('[data-lock]').checked, own = lock && b.colors?.length === 3 ? null : theme;
@@ -265,21 +323,23 @@ window.createMockup = (onPage) => {
       await analyse();
       $('[data-brief]').hidden = false;
       $('[data-insight]').textContent = brief?.insight || '';
+      await findBrand();
       say('กำลังหาภาพอ้างอิง');
       const warn = await findRefs();
       drawUsed();
       say('กำลังคิดแนวออกแบบ');
       await design();
       const good = variations.filter((v) => v.photo).length;
-      say([warn, good ? `เสร็จแล้ว ${good} แบบ กดแบบที่ชอบเพื่อแก้หรือนำไปใช้` : `จัดวางให้แล้วแต่สร้างภาพไม่สำเร็จ: ${variations[0]?.error || ''}`].filter(Boolean).join(' '));
+      say([warn, themeNote && `ยังหาสีของแบรนด์ไม่ได้: ${themeNote}`, good ? `เสร็จแล้ว ${good} แบบ กดแบบที่ชอบเพื่อแก้หรือนำไปใช้` : `จัดวางให้แล้วแต่สร้างภาพไม่สำเร็จ: ${variations[0]?.error || ''}`].filter(Boolean).join(' '));
     } catch (e) { say(e.message); }
     working = false;
+    drawTheme();
     $('[data-make]').disabled = false;
   };
 
   function drawGrid() {
     const grid = $('[data-grid]');
-    grid.innerHTML = variations.map((v, i) => `<button type="button" class="mk-tile" data-pick-var="${i}" aria-pressed="${i === sel}"><canvas></canvas><b>${esc(v.style_name)}</b><span>${v.busy ? 'กำลังสร้างภาพ' : v.error ? `สร้างภาพไม่สำเร็จ: ${esc(v.error)}` : esc(v.why)}</span></button>`).join('');
+    grid.innerHTML = variations.map((v, i) => `<button type="button" class="mk-tile" data-pick-var="${i}" aria-pressed="${i === sel}"><canvas></canvas><b>${esc(v.style_name)}</b><span>${v.busy ? 'กำลังสร้างภาพ' : v.error ? `สร้างภาพไม่สำเร็จ: ${esc(v.error)}` : v.smudge ? 'ภาพนี้อาจมีตัวหนังสือปน ลองสร้างภาพใหม่' : esc(v.why)}</span></button>`).join('');
     grid.querySelectorAll('canvas').forEach((c, i) => C.draw(c, compose(variations[i]), f('ratio'), 0.5));
     grid.querySelectorAll('button').forEach((b) => { b.onclick = () => { sel = Number(b.dataset.pickVar); drawGrid(); refresh(); $('[data-editor]').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }; });
   }
@@ -459,12 +519,12 @@ window.createMockup = (onPage) => {
     el('campaignInternal').value = val(c.project);
     el('displayBrand').value = c.brand || cleanBrandName(c.project) || window.Brands.active().name;
     el('goal').value = val(c.objective);
-    theme = c.theme || null; otherBrand = Boolean(c.brand) && !window.Themes.isActive(c.brand);
+    askTheme = !('theme' in c); themeNote = ''; theme = c.theme || null; otherBrand = Boolean(c.brand) && !window.Themes.isActive(c.brand);
     el('customer').value = otherBrand ? '' : window.Brands.active().audience || '';
     variations = []; brief = null; briefOf = ''; refs = []; refLook = ''; sel = 0;
     linked = c.calId ? { id: c.calId, title: c.title } : null;
     linkedDate = c.date || ''; linkedFormat = c.format || 'Static'; calLabel();
-    $('[data-brief]').hidden = true; $('[data-grid]').innerHTML = ''; refresh();
+    $('[data-brief]').hidden = true; $('[data-grid]').innerHTML = ''; drawTheme(); refresh();
     window.Brands.toolsTouched = true;
   }
   if (onPage) window.openMockup = (c) => { if (working) { window.goTo('mockup'); return say('กำลังออกแบบงานก่อนหน้าอยู่ รอให้เสร็จก่อน'); } fill(c); window.goTo('mockup'); $('[data-make]').click(); };
@@ -512,7 +572,7 @@ window.createMockup = (onPage) => {
       const note = await findRefs({ board, words: 1 }); // งานละคำค้นเดียว ไฟล์ใหญ่จะได้ไม่กินโควตาหมด
       say('กำลังคิดแนวออกแบบ');
       await design();
-      return { ...snapshot(), note };
+      return { ...snapshot(), note: [note, variations.some((v) => v.smudge) && 'บางภาพอาจมีตัวหนังสือปน ลองกดสร้างภาพใหม่'].filter(Boolean).join(' ') };
     },
     open(s, i = s.sel) {
       if (working) { window.goTo('mockup'); return say('กำลังออกแบบงานก่อนหน้าอยู่ รอให้เสร็จก่อน'); }
@@ -522,8 +582,9 @@ window.createMockup = (onPage) => {
       sel = i; s.sel = i;
       calLabel(); syncCanva();
       $('[data-brief]').hidden = false; $('[data-insight]').textContent = brief?.insight || '';
+      askTheme = !s.theme; themeNote = '';
       say('');
-      drawUsed();
+      drawUsed(); drawTheme();
       window.Brands.toolsTouched = true;
       window.goTo('mockup');
       getReady(variations).then(() => { drawGrid(); refresh(); if (box.isConnected) $('[data-editor]').scrollIntoView(); });

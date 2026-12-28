@@ -160,7 +160,7 @@
   // หาสีครั้งเดียวต่อแบรนด์แล้วจำไว้ หาไม่เจอก็ทำงานต่อโดยให้ AI เลือกสี
   async function findThemes(file, only, again) {
     for (const b of only || run.brands.slice(0, 6)) {
-      if (!again && (window.Themes.get(b.name) || window.Themes.missed(b.name))) continue; // มีในคลังแล้ว ไม่ต้องค้น
+      if (!again && (window.Themes.known(b.name) || window.Themes.missed(b.name))) continue; // มีในคลังแล้ว ไม่ต้องค้น
       say(`กำลังหาสีของแบรนด์ ${b.name}`);
       try { await window.Themes.find(b, file, again); b.note = ''; } catch (e) { b.note = e.message; }
       drawThemes();
@@ -169,18 +169,14 @@
   function drawThemes() {
     $('[data-themes]').innerHTML = run?.opts.lock ? run.brands.map((b) => window.Themes.row(b.name, { note: b.note, find: true, busy: running })).join('') : '';
   }
-  // เปลี่ยนสีและโลโก้ให้งานที่ทำเสร็จแล้วด้วย ยกเว้นแบบที่ผู้ใช้แก้เอง ไม่ต้องสร้างภาพใหม่
-  const markOf = (t) => (t?.useLogo ? t.logo : '');
+  // เปลี่ยนสีและโลโก้ให้งานที่ทำเสร็จแล้วด้วย
   window.addEventListener('brandtheme', ({ detail: { name, before, after } }) => {
     if (!run?.opts.lock || !run.brands.some((b) => b.name === name)) return;
     drawThemes();
     if (!before || !after) return;
     run.items.filter((it) => it.still && it.out && brandOf(it.c) === name).forEach((it) => {
-      it.out.variations.forEach((v, i) => {
-        if (v.colors.join() === window.Themes.palette(before.colors, i).join()) v.colors = window.Themes.palette(after.colors, i);
-        if ((v.logo || '') === markOf(before)) v.logo = markOf(after);
-      });
-      it.out.theme = { ...it.out.theme, colors: after.colors, logo: markOf(after) };
+      window.Themes.apply(it.out.variations, before, after);
+      it.out.theme = { ...it.out.theme, colors: after.colors, logo: window.Themes.markOf(after) };
       saveItem(it); paint(it);
     });
   });

@@ -27,7 +27,7 @@
   const lum = (h) => { const [r, g, b] = rgb(h).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
   // สีที่อ่านออกบนพื้น: ใช้สีที่อยากได้ก่อน ถ้าจางไปจึงเปลี่ยน
-  const readable = (want, on, min = 4.5) => (contrast(want, on) >= min ? want : [mix(on, '#000000', 0.86), '#ffffff'].sort((a, b) => contrast(b, on) - contrast(a, on))[0]);
+  const readable = (want, on, min = 4.5) => (contrast(want, on) >= min ? want : contrast('#ffffff', on) >= 3.2 && min <= 4.5 ? '#ffffff' : [mix(on, '#000000', 0.86), '#ffffff'].sort((a, b) => contrast(b, on) - contrast(a, on))[0]);
 
   // ข้อความ
   const pen = document.createElement('canvas').getContext('2d');
@@ -70,9 +70,9 @@
     const bold = FONTS[font] || 700;
     const body = BODY[font] || font;
     const bg = hex(spec.colors?.[0], '#16324f'), accent = hex(spec.colors?.[1], '#f2b035');
-    const ink = readable(hex(spec.colors?.[2], '#ffffff'), bg);
+    const ink = readable(hex(spec.colors?.[2], '#ffffff'), bg, 3.2); // ตัวหนังสือบนภาพเป็นตัวใหญ่
     const pop = readable(accent, bg, 3); // สีเน้นสำหรับตัวหนังสือบนพื้น
-    const onAccent = readable(ink, accent);
+    const onAccent = readable(ink, accent, 3.2);
     const c = { points: [], ...spec.copy };
     const number = String(c.number || '').trim();
     const showNumber = number && !String(c.head || '').includes(number);
@@ -173,9 +173,11 @@
       cover() {
         photo(0, 0, W, H);
         // ไล่สีให้ทึบพอตั้งแต่บรรทัดแรกของข้อความ จะสั้นหรือยาวก็อ่านออก
-        const at = { x: M, y: H * 0.45, w: W - M * 2, h: H * 0.55 - M }, list = ['head', 'sub', 'points', 'cta'], o = { anchor: 'bottom', headSize: 104, headLines: 2 };
-        const top = H - M - stack(at, list, { ...o, dry: true }), y = top - H * 0.2;
-        add({ type: 'grad', x: 0, y, w: W, h: H - y + 1, from: alpha(bg, 0), mid: alpha(bg, 0.88), stop: (H * 0.2 + 10) / (H - y), to: alpha(bg, 0.98), fixed: true });
+        const at = { x: M, y: H * 0.45, w: W - M * 2, h: H * 0.55 - M }, o = { anchor: 'bottom', headSize: 104, headLines: 2 };
+        // ข้อความสูงเกินไปจะบังภาพ แบบนี้จึงตัดจุดเด่นออกก่อน
+        const full = ['head', 'sub', 'points', 'cta'], list = stack(at, full, { ...o, dry: true }) > H * 0.36 ? ['head', 'sub', 'cta'] : full;
+        const fade = H * 0.14, top = H - M - stack(at, list, { ...o, dry: true }), y = top - fade;
+        add({ type: 'grad', x: 0, y, w: W, h: H - y + 1, from: alpha(bg, 0), mid: alpha(bg, 0.9), stop: (fade + 10) / (H - y), to: alpha(bg, 0.94), fixed: true });
         stack(at, list, o);
         mark(M, M, { over: true });
         badge(W - M - 100 * big, M + 100 * big, 100 * big);

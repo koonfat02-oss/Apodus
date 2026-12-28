@@ -55,7 +55,7 @@
     if (!title) return null;
     const same = items.find((x) => x.title.toLowerCase() === title.toLowerCase() && x.date === date && x.format === clean(c.format));
     if (same) return { item: same, added: false };
-    const item = { id: `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, title, date, platform: c.platform || 'Facebook', format: clean(c.format), status: STATUS[c.status] ? c.status : 'planned', objective: clean(c.objective), need: clean(c.need), keywords: clean(c.keywords), project: clean(c.project), link: clean(c.link), notes: clean(c.notes) || (!date && clean(c.date) ? `วันที่ในแผน: ${clean(c.date)}` : '') };
+    const item = { id: `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, title, date, brand: clean(c.brand), platform: c.platform || 'Facebook', format: clean(c.format), status: STATUS[c.status] ? c.status : 'planned', objective: clean(c.objective), need: clean(c.need), keywords: clean(c.keywords), project: clean(c.project), link: clean(c.link), notes: clean(c.notes) || (!date && clean(c.date) ? `วันที่ในแผน: ${clean(c.date)}` : '') };
     items.push(item);
     if (!save()) { items.pop(); return null; }
     return { item, added: true };
@@ -204,7 +204,7 @@
       if (!item) return;
       if (item.status === 'planned') update(item.id, { status: 'in_progress' });
       el('calDialog').close();
-      const c = { ...item, brand: window.Brands.active().name, calId: item.id };
+      const c = { ...item, calId: item.id };
       if (tool === 'mockup') window.openMockup(c);
       else window.openStoryboard(c);
     };

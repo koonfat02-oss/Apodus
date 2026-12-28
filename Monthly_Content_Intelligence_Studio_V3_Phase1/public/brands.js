@@ -11,6 +11,10 @@
     const name = read('monthly_report_studio_client_deck_v1')?.brand || kit.displayBrand || 'แบรนด์ของฉัน';
     db = { active: 'main', list: [{ id: 'main', name, logo: kit.logoDataUrl || '', colors: kit.colors || null, fontFace: kit.fontFace || '', audience: '', tone: '', pageId: '' }] };
   }
+  // สีตั้งต้นของแบบฟอร์มไม่ใช่สีที่ผู้ใช้เลือก ถ้าเคยติดไปกับการบันทึก ให้ถือว่ายังไม่ได้ตั้งสี
+  const BLANK = ['#104538', '#d4af37', '#ffffff'];
+  const chosen = (c) => (c?.length === 3 && c.join() !== BLANK.join() ? c : null);
+  db.list.forEach((b) => { b.colors = chosen(b.colors); });
   // เปิดไว้หลายแท็บ: รับรายชื่อแบรนด์ล่าสุด แต่แท็บนี้ยังทำงานกับแบรนด์เดิม
   window.addEventListener('storage', (e) => {
     if (e.key !== KEY) return;
@@ -62,7 +66,7 @@
       const b = active();
       ['name', 'audience', 'tone', 'pageId'].forEach((k) => { form.elements[k].value = b[k] || ''; });
       form.elements.fontFace.value = b.fontFace || 'Prompt';
-      (b.colors || ['#104538', '#d4af37', '#ffffff']).forEach((c, i) => { form.elements[`color${i}`].value = c; });
+      (b.colors || BLANK).forEach((c, i) => { form.elements[`color${i}`].value = c; });
       drawLogo();
     };
     drawList(); fill();
@@ -96,7 +100,7 @@
       const oldName = active().name;
       const ok = window.Brands.save({
         name, audience: f.audience.value.trim(), tone: f.tone.value.trim(), pageId: f.pageId.value.trim(),
-        fontFace: f.fontFace.value, colors: [0, 1, 2].map((i) => f[`color${i}`].value), logo
+        fontFace: f.fontFace.value, colors: chosen([0, 1, 2].map((i) => f[`color${i}`].value)), logo
       });
       if (!ok) return say('บันทึกไม่ได้ เพราะพื้นที่เก็บในเบราว์เซอร์เต็ม ลองลบ Snapshot เก่าหรือใช้โลโก้ไฟล์เล็กลง');
       drawList();
