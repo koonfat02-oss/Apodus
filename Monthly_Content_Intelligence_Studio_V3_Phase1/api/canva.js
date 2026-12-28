@@ -49,6 +49,9 @@ const SAY = {
   missing_scope: 'แอป Canva ยังไม่ได้เปิดสิทธิ์ asset:write และ design:content:write',
   model_capacity_reached: 'ตัวสร้างภาพของ Canva มีคนใช้เยอะ',
   too_many_requests: 'ส่งคำขอให้ Canva ถี่เกินไป',
+  asset_not_found: 'ไม่พบภาพนี้ใน Canva',
+  file_too_big: 'ภาพใหญ่เกินกว่าที่ Canva รับ',
+  bad_input: 'Canva แยกชิ้นภาพนี้ไม่ได้',
   unsafe_input: 'Canva ไม่รับโจทย์ภาพนี้'
 };
 const words = (e, status) => SAY[e?.code] || e?.message || `Canva ตอบกลับ ${status}`;
@@ -142,9 +145,35 @@ export default async function handler(req, res) {
       res.status(200);
       return Readable.fromWeb(pic.body).on('error', () => res.destroy()).pipe(res);
     }
+    const title = [...Buffer.from(String(req.headers['x-title'] || ''), 'base64').toString('utf8')].slice(0, 50).join('') || 'Mockup';
+    if (action === 'asset') {
+      if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'ไม่ได้รับไฟล์ภาพ' });
+      const out = await canva('/asset-uploads', { method: 'POST', body: req.body, headers: { 'Content-Type': 'application/octet-stream', 'Asset-Upload-Metadata': JSON.stringify({ name_base64: Buffer.from(title).toString('base64') }) } });
+      return out.r.ok && out.d.job ? res.status(200).json({ id: out.d.job.id }) : fail(out);
+    }
+    if (action === 'assetStatus') {
+      const out = await canva(`/asset-uploads/${id}`);
+      if (!out.r.ok) return fail(out);
+      const { status, error, asset } = out.d.job || {};
+      if (status === 'in_progress') return res.status(202).json({ status });
+      return status === 'success' && asset?.id ? res.status(200).json({ asset: asset.id }) : res.status(422).json({ error: words(error, 'ว่ารับภาพไม่ได้'), code: error?.code || '' });
+    }
+    // แยกภาพแบนเป็นงานที่แก้ได้ทีละชิ้น (Magic Layers)
+    if (action === 'layers') {
+      if (!/^[\w-]{1,100}$/.test(id)) return res.status(400).json({ error: 'ไม่พบภาพที่จะแยกชิ้น' });
+      const out = await canva('/image-to-design-imports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: { asset_id: id }, title: String(body.title || 'Mockup').slice(0, 200) }) });
+      return out.r.ok && out.d.job ? res.status(200).json({ id: out.d.job.id }) : fail(out);
+    }
+    if (action === 'layersStatus') {
+      const out = await canva(`/image-to-design-imports/${id}`);
+      if (!out.r.ok) return fail(out);
+      const { status, error, result } = out.d.job || {};
+      if (status === 'in_progress') return res.status(202).json({ status });
+      const url = result?.design?.urls?.edit_url;
+      return status === 'success' && url ? res.status(200).json({ url }) : res.status(422).json({ error: words(error, 'ว่าแยกชิ้นไม่ได้'), code: error?.code || '' });
+    }
     if (action === 'import') {
       if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'ไม่ได้รับไฟล์งาน' });
-      const title = [...Buffer.from(String(req.headers['x-title'] || ''), 'base64').toString('utf8')].slice(0, 50).join('') || 'Mockup';
       const out = await canva('/imports', {
         method: 'POST', body: req.body,
         headers: { 'Content-Type': 'application/octet-stream', 'Import-Metadata': JSON.stringify({ title_base64: Buffer.from(title).toString('base64'), mime_type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }) }

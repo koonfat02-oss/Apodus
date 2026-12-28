@@ -64,6 +64,29 @@
   const markDry = (who) => { try { localStorage.setItem(DRY, JSON.stringify({ ...readDry(), [who]: today() })); } catch { /* จำไม่ได้ก็แค่ลองใหม่ */ } };
   const EMPTY = /neurons|daily free allocation|quota/i;
 
+  // ภาพที่เคยส่งเข้า Canva แล้วใช้รหัสเดิม ไม่ส่งซ้ำ
+  const ASSETS = 'mcis_canva_assets_v1';
+  const readAssets = () => { try { return JSON.parse(localStorage.getItem(ASSETS)) || {}; } catch { return {}; } };
+  const saveAsset = (k, id) => { const all = readAssets(); if (id) all[k] = id; else delete all[k]; try { localStorage.setItem(ASSETS, JSON.stringify(Object.fromEntries(Object.entries(all).slice(-60)))); } catch { /* จำไม่ได้ก็แค่ส่งใหม่ */ } };
+  const keyOf = (src) => { let h = 5381; for (let i = 0; i < src.length; i++) h = (h * 33 ^ src.charCodeAt(i)) >>> 0; return `${src.length}-${h.toString(36)}`; };
+  const known = (src) => (src && readAssets()[keyOf(src)]) || '';
+  const nameTag = (title) => btoa(String.fromCharCode(...new TextEncoder().encode([...String(title || 'Mockup')].slice(0, 50).join(''))));
+  async function upload(blob, name) {
+    const { id } = await patient(() => call('asset', blob, { 'X-Title': nameTag(name) }));
+    return (await finish('assetStatus', id)).asset;
+  }
+  const uploading = new Map();
+  function assetOf(src, name) {
+    if (known(src)) return Promise.resolve(known(src));
+    if (!uploading.has(src)) uploading.set(src, (async () => { try { const id = await upload(await (await fetch(src)).blob(), name); saveAsset(keyOf(src), id); return id; } finally { uploading.delete(src); } })());
+    return uploading.get(src);
+  }
+  // ให้ Canva แยกภาพโฆษณาเป็นชิ้น คืนลิงก์งานที่แก้ได้ ใช้เครดิต AI ของ Canva
+  async function layers(blob, title) {
+    const { id } = await patient(async () => call('layers', { id: await upload(blob, title), title }));
+    return (await finish('layersStatus', id)).url;
+  }
+
   async function byCanva({ prompt, ratio }) {
     try {
       const { id } = await patient(() => call('image', { prompt, aspect_ratio: ratio }));
@@ -110,8 +133,7 @@
       return [...await send(pages.slice(0, half), title, pack), ...await send(pages.slice(half), title, pack)];
     }
     if (!(await check()).connected) throw new Error('ยังไม่ได้เชื่อม Canva');
-    const name = btoa(String.fromCharCode(...new TextEncoder().encode([...String(title || 'Mockup')].slice(0, 50).join(''))));
-    const { id } = await patient(() => call('import', file, { 'X-Title': name }));
+    const { id } = await patient(() => call('import', file, { 'X-Title': nameTag(title) }));
     return [(await finish('importStatus', id)).url];
   }
 
@@ -137,5 +159,5 @@
     draw();
   }
 
-  window.Canva = { STEP: 2000, check, ready, connect, picture, canAd, ad: byCanva, get dry() { return isDry('canva'); }, send, mount, get on() { return Boolean(state?.connected); } };
+  window.Canva = { STEP: 2000, check, ready, connect, picture, canAd, ad: byCanva, layers, assetOf, known, get dry() { return isDry('canva'); }, send, mount, get on() { return Boolean(state?.connected); } };
 })();

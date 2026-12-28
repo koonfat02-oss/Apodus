@@ -66,7 +66,7 @@ window.createMockup = (onPage) => {
         <h2 class="panel-title">นำไปใช้</h2>
         <div class="step-actions mk-left"><button type="button" class="btn-main" data-canva-send hidden>ส่งเข้า Canva</button><button type="button" class="btn-main" data-claude-auto>ให้ Claude สร้างใน Canva</button><button type="button" class="btn-line" data-pptx>PPTX แก้ได้ทุกชิ้น</button><button type="button" class="btn-line" data-download>PNG</button><button type="button" class="btn-line" data-pdf>PDF</button><button type="button" class="btn-line" data-cal>เพิ่มลงปฏิทิน</button></div>
         <p class="panel-note">ไฟล์ PPTX นำเข้า Canva ได้ที่ปุ่มอัปโหลดของ Canva ข้อความและภาพจะแยกชิ้นให้แก้ต่อ</p>
-        <p data-canva-out hidden><a class="btn-line" target="_blank" rel="noopener">เปิดงานที่ส่งเข้า Canva</a></p>
+        <p data-canva-out hidden><a class="btn-line" target="_blank" rel="noopener">เปิดงานที่ส่งเข้า Canva</a> <a class="btn-line" target="_blank" rel="noopener" hidden>เปิดภาพเต็มใบ</a></p>
         <div data-canva-link></div>
         <details data-canva-box><summary>คำสั่งสำหรับ Claude และลิงก์ Canva</summary>
           ${input('claudeExtra', 'บอก Claude เพิ่ม', 'เช่น เอาปุ่มออก ขยายตัวเลข')}
@@ -242,20 +242,20 @@ window.createMockup = (onPage) => {
   function adBrief(v) {
     const p = adParts(v), q = (t) => `"${flat(t)}"`, c = v.copy, [base, pop] = v.colors, tone = colorName(base), logo = v.logo || (!v.noLogo && files.logo?.[0]), wide = f('ratio') === '16:9';
     const hero = sceneOnly(v.image_prompt).slice(0, 700), all = adTexts(v), number = all.includes(flat(c.number)) && p.kind === 'promo' && !p.points.includes(c.number) ? c.number : '';
-    const lead = `The headline ${q(c.head)} is the biggest thing in the frame: huge chunky inflated 3D Thai lettering with a thick contrasting outline and glossy highlights, on one or two lines${v.big && c.head.includes(v.big) ? `, with the word ${q(v.big)} even larger and in a second colour` : ''}.`;
+    const lead = `The headline ${q(c.head)} is the biggest thing in the frame: huge chunky inflated 3D Thai lettering with a thick contrasting outline and glossy highlights, on one or two lines. The letter faces are white or bright yellow-gold, never the colour of the background${v.big && c.head.includes(v.big) ? `. The word ${q(v.big)} is even larger and in the other of those two colours` : ''}.`;
     const body = p.kind === 'versus' ? [
       `A split-screen comparison infographic: left half ${tone} (${base}), right half a much darker shade of the same colour. ${lead} It spans both halves at the top.`,
-      `Under it a cute 3D cartoon character with the matching objects stands on each side, and a starburst badge reading "VS" sits between them. Subject: ${hero}`,
+      `Under it one large detailed 3D object group for each side, and a starburst badge reading "VS" sits between them. Subject: ${hero}`,
       `White name plates: left ${q(p.names[0])}, right ${q(p.names[1])}.`,
       `Below, ${p.rows.length} rows of white rounded cards, each card with its own detailed 3D icon beside large dark text, and a yellow pill with the topic between the two cards: ${p.rows.map(([t, l, r], i) => `row ${i + 1}: pill ${q(t)}, left card ${q(l)}, right card ${q(r)}`).join('; ')}.`
     ] : p.kind === 'info' ? [
       `A rich infographic poster on a ${tone} (${base}) background. ${lead}`,
-      `A friendly 3D cartoon character presents the topic beside the headline. Subject: ${hero}`,
+      `One large 3D object group that shows the topic sits beside the headline. Subject: ${hero}`,
       `Below, ${p.items.length} white rounded cards, each with its own large detailed 3D illustration that explains it, a bold title and a smaller line: ${p.items.map(([a, b], i) => `card ${i + 1}: title ${q(a)}${b ? `, line ${q(b)}` : ''}`).join('; ')}.`
     ] : [
       `${lead} It sits ${wide ? 'on the left half' : 'across the top third'}.`,
       `Hero, huge and slightly overlapping the lower edge of the lettering without hiding any letter: ${hero}`,
-      v.variant % 2 ? 'Style: cinematic luxury 3D product render, dramatic light rays, mirror-like reflections.' : 'A charming, expressive 3D mascot character interacts with the hero objects. Style: cheerful high-end 3D render like a big brand campaign.',
+      v.variant % 2 ? 'Style: cinematic luxury 3D product render, dramatic light rays, mirror-like reflections.' : 'Style: cheerful high-end 3D render like a big brand campaign, glossy and playful.',
       `The whole set is one colour: ${tone} (${base}) in light and deep shades with ${colorName(pop)} accents, sunburst rays and soft clouds behind, ${sceneOnly(v.floating).slice(0, 160) || 'glossy confetti and ribbons'} flying at many depths, some large and blurred near the lens.`,
       c.sub ? `A curved ribbon banner near the headline reads ${q(c.sub)}.` : '',
       number ? `A glossy round badge reads ${q(number)}.` : '',
@@ -267,7 +267,7 @@ window.createMockup = (onPage) => {
       c.cta ? `A glossy button reads ${q(c.cta)}.` : '',
       logo ? 'Keep the top left corner a plain clean area for a logo that is added later, and draw no logo or brand name.' : c.brand ? `The brand name ${q(c.brand)} appears once, small, as plain text.` : '',
       'Keep the bottom right corner free of text. Keep every text at least 5% away from the edges, large and readable on a phone.',
-      `Spell the Thai exactly as written, with every vowel and tone mark. The only text in the image is: ${all.map(q).join(', ')}${p.kind === 'versus' ? ', "VS"' : ''}. No other words, numbers, prices, logos or watermarks. Coins, bars, screens and signs are blank.`
+      `Spell the Thai exactly as written, with every vowel and tone mark. The only text in the image is: ${all.map(q).join(', ')}${p.kind === 'versus' ? ', "VS"' : ''}. No other words, numbers, prices, logos or watermarks. Coins, bars, screens and signs are blank. No mascots or cartoon characters.`
     ].filter(Boolean).join(' ');
   }
 
@@ -739,10 +739,14 @@ window.createMockup = (onPage) => {
     e.target.disabled = true; $('[data-canva-out]').hidden = true;
     say('กำลังส่งเข้า Canva');
     try {
-      const [url] = await window.Canva.send([items], title, (pages) => C.pptx(pages, ratio));
+      // โฆษณาทั้งใบเป็นภาพเดียว ให้ Canva แยกชิ้นก่อน แยกไม่ได้ค่อยส่งเป็นภาพ
+      const split = v.layout === 'ready' && await layered(v, ratio, title).catch(() => '');
+      const whole = await window.Canva.send([items], title, (pages) => C.pptx(pages, ratio)).catch((e) => { if (split) return []; throw e; }), url = split || whole[0];
       window.Taste.used(v);
-      $('[data-canva-out] a').href = url; $('[data-canva-out]').hidden = false;
-      say(v.layout === 'ready' ? 'ส่งเข้า Canva แล้ว แบบนี้เป็นภาพเดียว เลือกภาพแล้วใช้ Magic Layers ใน Canva เพื่อแยกชิ้น' : 'ส่งเข้า Canva แล้ว ข้อความและภาพแยกชิ้นให้แก้ต่อได้');
+      const [main, full] = $('[data-canva-out]').querySelectorAll('a');
+      main.href = url; full.hidden = !split || !whole[0]; if (whole[0]) full.href = whole[0];
+      $('[data-canva-out]').hidden = false;
+      say(split ? 'ส่งเข้า Canva แล้วสองงาน งานแยกชิ้นแก้ได้ทุกส่วนแต่พาดหัวอาจแบนลง ส่วนภาพเต็มใบคงความสวยเดิมไว้โพสต์' : v.layout === 'ready' ? 'ส่งเข้า Canva แล้ว แบบนี้เป็นภาพเดียว เลือกภาพแล้วใช้ Magic Layers ใน Canva เพื่อแยกชิ้น' : 'ส่งเข้า Canva แล้ว ข้อความและภาพแยกชิ้นให้แก้ต่อได้');
       if (v === cur()) { el('canvaUrl').value = url; writeJson(window.brandKey(CANVA_KEY), { ...readJson(window.brandKey(CANVA_KEY), {}), [canvaKey()]: url }); syncCanva(); }
     } catch (err) { say(err.message); }
     e.target.disabled = false;
@@ -767,6 +771,21 @@ window.createMockup = (onPage) => {
   $('[data-fb-box]').ontoggle = $('[data-canva-box]').ontoggle = () => { preview(); syncCanva(); };
   el('claudeExtra').oninput = preview;
 
+  async function layered(v, ratio, title) {
+    const c = document.createElement('canvas');
+    C.draw(c, compose(v, ratio), ratio, Math.min(1.7, Math.max(1, v.photo.width / 1080)));
+    return window.Canva.layers(await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.93)), title);
+  }
+
+  // โลโก้ที่อยู่ในบัญชี Canva แล้ว Claude หยิบไปใช้ได้จากรหัส
+  const logoOf = (v) => (v ? v.logo : theme?.logo) || '';
+  const stockUp = async () => { const logo = logoOf(cur()); if (logo) await window.Canva.assetOf(logo, `${brandName()} logo`).catch(() => ''); };
+  function stockText(v) {
+    const logo = logoOf(v), mark = window.Canva.known(logo);
+    if (!logo) return '';
+    return `${mark ? `- โลโก้จริง: รูปในบัญชี Canva รหัส ${mark} วางที่มุมบนซ้าย` : '- โลโก้จริง: ถ้าฉันแนบไฟล์มาให้ใช้ไฟล์นั้น ถ้าไม่มีให้เว้นมุมบนซ้ายไว้และบอกฉัน'}
+- ห้ามวาดโลโก้ขึ้นเอง`;
+  }
   function buildClaudePrompt(editOnly = false) {
     const v = cur(), brand = brandName() || 'แบรนด์', extra = f('claudeExtra');
     const copy = v?.copy || { head: f('headline') || f('product'), sub: f('sub'), points: f('benefits'), number: f('price'), cta: f('cta') };
@@ -779,9 +798,10 @@ window.createMockup = (onPage) => {
       copy.head ? `- พาดหัว: ${copy.head}` : '', copy.sub ? `- คำโปรย: ${copy.sub}` : '', copy.points.trim() ? `- จุดเด่น: ${copy.points.trim().split('\n').join(' / ')}` : '', copy.number ? `- ตัวเลขเด่น: ${copy.number}` : '', copy.cta ? `- ปุ่ม: ${copy.cta}` : '- ไม่ต้องมีปุ่ม',
       `\nโจทย์`, !v && f('content') ? f('content') : '', brief?.insight ? `- ${brief.insight}` : '', f('goal') ? `- เป้าหมาย: ${f('goal')}` : '', f('customer') ? `- กลุ่มลูกค้า: ${f('customer')}` : '',
       v ? `\nแนวที่เลือกไว้: ${v.style_name}\n- แนวภาพ: ${v.medium}\n- การจัดวาง: ${C.LAYOUTS[v.layout]}\n- สี: พื้น ${v.colors[0]} เน้น ${v.colors[1]} ตัวอักษร ${v.colors[2]}\n- ฟอนต์: ${v.font.startsWith('UserFont_') ? 'ฟอนต์ไทยที่ใกล้เคียงกับแบรนด์' : v.font}` : (f('concept') ? `\nแนวภาพ: ${f('concept')}` : ''),
+      stockText(v) ? `\nของประจำแบรนด์\n${stockText(v)}` : '',
       refLook ? `\nสิ่งที่หยิบจากภาพอ้างอิง: ${refLook}` : '', links.length ? `ลิงก์ภาพอ้างอิง (ดูอารมณ์และการจัดวาง ห้ามลอกงานหรือโลโก้)\n${links.map((r) => `- ${r.url}`).join('\n')}` : '',
       `\nวิธีทำ (ทำตามลำดับ)
-1. ให้ตัวสร้างภาพของ Canva วาดโฆษณาทั้งใบพร้อมตัวหนังสือไทยในภาพ${v ? ` ด้วยคำสั่งนี้\n${adBrief(v)}` : ' พาดหัวเป็นตัวหนังสือสามมิติหนาใหญ่ มีตัวเอกสามมิติซ้อนพาดหัวเล็กน้อย ริบบิ้น และแถบข้อดีมีไอคอน ฉากเป็นสีแบรนด์ทั้งใบ'}
+1. ให้ตัวสร้างภาพของ Canva วาดโฆษณาทั้งใบพร้อมตัวหนังสือไทยในภาพ${v ? ` ด้วยคำสั่งนี้\n${adBrief(v)}` : ' พาดหัวเป็นตัวหนังสือสามมิติหนาใหญ่ มีของเด่นสามมิติซ้อนพาดหัวเล็กน้อย ริบบิ้น และแถบข้อดีมีไอคอน ฉากเป็นสีแบรนด์ทั้งใบ'}
 2. อ่านตัวสะกดทีละคำเทียบกับข้อความด้านบน ถ้าผิดให้สร้างใหม่
 3. แยกภาพนั้นเป็นชิ้น (separate image layers) เพื่อให้ฉันย้ายและแก้ทุกชิ้นได้
 4. เทียบกับภาพก่อนแยก ถ้าพาดหัวกลายเป็นตัวแบน ให้สร้างเฉพาะพาดหัวสามมิติบนพื้นขาว ลบพื้นหลัง แล้ววางแทน ป้ายที่เสียให้ทำใหม่ด้วยรูปทรงและข้อความจริงของ Canva
@@ -791,8 +811,9 @@ window.createMockup = (onPage) => {
   const copyText = async (txt, done) => { try { await navigator.clipboard.writeText(txt); say(done); } catch { window.prompt('คัดลอกข้อความนี้', txt); } };
   $('[data-claude-copy]').onclick = () => copyText(buildClaudePrompt(), 'คัดลอกแล้ว วางในแชต Claude ได้เลย');
   $('[data-claude-edit-copy]').onclick = () => copyText(buildClaudePrompt(true), 'คัดลอกแล้ว วางต่อในแชต Claude เดิม');
-  $('[data-claude-auto]').onclick = () => {
+  $('[data-claude-auto]').onclick = async () => {
     if (!cur() && !f('product') && !f('content')) return say('วางเนื้อหาโพสต์หรือพิมพ์โจทย์ก่อน');
+    if (window.Canva.on) { say('กำลังเตรียมโลโก้ใน Canva'); await stockUp(); }
     const txt = `${buildClaudePrompt()}\n\nลงมือสร้างจนเสร็จโดยไม่ต้องถามยืนยัน เรื่องสไตล์ให้ตัดสินใจเอง`;
     navigator.clipboard?.writeText(txt).catch(() => {});
     window.location.href = `claude://claude.ai/new?q=${encodeURIComponent(txt)}`;
@@ -910,6 +931,7 @@ window.createMockup = (onPage) => {
       await design();
       return { ...snapshot(), note: [note, variations.some((v) => v.smudge) && 'บางภาพอาจมีตัวหนังสือปน ลองกดสร้างภาพใหม่'].filter(Boolean).join(' ') };
     },
+    layered: async (s, i, title) => { await brandReady; await getReady(s.variations); return layered(s.variations[i], s.fields.ratio, title); },
     open(s, i = s.sel) {
       if (working) { window.goTo('mockup'); return say('กำลังออกแบบงานก่อนหน้าอยู่ รอให้เสร็จก่อน'); }
       load(s);

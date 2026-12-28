@@ -258,9 +258,13 @@
   async function toCanva(it, tell) {
     const o = it.out, note = it.text;
     tell('กำลังส่งเข้า Canva');
+    // ใบแรกที่เป็นโฆษณาทั้งใบแยกชิ้นให้ด้วย ที่เหลือส่งเป็นภาพเพื่อไม่ให้เปลืองเครดิต
+    const best = o.kind === 'image' ? o.variations.findIndex((v) => v.layout === 'ready' && v.photo) : -1;
+    const split = best < 0 ? '' : await window.Mockup.layered(o, best, it.c.title).catch(() => '');
     it.canva = o.kind === 'image'
       ? await window.Canva.send(await window.Mockup.pages(o), it.c.title, (pages) => window.Compose.pptx(pages, o.fields.ratio))
       : await window.Canva.send([o], it.c.title, () => toPptx(o));
+    if (split) it.canva = [split, ...it.canva];
     it.text = note;
   }
   const give = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); };
