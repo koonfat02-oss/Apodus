@@ -1,8 +1,10 @@
 // ธีมสีของแบรนด์: วัดสีจริงจากไฟล์แผนและภาพโลโก้ที่ค้นเจอ แล้วให้ AI เลือกว่าสีไหนเป็นของแบรนด์
 // AI เลือกได้เฉพาะสีที่วัดได้จากภาพ จึงไม่มีสีที่เดาขึ้นมาเอง
+// สีและโลโก้เก็บเป็นคลังกลางตามชื่อแบรนด์ แบรนด์ที่มีแล้วจะไม่ถูกค้นซ้ำ ไม่เสียโควตา SerpApi
 (() => {
-  const KEY = window.brandKey('mcis_brand_themes_v1');
-  const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
+  const KEY = 'mcis_brand_library_v1';
+  const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const read = (k = KEY) => { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch { return {}; } };
   const norm = (s) => String(s || '').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '');
   const same = (a, b) => { const x = norm(a), y = norm(b); return Boolean(x && y) && (x === y || (Math.min(x.length, y.length) >= 4 && (x.includes(y) || y.includes(x)))); };
   const isActive = (name) => { const b = window.Brands.active(); return !name || b.name === 'แบรนด์ของฉัน' || same(b.name, name); };
@@ -69,35 +71,131 @@
     return out;
   }
 
-  const save = (name, theme) => { const all = read(); all[norm(name)] = theme; try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { /* เต็ม: ใช้ได้เฉพาะรอบนี้ */ } mem[norm(name)] = theme; return theme; };
-  const mem = read();
+  let lib = read(), saveFailed = false;
+  // ย้ายสีที่เคยเก็บแยกตามพื้นที่ทำงานเข้าคลังกลาง
+  const OLD = window.brandKey('mcis_brand_themes_v1');
+  if (localStorage.getItem(OLD)) {
+    Object.entries(read(OLD)).forEach(([k, t]) => { if (!lib[k]) lib[k] = { name: k, ...t }; });
+    if (write()) localStorage.removeItem(OLD);
+  }
+  window.addEventListener('storage', (e) => { if (e.key === KEY) { lib = read(); drawLibrary(); } });
+  function write() { try { localStorage.setItem(KEY, JSON.stringify(lib)); saveFailed = false; } catch { saveFailed = true; } return !saveFailed; }
+  // บันทึกแล้วบอกหน้าอื่น เพื่อเปลี่ยนสีและโลโก้ของงานที่ทำเสร็จแล้วตาม
+  function save(name, patch) {
+    const before = get(name);
+    lib = { ...read(), ...(saveFailed ? lib : {}) };
+    lib[norm(name)] = { ...lib[norm(name)], name, miss: '', ...patch };
+    write();
+    window.dispatchEvent(new CustomEvent('brandtheme', { detail: { name, before, after: get(name) } }));
+    drawLibrary();
+    return get(name);
+  }
+  const small = (im, png) => {
+    const k = Math.min(1, 320 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    const a = c.toDataURL('image/png');
+    return png || a.length < 60000 ? a : c.toDataURL('image/jpeg', 0.9);
+  };
 
   // สีที่ผู้ใช้ตั้งไว้เองมาก่อนเสมอ
+  const profile = (name, has) => window.Brands.all().find((b) => has(b) && same(b.name, name)) || (isActive(name) && has(window.Brands.active()) ? window.Brands.active() : null);
   function get(name) {
-    const saved = window.Brands.all().find((b) => b.colors?.length === 3 && same(b.name, name)) || (isActive(name) && window.Brands.active().colors?.length === 3 ? window.Brands.active() : null);
-    if (saved) return { colors: saved.colors, font: saved.fontFace || '', from: `จากหน้าแบรนด์ ${saved.name}`, fixed: true };
-    return mem[norm(name)] || null;
+    const t = lib[norm(name)], colors = profile(name, (b) => b.colors?.length === 3), mark = profile(name, (b) => b.logo);
+    if (!colors && !t?.colors) return null;
+    const logo = mark ? { logo: mark.logo, useLogo: true, ownLogo: true } : { logo: t?.logo || '', useLogo: Boolean(t?.logo && t.useLogo) };
+    return colors ? { ...logo, colors: colors.colors, font: colors.fontFace || '', from: `จากหน้าแบรนด์ ${colors.name}`, fixed: true } : { ...t, ...logo };
   }
+  const missed = (name) => lib[norm(name)]?.miss || '';
 
-  async function find({ name, query, about = '' }, file) {
-    let web = [], note = '';
-    try { web = (await window.Refs.search([query || `${name} logo`], 1, { only: 'google' })).photos; } catch (e) { note = e.message; }
-    const opened = (await Promise.allSettled(web.slice(0, 10).map(async (p) => { const data = await window.Refs.load(p.src); return { ...p, data, im: await window.Refs.decode(data) }; }))).filter((x) => x.status === 'fulfilled').map((x) => x.value);
-    const shots = [...file.images, ...opened].map((p) => ({ ...p, colors: colorsOf(p.im) })).filter((p) => p.colors.length);
-    if (!shots.length && !file.colors.length) throw new Error(note || 'ไม่พบโลโก้หรือสีในไฟล์');
+  // ให้ AI ตัดสินว่าภาพไหนเป็นของแบรนด์ แล้วเลือกสีจากที่วัดได้
+  async function judge(name, about, images, fileColors) {
+    const shots = images.map((p) => ({ ...p, colors: colorsOf(p.im) })).filter((p) => p.colors.length);
+    if (!shots.length && !fileColors.length) return null;
     const d = await window.studioAI({
-      step: 'brand_theme', brand: name, topic: about.slice(0, 1500), fileColors: file.colors.join(' '), count: shots.length,
+      step: 'brand_theme', brand: name, topic: about.slice(0, 1500), fileColors: fileColors.join(' '), count: shots.length,
       palettes: shots.map((p, i) => `ภาพ ${i + 1} (${p.by}): ${p.colors.map((c) => `${c.hex} ${Math.round(c.share * 100)}%`).join(', ')}`).join('\n'),
       refs: shots.length ? [window.Refs.sheet(shots)] : []
     });
-    const pool = [...new Set([...shots.flatMap((p) => p.colors.map((c) => c.hex)), ...file.colors])];
+    const pool = [...new Set([...shots.flatMap((p) => p.colors.map((c) => c.hex)), ...fileColors])];
     const snap = (h) => (/^#[0-9a-f]{6}$/i.test(h) ? pool.reduce((a, b) => (far(b, h) < far(a, h) ? b : a)) : null);
     const bg = d.found === 'yes' && snap(d.bg);
-    if (!bg) throw new Error(note || 'ไม่พบภาพที่แน่ใจว่าเป็นของแบรนด์นี้');
+    if (!bg) return null;
     let accent = snap(d.accent);
     if (!accent || far(accent, bg) < 60) accent = mix(bg, readable(bg), 0.72); // แบรนด์สีเดียว ใช้เฉดของสีเดิมเป็นสีเน้น
     const logo = shots[Number(d.logo) - 1];
-    return save(name, { colors: [bg, accent, readable(bg, /^#[0-9a-f]{6}$/i.test(d.ink) ? d.ink : '')], why: d.why, from: logo ? (logo.url ? 'จากภาพที่ค้นเจอ' : 'จากภาพในไฟล์') : 'จากสีในไฟล์', logo: logo && logo.data.length < 90000 ? logo.data : '', url: logo?.url || '', by: logo?.by || '' });
+    return { colors: [bg, accent, readable(bg, /^#[0-9a-f]{6}$/i.test(d.ink) ? d.ink : '')], why: d.why, from: logo ? (logo.url ? 'จากภาพที่ค้นเจอ' : 'จากภาพในไฟล์') : 'จากสีในไฟล์', logo: logo ? small(logo.im) : '', useLogo: false, url: logo?.url || '' };
+  }
+  // ดูจากโลโก้ที่อัปโหลดไว้และภาพในไฟล์ก่อน ไม่พอค่อยค้นเว็บ (เสีย SerpApi 1 ครั้ง)
+  async function find({ name, query, about = '' }, file, again) {
+    if (!again) {
+      const mark = profile(name, (b) => b.logo)?.logo, images = [...file.images];
+      if (mark) { const im = await window.Refs.decode(mark).catch(() => null); if (im) images.unshift({ im, by: 'โลโก้ที่อัปโหลดไว้', url: '' }); }
+      const t = images.length ? await judge(name, about, images, file.colors) : null;
+      if (t?.logo) return save(name, t);
+    }
+    let web = [], note = '';
+    try { web = (await window.Refs.search([query || `${name} logo`], 1, { only: 'google' })).photos; } catch (e) { note = e.message; }
+    const opened = (await Promise.allSettled(web.slice(0, 10).map(async (p) => ({ ...p, im: await window.Refs.decode(await window.Refs.load(p.src)) })))).filter((x) => x.status === 'fulfilled').map((x) => x.value);
+    const t = await judge(name, about, [...file.images, ...opened], file.colors);
+    if (t) {
+      const old = lib[norm(name)]; // โลโก้ที่อัปโหลดเองไม่ถูกทับด้วยภาพที่ค้นเจอ
+      return save(name, old?.uploaded ? { ...t, logo: old.logo, useLogo: old.useLogo } : t);
+    }
+    if (note) throw new Error(note);
+    if (!get(name)) save(name, { miss: 'ค้นแล้วไม่พบภาพที่แน่ใจว่าเป็นของแบรนด์นี้' }); // จำไว้ ครั้งหน้าไม่ค้นซ้ำเอง
+    throw new Error('ไม่พบภาพที่แน่ใจว่าเป็นของแบรนด์นี้');
+  }
+
+  // แถวสีและโลโก้ ใช้ทั้งในหน้าทำให้ทั้งไฟล์และหน้าแบรนด์ลูกค้า
+  function row(name, { note = '', find: canFind = false, busy = false, drop = false } = {}) {
+    const t = get(name), miss = note || missed(name);
+    const text = t ? `${esc(t.from)}${/^https?:/.test(t.url || '') ? ` <a href="${esc(t.url)}" target="_blank" rel="noopener">ดูที่มา</a>` : ''}${t.why ? ` ${esc(t.why)}` : ''}${note ? `<br>หาใหม่ไม่สำเร็จ: ${esc(note)}` : ''}${saveFailed ? '<br>เบราว์เซอร์เก็บข้อมูลเต็ม สีนี้จะหายเมื่อปิดหน้า' : ''}` : miss ? `ยังหาสีไม่ได้: ${esc(miss)} ระบบจะให้ AI เลือกสีตามเนื้อหา` : 'รอหาสี';
+    return `<div class="card ap-theme" data-brand="${esc(name)}">${t?.logo ? `<img src="${esc(t.logo)}" alt="โลโก้ของ ${esc(name)}">` : ''}<div><b>${esc(name)}</b><p class="panel-note">${text}</p>
+      <div class="rf-row">${t?.logo && !t.ownLogo ? `<label class="ap-check"><input type="checkbox" data-use ${t.useLogo ? 'checked' : ''}> ใส่โลโก้นี้บนภาพ</label>` : ''}${t && !t.ownLogo ? `<label class="link-btn rf-up">${t.logo ? 'เปลี่ยนโลโก้' : 'เพิ่มโลโก้'}<input type="file" accept="image/png,image/jpeg,image/webp" data-logo></label>` : ''}</div></div>
+      <div class="rf-row">${t ? ['พื้น', 'เน้น', 'ตัวหนังสือ'].map((n, k) => `<label>${n}<input type="color" data-k="${k}" value="${t.colors[k]}" ${t.fixed ? 'disabled' : ''}></label>`).join('') : ''}
+      ${t?.fixed ? '<a class="btn-line" href="#brands">แก้ที่หน้าแบรนด์</a>' : `${t ? '' : '<button type="button" class="btn-line" data-own>ตั้งสีเอง</button>'}${canFind ? `<button type="button" class="btn-line" data-find title="ใช้ SerpApi 1 ครั้ง" ${busy ? 'disabled' : ''}>ค้นใหม่</button>` : ''}`}${drop ? '<button type="button" class="link-btn danger" data-drop>ลบ</button>' : ''}</div></div>`;
+  }
+  // จัดการการแก้ในแถว คืนข้อความเมื่อมีเรื่องต้องบอก
+  async function edit(e) {
+    const el = e.target.closest('[data-brand]'), name = el?.dataset.brand;
+    if (!name) return '';
+    if (e.type === 'change') {
+      if (e.target.dataset.k) { const colors = [...get(name).colors]; colors[e.target.dataset.k] = e.target.value; save(name, { colors, from: 'ตั้งเอง', why: '' }); }
+      else if ('use' in e.target.dataset) save(name, { useLogo: e.target.checked });
+      else if (e.target.files?.[0]) {
+        const url = URL.createObjectURL(e.target.files[0]);
+        try { save(name, { logo: small(await window.Refs.decode(url), true), useLogo: true, uploaded: true, url: '' }); } catch { return 'เปิดไฟล์โลโก้ไม่ได้ ลองใช้ PNG หรือ JPG'; } finally { URL.revokeObjectURL(url); }
+      }
+      return saveFailed ? 'เบราว์เซอร์เก็บข้อมูลเต็ม สีและโลโก้นี้จะหายเมื่อปิดหน้า' : 'บันทึกแล้ว';
+    }
+    if (e.target.closest('[data-own]')) save(name, { colors: ['#16324f', '#f2b035', '#ffffff'], from: 'ตั้งเอง' });
+    if (e.target.closest('[data-drop]') && window.confirm(`ลบสีและโลโก้ของ “${name}” ที่จำไว้ ครั้งหน้าระบบจะค้นใหม่และใช้ SerpApi 1 ครั้ง`)) { lib = read(); delete lib[norm(name)]; write(); drawLibrary(); }
+    return '';
+  }
+
+  // หน้าแบรนด์ลูกค้า: คลังสีและโลโก้ที่จำไว้
+  const shelf = document.createElement('section');
+  shelf.innerHTML = '<div class="rf-head"><div><h2 class="panel-title">สีและโลโก้ที่จำไว้</h2><p class="panel-note">แบรนด์ในรายการนี้จะไม่ถูกค้นซ้ำ ใช้ร่วมกันทุกพื้นที่ทำงานในเบราว์เซอร์นี้ ถ้าตั้งสีหรือโลโก้ในแบบฟอร์มด้านบน ระบบจะใช้ค่านั้นก่อน</p></div></div><p role="status" class="panel-note"></p><div class="ap-themes"></div>';
+  document.getElementById('tab-brands').append(shelf);
+  function drawLibrary() {
+    const names = Object.values(lib).filter((t) => t.colors).map((t) => t.name);
+    shelf.hidden = !names.length;
+    shelf.querySelector('.ap-themes').innerHTML = names.map((n) => row(n, { drop: true })).join('');
+  }
+  const onShelf = async (e) => { const t = await edit(e); if (t) shelf.querySelector('[role=status]').textContent = t; };
+  shelf.onchange = onShelf; shelf.onclick = onShelf;
+  window.addEventListener('brandsaved', drawLibrary);
+  drawLibrary();
+
+  // รับจากไฟล์สำรองข้อมูล ของที่มีอยู่แล้วไม่ถูกทับ
+  function merge(other) {
+    lib = read();
+    Object.values(other || {}).forEach((t) => {
+      const ok = t && typeof t.name === 'string' && Array.isArray(t.colors) && t.colors.length === 3 && t.colors.every((c) => /^#[0-9a-f]{6}$/i.test(c));
+      if (ok && !lib[norm(t.name)]?.colors) lib[norm(t.name)] = { ...t, logo: /^data:image\/(png|jpeg);base64,/.test(t.logo || '') ? t.logo : '' };
+    });
+    write(); drawLibrary();
   }
 
   // ชุดสีของแต่ละแบบ: ใช้สีแบรนด์เดียวกันแต่สลับหน้าที่ แต่ละแบบจึงไม่เหมือนกัน
@@ -106,5 +204,5 @@
     return [[bg, accent, ink], [pale, strong, readable(pale, mix(bg, '#000000', 0.45))], [accent, bg, readable(accent)]][i % 3];
   }
 
-  window.Themes = { get, find, fromFile, palette, isActive, readable, set: (name, colors) => save(name, { colors, from: 'ตั้งเอง' }) };
+  window.Themes = { get, find, fromFile, palette, isActive, missed, row, edit, merge, all: () => lib };
 })();

@@ -124,6 +124,7 @@ window.createMockup = (onPage) => {
     i.onchange = async () => {
       try {
         files[i.dataset.file] = await Promise.all([...i.files].slice(0, 4).map((x) => new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => loadImg(r.result).then(ok, fail); r.onerror = fail; r.readAsDataURL(x); })));
+        if (i.dataset.file === 'logo') variations.forEach((v) => { v.logo = ''; v.noLogo = false; }); // โลโก้ที่อัปโหลดเองมาก่อน
         if (i.dataset.file === 'bg' && files.bg[0]) variations.forEach((v) => { v.photo = files.bg[0]; v.error = ''; });
         refresh();
       } catch { say('เปิดรูปไม่ได้'); }
@@ -204,7 +205,10 @@ window.createMockup = (onPage) => {
     ].filter(Boolean).join(' '), scene ? files.product : []);
   }
 
-  const spec = (v, layout = v.layout, ratio = f('ratio')) => ({ layout, ratio, font: v.font, colors: v.colors, copy: { ...v.copy, points: v.copy.points.split('\n').map((s) => s.trim()).filter(Boolean) }, photo: v.photo, logo: v.noLogo ? null : files.logo?.[0], products: productMode() === 'cut' ? files.product : [] });
+  // โลโก้จากคลังแบรนด์ติดไปกับแต่ละแบบ ต้องเปิดภาพให้พร้อมก่อนวาด
+  const marks = new Map();
+  const getReady = (list) => Promise.all(list.flatMap((v) => [C.loadFont(v.font), v.logo && !marks.has(v.logo) ? loadImg(v.logo).then((im) => marks.set(v.logo, im), () => {}) : null]));
+  const spec = (v, layout = v.layout, ratio = f('ratio')) => ({ layout, ratio, font: v.font, colors: v.colors, copy: { ...v.copy, points: v.copy.points.split('\n').map((s) => s.trim()).filter(Boolean) }, photo: v.photo, logo: (v.logo && marks.get(v.logo)) || (v.noLogo ? null : files.logo?.[0]), products: productMode() === 'cut' ? files.product : [] });
   // ชิ้นที่อยู่กลุ่มเดียวกันย้ายพร้อมกัน จำระยะที่ลากไว้ แม้แก้ข้อความแล้ววางใหม่
   const moveKey = (list, it) => (it.g ? list.find((x) => x.g === it.g && x.key)?.key : it.key) || '';
   const compose = (v, ratio) => { const list = C.build(spec(v, v.layout, ratio)); list.forEach((it) => { const m = !it.fixed && v.moves[moveKey(list, it)]; if (m) { it.x += m[0]; it.y += m[1]; } }); return list; };
@@ -226,13 +230,13 @@ window.createMockup = (onPage) => {
       const plain = ['#16324f', '#f2b035', '#ffffff'], nth = used.size - 1;
       return {
         ...v, layout, moves: {}, photo: null, busy: true, error: '',
-        noLogo: otherBrand, font: own && C.FONTS[own.font] ? own.font : lock && C.FONTS[b.fontFace] ? b.fontFace : C.FONTS[v.font] ? v.font : 'Prompt',
+        noLogo: otherBrand, logo: theme?.logo || '', font: own && C.FONTS[own.font] ? own.font : lock && C.FONTS[b.fontFace] ? b.fontFace : C.FONTS[v.font] ? v.font : 'Prompt',
         colors: own ? window.Themes.palette(own.colors, nth) : lock && b.colors?.length === 3 ? [...b.colors] : [v.bg, v.accent, v.ink].map((c, i) => ok(c, i, plain)),
         copy: { head: typed.has('headline') && f('headline') ? f('headline') : v.headline || f('headline') || f('product'), sub: typed.has('sub') ? f('sub') : v.sub, points: el('benefits').value, number: f('price'), cta: f('cta'), brand: cleanBrandName(f('displayBrand')) }
       };
     });
     sel = 0;
-    await Promise.all([...new Set(variations.map((v) => v.font))].map(C.loadFont));
+    await getReady(variations);
     drawGrid(); refresh();
     writeJson(window.brandKey(HISTORY_KEY), [...readJson(window.brandKey(HISTORY_KEY), []), ...variations.map(({ style_name, layout, medium }) => ({ style_name, layout, medium }))].slice(-5));
     const queue = [...variations];
@@ -522,9 +526,9 @@ window.createMockup = (onPage) => {
       drawUsed();
       window.Brands.toolsTouched = true;
       window.goTo('mockup');
-      Promise.all(variations.map((v) => C.loadFont(v.font))).then(() => { drawGrid(); refresh(); if (box.isConnected) $('[data-editor]').scrollIntoView(); });
+      getReady(variations).then(() => { drawGrid(); refresh(); if (box.isConnected) $('[data-editor]').scrollIntoView(); });
     },
-    pages: async (s) => { await brandReady; await Promise.all(s.variations.map((v) => C.loadFont(v.font))); return s.variations.map((v) => compose(v, s.fields.ratio)); }
+    pages: async (s) => { await brandReady; await getReady(s.variations); return s.variations.map((v) => compose(v, s.fields.ratio)); }
   };
 };
 window.Mockup = window.createMockup(true);

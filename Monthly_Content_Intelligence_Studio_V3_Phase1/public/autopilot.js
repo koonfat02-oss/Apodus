@@ -156,33 +156,34 @@
   const NONE = { colors: [], images: [] };
   let filePalette = NONE; // เก็บไว้ใช้ตอนกดหาใหม่ จนกว่าจะปิดหน้า
   const themeOf = (c) => (run.opts.lock ? window.Themes.get(brandOf(c)) : null);
-  const whole = (it) => { const t = themeOf(it.c); return { ...it.c, brand: brandOf(it.c), theme: t && { colors: t.colors, font: t.font || '' } }; };
+  const whole = (it) => { const t = themeOf(it.c); return { ...it.c, brand: brandOf(it.c), theme: t && { colors: t.colors, font: t.font || '', logo: t.useLogo ? t.logo : '' } }; };
   // หาสีครั้งเดียวต่อแบรนด์แล้วจำไว้ หาไม่เจอก็ทำงานต่อโดยให้ AI เลือกสี
   async function findThemes(file, only, again) {
     for (const b of only || run.brands.slice(0, 6)) {
-      if (!again && window.Themes.get(b.name)) continue;
+      if (!again && (window.Themes.get(b.name) || window.Themes.missed(b.name))) continue; // มีในคลังแล้ว ไม่ต้องค้น
       say(`กำลังหาสีของแบรนด์ ${b.name}`);
-      try { await window.Themes.find(b, file); b.note = ''; } catch (e) { b.note = e.message; }
+      try { await window.Themes.find(b, file, again); b.note = ''; } catch (e) { b.note = e.message; }
       drawThemes();
     }
   }
   function drawThemes() {
-    $('[data-themes]').innerHTML = !run.opts.lock ? '' : run.brands.map((b, i) => {
-      const t = window.Themes.get(b.name);
-      return `<div class="card ap-theme" data-b="${i}">${t?.logo ? `<img src="${t.logo}" alt="ภาพที่ใช้วัดสีของ ${esc(b.name)}">` : ''}<div><b>สีของ ${esc(b.name)}</b>
-        <p class="panel-note">${t ? `${esc(t.from)}${/^https?:/.test(t.url || '') ? ` <a href="${esc(t.url)}" target="_blank" rel="noopener">ดูที่มา</a>` : ''}${t.why ? ` ${esc(t.why)}` : ''}` : b.note ? `ยังหาสีไม่ได้: ${esc(b.note)} ระบบจะให้ AI เลือกสีตามเนื้อหา` : 'รอหาสี'}</p>${t && b.note ? `<p class="panel-note">หาใหม่ไม่สำเร็จ: ${esc(b.note)}</p>` : ''}</div>
-        <div class="rf-row">${t ? ['พื้น', 'เน้น', 'ตัวหนังสือ'].map((n, k) => `<label>${n}<input type="color" data-k="${k}" value="${t.colors[k]}" ${t.fixed ? 'disabled' : ''}></label>`).join('') : ''}
-        ${t?.fixed ? '<a class="btn-line" href="#brands">แก้ที่หน้าแบรนด์</a>' : `${t ? '' : '<button type="button" class="btn-line" data-own>ตั้งสีเอง</button>'}<button type="button" class="btn-line" data-find ${running ? 'disabled' : ''}>หาใหม่</button>`}</div></div>`;
-    }).join('');
+    $('[data-themes]').innerHTML = run?.opts.lock ? run.brands.map((b) => window.Themes.row(b.name, { note: b.note, find: true, busy: running })).join('') : '';
   }
-  // เปลี่ยนสีให้งานที่ทำเสร็จแล้วด้วย ยกเว้นแบบที่ผู้ใช้แก้สีเอง ไม่ต้องสร้างภาพใหม่
-  function recolor(name, before, after) {
+  // เปลี่ยนสีและโลโก้ให้งานที่ทำเสร็จแล้วด้วย ยกเว้นแบบที่ผู้ใช้แก้เอง ไม่ต้องสร้างภาพใหม่
+  const markOf = (t) => (t?.useLogo ? t.logo : '');
+  window.addEventListener('brandtheme', ({ detail: { name, before, after } }) => {
+    if (!run?.opts.lock || !run.brands.some((b) => b.name === name)) return;
+    drawThemes();
+    if (!before || !after) return;
     run.items.filter((it) => it.still && it.out && brandOf(it.c) === name).forEach((it) => {
-      it.out.variations.forEach((v, i) => { if (!before || v.colors.join() === window.Themes.palette(before, i).join()) v.colors = window.Themes.palette(after, i); });
-      it.out.theme = { ...it.out.theme, colors: after };
+      it.out.variations.forEach((v, i) => {
+        if (v.colors.join() === window.Themes.palette(before.colors, i).join()) v.colors = window.Themes.palette(after.colors, i);
+        if ((v.logo || '') === markOf(before)) v.logo = markOf(after);
+      });
+      it.out.theme = { ...it.out.theme, colors: after.colors, logo: markOf(after) };
       saveItem(it); paint(it);
     });
-  }
+  });
 
   async function start(file) {
     if (!file || running) return;
@@ -240,21 +241,14 @@
   drop.ondragleave = () => drop.classList.remove('over');
   drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); start(e.dataTransfer.files[0]); };
   $('[data-stop]').onclick = () => { stopping = true; drawHead(); };
-  $('[data-themes]').onchange = (e) => {
-    const b = run.brands[e.target.closest('[data-b]').dataset.b], old = window.Themes.get(b.name).colors, now = [...old];
-    now[e.target.dataset.k] = e.target.value;
-    window.Themes.set(b.name, now); recolor(b.name, old, now); drawThemes();
-  };
+  $('[data-themes]').onchange = async (e) => { const t = await window.Themes.edit(e); if (t && !running) say(t); };
   $('[data-themes]').onclick = async (e) => {
-    const card = e.target.closest('[data-b]'), b = card && run.brands[card.dataset.b];
-    if (e.target.closest('[data-own]')) { window.Themes.set(b.name, ['#16324f', '#f2b035', '#ffffff']); return drawThemes(); }
-    if (!e.target.closest('[data-find]') || running) return;
+    if (!e.target.closest('[data-find]')) return window.Themes.edit(e);
+    if (running) return;
+    const b = run.brands.find((x) => x.name === e.target.closest('[data-brand]').dataset.brand);
     e.target.disabled = true;
-    const old = window.Themes.get(b.name)?.colors;
     await findThemes(filePalette, [b], true);
-    const t = window.Themes.get(b.name);
-    if (old && t) recolor(b.name, old, t.colors);
-    saveHead(); drawThemes(); say(b.note || `ได้สีของ ${b.name} แล้ว`);
+    saveHead(); drawThemes(); say(b.note || `จำสีและโลโก้ของ ${b.name} ไว้แล้ว`);
   };
   $('[data-go]').onclick = () => work(run.items.filter(isLeft));
   $('[data-zip]').onclick = async (e) => { e.target.disabled = true; try { await zip(); } catch (err) { say(err.message); } e.target.disabled = false; };

@@ -205,7 +205,9 @@ button, input, select, textarea { font-family: inherit; }
 .ap-theme p { margin: 0; }
 .ap-theme img { width: 64px; height: 64px; object-fit: contain; border-radius: 6px; background: #fff; border: 1px solid var(--line); }
 .ap-theme label { display: grid; justify-items: center; font-size: 13px; }
-.ap-theme input { width: 48px; height: 36px; padding: 2px; border: 1px solid var(--line-strong); border-radius: 6px; background: #fff; }
+.ap-theme .ap-check { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.ap-theme .rf-up { font-size: 14px; }
+.ap-theme input[type=color] { width: 48px; height: 36px; padding: 2px; border: 1px solid var(--line-strong); border-radius: 6px; background: #fff; }
 .ap-tag { flex: none; padding: 2px 12px; border-radius: 12px; background: var(--brand-soft); color: var(--brand-dark); font-size: 14px; }
 .ap-ideas, .ap-refs { margin: 0; padding-left: 20px; max-width: 80ch; }
 .ap-ideas { list-style: decimal; }

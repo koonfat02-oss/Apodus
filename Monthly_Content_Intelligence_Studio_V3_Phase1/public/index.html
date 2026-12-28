@@ -3511,6 +3511,7 @@
               const data = JSON.parse(reader.result);
               applyBackupObject(data);
               mergeExtras(data.studio_extra);
+              Themes.merge(data.studio_extra?.brand_library);
               renderMonthlyTabs();
             } else {
               const lines = String(reader.result).split(/\r?\n/).filter(l => l.trim());
@@ -3540,7 +3541,7 @@
         showToast("บันทึก Snapshot เรียบร้อย (ไม่รวม Token)", "success");
       });
       document.getElementById("downloadBackupBtn").addEventListener("click", () => {
-        const extra = { brand: Brands.active().name, calendar: Calendar.all(), client: loadClientStore() };
+        const extra = { brand: Brands.active().name, calendar: Calendar.all(), client: loadClientStore(), brand_library: Themes.all() };
         downloadBlob(JSON.stringify({ ...buildBackupV2(), studio_extra: extra }, null, 2), `backup_${Brands.active().name.replace(/[^\p{L}\p{M}\p{N}]+/gu, "_")}_${state.activeMonth}_${new Date().toISOString().slice(0, 10)}.json`, "application/json");
         showToast("เตรียมไฟล์ Backup v2.0 แล้ว", "success");
       });
