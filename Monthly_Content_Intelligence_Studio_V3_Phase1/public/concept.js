@@ -1,9 +1,10 @@
 // AI คิดคอนเซ็ปต์ใหม่จากบรีฟ แล้วส่งให้ Claude สร้างใน Canva
 (() => {
-  const btn = 'padding:9px 13px;border:0;border-radius:8px;background:#0f7c8c;color:#fff;font-weight:700;cursor:pointer';
+  const btn = 'padding:9px 14px;border:1px solid var(--line-strong);border-radius:8px;background:#fff;color:var(--brand);cursor:pointer;font-weight:600';
+  const main = 'padding:9px 14px;border:1px solid var(--brand);border-radius:8px;background:var(--brand);color:#fff;cursor:pointer;font-weight:600';
   const box = document.createElement('dialog');
-  box.style.cssText = 'width:min(760px,94vw);max-height:92vh;border:0;border-radius:14px;padding:18px;overflow:auto;background:#fff;color:#0f172a';
-  box.innerHTML = `<button data-close style="float:right;${btn}">ปิด</button><h2 style="margin-top:0">💡 AI คิดคอนเซ็ปต์</h2>
+  box.style.cssText = 'width:min(760px,94vw);max-height:92vh;border:0;border-radius:12px;padding:22px;overflow:auto;background:#fff;color:var(--ink)';
+  box.innerHTML = `<button data-close style="float:right;${btn}">ปิด</button><h2 style="margin-top:0">ให้ AI คิดคอนเซ็ปต์</h2>
     <p data-title style="font-weight:700"></p>
     <select data-mode style="padding:8px;border:1px solid #cbd5e1;border-radius:8px"><option value="full">สวยสุด: สร้างทั้งภาพ แล้วแยกชั้นให้แก้ได้</option><option value="layers">แก้ง่าย: ข้อความแยกชั้นใน Canva</option></select>
     <button data-again style="${btn}">คิดใหม่อีก 3 แบบ</button>
@@ -49,7 +50,7 @@ ${$('[data-mode]').value === 'full'
         el.style.cssText = 'border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin:8px 0';
         const add = (tag, text, css = '') => { const n = document.createElement(tag); n.textContent = text; n.style.cssText = css; el.appendChild(n); return n; };
         add('b', k.name); add('div', k.idea, 'margin:4px 0'); add('div', `พาดหัว: ${k.headline}`); add('small', k.visual, 'display:block;color:#64748b;margin:4px 0');
-        add('button', '⚡ สร้างใน Canva ผ่าน Claude', `${btn};background:#dc2626;margin-right:6px`).onclick = () => {
+        add('button', 'สร้างใน Canva ผ่าน Claude', `${main};margin-right:6px`).onclick = () => {
           const t = order(k);
           navigator.clipboard?.writeText(t).catch(() => {});
           window.location.href = `claude://claude.ai/new?q=${encodeURIComponent(t)}`;

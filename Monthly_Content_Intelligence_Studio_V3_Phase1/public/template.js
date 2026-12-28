@@ -4,8 +4,9 @@
   font.rel = 'stylesheet';
   font.href = 'https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;800&display=swap';
   document.head.appendChild(font);
-  const css = 'width:100%;box-sizing:border-box;padding:7px;border:1px solid #cbd5e1;border-radius:7px;font:inherit';
-  const btn = 'padding:10px 14px;border:0;border-radius:8px;background:#0f7c8c;color:#fff;font-weight:700;cursor:pointer';
+  const css = 'width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line-strong);border-radius:8px;font:inherit;background:#fff;color:var(--ink)';
+  const btn = 'padding:9px 14px;border:1px solid var(--brand);border-radius:8px;background:var(--brand);color:#fff;cursor:pointer;font-weight:600';
+  const ghost = 'padding:9px 14px;border:1px solid var(--line-strong);border-radius:8px;background:#fff;color:var(--brand);cursor:pointer;font-weight:600';
   const FIELDS = [['badge', 'ป้ายแดง', 'เทียบสเปก'], ['h1', 'พาดหัวบรรทัด 1', 'รั้วคอนกรีต'], ['h2', 'พาดหัวใหญ่', 'สวยเดี่ยว หรือ สวยคู่?'],
     ['nameL', 'ฝั่งซ้าย', 'รั้วเรียบ 1 ด้าน'], ['nameR', 'ฝั่งขวา', 'รั้วเรียบ 2 ด้าน'],
     ['rows', 'ตาราง (หัวข้อ | ซ้าย | ขวา) สูงสุด 4 แถว', 'จุดเด่น | ติดตั้งง่าย คุ้มค่า | สวยเรียบทั้ง 2 ด้าน\nการใช้งาน | เหมาะกับพื้นที่ที่ไม่ค่อยมีคนเห็น | เหมาะกับรั้วที่มองเห็นรอบด้าน'],
@@ -13,27 +14,27 @@
     ['slogan', 'สโลแกน', 'สินค้ามาตรฐาน บริการพึงพอใจ'], ['phone', 'เบอร์โทร / ติดต่อ', 'โทร : 043-393-296'],
     ['brand', 'ชื่อแบรนด์ (โปรโมชัน)', ''], ['cta', 'ปุ่ม CTA (โปรโมชัน)', ''], ['terms', 'เงื่อนไขท้ายภาพ (โปรโมชัน)', '']];
 
-  const open = document.createElement('button');
-  open.textContent = '🆚 เทมเพลตเปรียบเทียบ';
-  open.style.cssText = `${btn};position:fixed;right:12px;bottom:12px;z-index:9999;background:#15803d`;
-  const box = document.createElement('dialog');
-  box.style.cssText = 'width:min(1100px,96vw);max-height:94vh;border:0;border-radius:14px;padding:16px;overflow:auto;background:#fff;color:#0f172a';
-  const file = (k, l) => `<label>${l}<input type="file" accept="image/*" data-img="${k}" style="${css}"></label>`;
-  box.innerHTML = `<button data-close style="float:right;${btn}">ปิด</button><h2 style="margin-top:0">เทมเพลตเปรียบเทียบ 1080×1080</h2>
-    <div style="display:flex;flex-wrap:wrap;gap:14px"><div style="flex:1 1 300px;display:grid;gap:6px;font-size:13px">
-    <textarea data-brief rows="2" placeholder="บรีฟ (ให้ AI ช่วยเติมข้อความ)" style="${css}"></textarea><button data-ai style="${btn};background:#dc2626">⚡ อ่านบรีฟ แล้วสร้างทั้งหมด</button>
-    <select data-t="layout" style="${css}"><option value="calendar">เลย์เอาต์ปฏิทินออมทอง 12 เดือน</option><option value="compare">เลย์เอาต์เปรียบเทียบ</option><option value="promo">เลย์เอาต์โปรโมชัน 3 ข้อ (ตาราง: หัวข้อ | รายละเอียด)</option></select>
-    <select data-t="arrange" style="${css}"><option value="auto">จัดวางอัตโนมัติ (ดูจากเนื้อหา)</option><option value="hero">ตัวเลขเด่นเป็นพระเอก</option><option value="row">การ์ดเรียงแถว</option></select>
-    <select data-t="theme" style="${css}"><option value="concrete">ธีมคอนกรีต</option><option value="gold">ธีมทอง</option><option value="fresh">ธีมสดใส</option></select>
-    ${[['bgPrompt', 'คำสั่งภาพพื้นหลัง'], ['leftPrompt', 'คำสั่งภาพสินค้าซ้าย / ภาพหลัก'], ['rightPrompt', 'คำสั่งภาพสินค้าขวา']].map(([k, l]) => `<label>${l}<textarea data-t="${k}" rows="1" style="${css}"></textarea></label>`).join('')}
-    <button data-art style="${btn}">สร้างรูปใหม่จากคำสั่ง</button>
-    ${FIELDS.map(([k, l]) => `<label>${l}<textarea data-t="${k}" rows="${k === 'rows' ? 4 : 1}" style="${css}"></textarea></label>`).join('')}
-    <label>ภาพเรฟสไตล์/ฉาก (ให้ AI ดูสี แสง บรรยากาศ สูงสุด 2)<input type="file" accept="image/*" multiple data-ref="style" style="${css}"></label>
-    <label>ภาพเรฟสินค้า (ให้ AI วาดสินค้าตามนี้ สูงสุด 2)<input type="file" accept="image/*" multiple data-ref="product" style="${css}"></label>
-    ${file('bg', 'ภาพพื้นหลัง (ไม่มีตัวหนังสือ)')}${file('left', 'รูปสินค้าซ้าย (PNG โปร่งใสสวยสุด)')}${file('right', 'รูปสินค้าขวา')}${file('logo', 'โลโก้')}
-    <span data-say></span></div>
-    <div style="flex:2 1 420px"><button data-shuffle style="${btn};background:#7c3aed;margin-bottom:6px">🎲 สุ่มดีไซน์ใหม่</button> <small data-design></small><p data-analysis style="margin:4px 0;font-size:13px"></p><canvas width="1080" height="1080" style="width:100%;border-radius:10px"></canvas><button data-dl style="${btn}">ดาวน์โหลด PNG</button> <button data-pptx style="${btn};background:#0891b2">ส่งไปแก้ใน Canva (.pptx แยกชั้น)</button></div></div>`;
-  document.body.append(open, box);
+  const box = document.createElement('div');
+  const file = (k, l) => `<label class="tool-label">${l}<input type="file" accept="image/*" data-img="${k}" style="${css}"></label>`;
+  box.innerHTML = `<div class="tpl-shell"><div class="card p-5" style="display:grid;gap:14px">
+    <label class="tool-label">บรีฟ<textarea data-brief rows="3" placeholder="เล่าสินค้า ข้อเสนอ และสิ่งที่อยากเน้น" style="${css}"></textarea></label>
+    <button data-ai style="${btn}">เขียนข้อความและสร้างภาพจากบรีฟ</button>
+    <label class="tool-label">เลย์เอาต์<select data-t="layout" style="${css}"><option value="calendar">เลย์เอาต์ปฏิทินออมทอง 12 เดือน</option><option value="compare">เลย์เอาต์เปรียบเทียบ</option><option value="promo">เลย์เอาต์โปรโมชัน 3 ข้อ (ตาราง: หัวข้อ | รายละเอียด)</option></select></label>
+    <div class="sb-grid"><label class="tool-label">การจัดวาง<select data-t="arrange" style="${css}"><option value="auto">จัดวางอัตโนมัติ (ดูจากเนื้อหา)</option><option value="hero">ตัวเลขเด่นเป็นพระเอก</option><option value="row">การ์ดเรียงแถว</option></select></label>
+    <label class="tool-label">ธีม<select data-t="theme" style="${css}"><option value="concrete">ธีมคอนกรีต</option><option value="gold">ธีมทอง</option><option value="fresh">ธีมสดใส</option></select></label></div>
+    <details open><summary>ข้อความบนภาพ</summary><div style="display:grid;gap:10px;padding-top:6px">
+    ${FIELDS.map(([k, l]) => `<label class="tool-label">${l}<textarea data-t="${k}" rows="${k === 'rows' ? 4 : 1}" style="${css}"></textarea></label>`).join('')}</div></details>
+    <details><summary>ใช้รูปของคุณเอง</summary><div style="display:grid;gap:10px;padding-top:6px">
+    ${file('logo', 'โลโก้')}${file('left', 'รูปสินค้าซ้าย (PNG โปร่งใสสวยสุด)')}${file('right', 'รูปสินค้าขวา')}${file('bg', 'ภาพพื้นหลัง (ไม่มีตัวหนังสือ)')}</div></details>
+    <details><summary>สั่ง AI วาดรูปใหม่</summary><div style="display:grid;gap:10px;padding-top:6px">
+    ${[['bgPrompt', 'คำสั่งภาพพื้นหลัง'], ['leftPrompt', 'คำสั่งภาพสินค้าซ้าย / ภาพหลัก'], ['rightPrompt', 'คำสั่งภาพสินค้าขวา']].map(([k, l]) => `<label class="tool-label">${l}<textarea data-t="${k}" rows="2" style="${css}"></textarea></label>`).join('')}
+    <label class="tool-label">ภาพอ้างอิงสไตล์หรือฉาก (สูงสุด 2)<input type="file" accept="image/*" multiple data-ref="style" style="${css}"></label>
+    <label class="tool-label">ภาพอ้างอิงสินค้า (สูงสุด 2)<input type="file" accept="image/*" multiple data-ref="product" style="${css}"></label>
+    <button data-art style="${ghost}">สร้างรูปใหม่จากคำสั่ง</button></div></details></div>
+    <div class="tpl-preview"><canvas width="1080" height="1080"></canvas>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><button data-dl style="${btn}">ดาวน์โหลด PNG</button><button data-pptx style="${ghost}">ส่งไปแก้ใน Canva (.pptx แยกชั้น)</button><button data-shuffle style="${ghost}">สุ่มดีไซน์ใหม่</button><small data-design></small></div>
+    <p data-say role="status" style="margin:8px 0 0;font-weight:600"></p><p data-analysis style="margin:4px 0;font-size:14px"></p></div></div>`;
+  window.mountTool('template', box, () => redraw());
   const $ = (q) => box.querySelector(q);
   const cv = $('canvas'), g = cv.getContext('2d'), imgs = {};
   const t = (k) => $(`[data-t="${k}"]`).value.trim();
@@ -536,7 +537,7 @@
     $('[data-t="brand"]').value = brand;
     $('[data-t="h2"]').value = c.title || '';
     $('[data-brief]').value = `แบรนด์ที่แสดงบนภาพ: ${brand}\nหัวข้อ: ${c.title}\nเป้าหมาย: ${c.objective || '-'}\nรายละเอียด: ${c.need || '-'}`;
-    box.showModal();
+    window.goTo('template');
     await redraw();
     await $('[data-ai]').onclick({ target: $('[data-ai]') });
   };
@@ -573,6 +574,4 @@
     } catch (e) { $('[data-say]').textContent = e.message; }
   };
   $('[data-dl]').onclick = () => { const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = 'compare.png'; a.click(); };
-  open.onclick = () => { box.showModal(); redraw(); };
-  $('[data-close]').onclick = () => box.close();
 })();

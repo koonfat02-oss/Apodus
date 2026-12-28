@@ -3,11 +3,11 @@
 // แก้เฉพาะรูปที่เลือก (Image-to-Image), Facebook Feed Preview, Canva (ทดลอง), Canvas ลากวาง, Export PNG/PPTX/PDF
 (() => {
   const S = {
-    input: 'width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;font-size:13px;background:#fff;color:#0f172a',
-    label: 'display:grid;gap:4px;font-size:12px;font-weight:600;color:#334155',
-    btn: 'padding:9px 14px;border:0;border-radius:8px;background:#6d28d9;color:#fff;cursor:pointer;font-weight:600;font-size:13px',
-    btnGhost: 'padding:7px 11px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#0f172a;cursor:pointer;font-size:12px;font-weight:500',
-    btnCanva: 'padding:7px 12px;border:0;border-radius:8px;background:#00c4cc;color:#fff;cursor:pointer;font-size:12px;font-weight:600'
+    input: 'width:100%;box-sizing:border-box;padding:8px 10px;font-size:14px;border:1px solid var(--line-strong);border-radius:8px;font-family:inherit;background:#fff;color:var(--ink)',
+    label: 'display:grid;gap:4px;font-size:14px;font-weight:600;color:var(--ink)',
+    btn: 'padding:9px 14px;font-size:14px;border:1px solid var(--brand);border-radius:8px;background:var(--brand);color:#fff;cursor:pointer;font-weight:600',
+    btnGhost: 'padding:8px 12px;font-size:14px;border:1px solid var(--line-strong);border-radius:8px;background:#fff;color:var(--brand);cursor:pointer;font-weight:600',
+    btnCanva: 'padding:9px 14px;font-size:14px;border:1px solid var(--brand);border-radius:8px;background:var(--brand);color:#fff;cursor:pointer;font-weight:600'
   };
   const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -83,53 +83,40 @@
     const st = document.createElement('style');
     st.id = 'mk-style';
     st.textContent = `
-      dialog.mk-dlg::backdrop{background:rgba(15,23,42,.55);backdrop-filter:blur(2px)}
-      .mk-shell{display:grid;grid-template-columns:360px 1fr;gap:16px;align-items:start}
-      @media(max-width:860px){.mk-shell{grid-template-columns:1fr}}
-      .mk-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#f1f5f9;padding:4px;border-radius:10px;margin-bottom:12px}
-      .mk-tab{border:0;background:transparent;padding:7px 4px;border-radius:7px;font:inherit;font-size:12px;font-weight:600;color:#475569;cursor:pointer}
-      .mk-tab.active{background:#fff;color:#6d28d9;box-shadow:0 1px 3px rgba(15,23,42,.12)}
+      .mk-shell{display:grid;grid-template-columns:360px minmax(0,1fr);gap:16px;align-items:start}
+      @media(max-width:1180px){.mk-shell{grid-template-columns:minmax(0,1fr)}}
+      .mk-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--ground);padding:4px;border-radius:8px;margin-bottom:14px}
+      .mk-tab{border:0;background:transparent;padding:8px 4px;border-radius:6px;font:inherit;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer}
+      .mk-tab.active{background:#fff;color:var(--brand)}
       .mk-panel{display:none;gap:10px}
       .mk-panel.active{display:grid}
-      .mk-card{border:1px solid #e2e8f0;border-radius:12px;padding:12px;background:#fff}
-      .mk-chip{padding:5px 9px;border-radius:16px;border:1px solid #cbd5e1;background:#fff;color:#334155;cursor:pointer;font-size:12px}
-      .mk-chip.on{border-color:#6d28d9;background:#6d28d9;color:#fff}
+      .mk-card{border-radius:10px;padding:16px;background:#fff}
+      .mk-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:8px;align-items:center}
+      @media(max-width:760px){.mk-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mk-row>input{grid-column:1/-1}}
+      .mk-chip{padding:6px 11px;border-radius:18px;border:1px solid var(--line-strong);background:#fff;color:var(--ink);cursor:pointer;font-size:13px}
+      .mk-chip.on{border-color:var(--brand);background:var(--brand);color:#fff}
       .mk-fb{max-width:440px;margin:0 auto;border:1px solid #d1d5db;border-radius:10px;background:#fff;overflow:hidden;box-shadow:0 4px 14px rgba(0,0,0,.08)}
     `;
     document.head.appendChild(st);
   }
 
-  const open = document.createElement('button');
-  open.textContent = '🖼 Mockup';
-  open.style.cssText = `${S.btn};position:fixed;left:190px;bottom:12px;z-index:9999;box-shadow:0 4px 12px rgba(109,40,217,.35)`;
-
-  const box = document.createElement('dialog');
-  box.className = 'mk-dlg';
-  box.style.cssText = 'width:min(1180px,96vw);max-height:92vh;border:0;border-radius:16px;padding:18px;background:#f8fafc;color:#0f172a;overflow:auto;font-family:Prompt,system-ui,sans-serif';
-
+  const box = document.createElement('div');
   const input = (n, label, ph) => `<label style="${S.label}"><span>${label}</span><input data-f="${n}" placeholder="${ph}" style="${S.input}"></label>`;
   const select = (n, label, list) => `<label style="${S.label}"><span>${label}</span><select data-f="${n}" style="${S.input}">${list.map((v) => `<option>${v}</option>`).join('')}</select></label>`;
 
   box.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap">
-      <div>
-        <h2 style="margin:0;font-size:19px">Mockup Studio</h2>
-        <small style="color:#64748b">Art Director 3 แบบไม่ซ้ำเดิม</small>
-      </div>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-        <span data-usage style="font-size:12px;padding:5px 10px;border-radius:20px;background:#fef3c7;color:#92400e;font-weight:600">📊 โควตา: 0 ภาพ (~0 บาท)</span>
-        <button type="button" data-reset-usage style="${S.btnGhost}" title="รีเซ็ตตัวนับ">รีเซ็ต</button>
-        <button type="button" data-close style="${S.btnGhost}">ปิด</button>
-      </div>
+    <div style="display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap">
+      <span data-usage style="font-size:14px;color:var(--muted)"></span>
+      <button type="button" data-reset-usage style="${S.btnGhost}">รีเซ็ตตัวนับ</button>
     </div>
 
     <div class="mk-shell">
       <!-- ฝั่งซ้าย: แท็บตั้งค่า -->
       <aside class="mk-card">
         <div class="mk-tabs">
-          <button type="button" class="mk-tab active" data-tab="brief">1. ข้อมูลงาน</button>
-          <button type="button" class="mk-tab" data-tab="style">2. สไตล์ & ลูกเล่น</button>
-          <button type="button" class="mk-tab" data-tab="refs">3. ค้นหา Ref</button>
+          <button type="button" class="mk-tab active" data-tab="brief">ข้อมูลงาน</button>
+          <button type="button" class="mk-tab" data-tab="style">สไตล์</button>
+          <button type="button" class="mk-tab" data-tab="refs">ภาพอ้างอิง</button>
         </div>
 
         <!-- Tab 1: ข้อมูลงาน -->
@@ -150,15 +137,15 @@
 
           <div style="padding:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;display:grid;gap:6px">
             <div style="display:flex;justify-content:space-between;align-items:center">
-              <b style="font-size:12px">ไฟล์ & Brand Kit</b>
+              <b style="font-size:13px">ไฟล์ & Brand Kit</b>
               <span style="display:flex;gap:4px">
                 <button type="button" data-save-kit style="${S.btnGhost}">บันทึก Brand Kit</button>
                 <button type="button" data-load-kit style="${S.btnGhost}">โหลด</button>
               </span>
             </div>
-            <label style="font-size:12px">โลโก้ <input type="file" accept="image/png,image/jpeg" data-file="logo"></label>
-            <label style="font-size:12px">รูปสินค้าจริง <input type="file" accept="image/png,image/jpeg" data-file="product" multiple></label>
-            <label style="font-size:12px">พื้นหลังเอง <input type="file" accept="image/png,image/jpeg" data-file="bg"></label>
+            <label style="font-size:13px">โลโก้ <input type="file" accept="image/png,image/jpeg" data-file="logo"></label>
+            <label style="font-size:13px">รูปสินค้าจริง <input type="file" accept="image/png,image/jpeg" data-file="product" multiple></label>
+            <label style="font-size:13px">พื้นหลังเอง <input type="file" accept="image/png,image/jpeg" data-file="bg"></label>
           </div>
         </div>
 
@@ -177,28 +164,28 @@
           <label style="${S.label}">
             <span style="display:flex;justify-content:space-between;align-items:center">
               <span>🔒 โหมดการสร้าง (ล็อก Hybrid ไว้กันไทยเพี้ยน)</span>
-              <label style="font-weight:400;font-size:11px;cursor:pointer"><input type="checkbox" data-unlock-mode> ปลดล็อก</label>
+              <label style="font-weight:400;font-size:13px;cursor:pointer"><input type="checkbox" data-unlock-mode> ปลดล็อก</label>
             </span>
             <select data-f="genMode" disabled style="${S.input};background:#f1f5f9">
               <option value="clean2step" selected>🔒 Hybrid: ภาพ/Element AI (ไร้ตัวหนังสือ) + เลเยอร์ข้อความย้ายจัดเรียงได้ (ไทยคม 100%)</option>
             </select>
           </label>
-          <div style="display:flex;gap:10px;align-items:center;font-size:12px">
+          <div style="display:flex;gap:10px;align-items:center;font-size:13px">
             <span>สีหลัก:</span>
             <input type="color" data-c="0" title="พื้นหลัง">
             <input type="color" data-c="1" title="สีเน้น">
             <input type="color" data-c="2" title="ตัวอักษร">
           </div>
           <div>
-            <b style="display:block;font-size:12px;margin-bottom:5px">Element / ลูกเล่นในภาพ</b>
+            <b style="display:block;font-size:13px;margin-bottom:5px">Element / ลูกเล่นในภาพ</b>
             <div data-elements style="display:flex;flex-wrap:wrap;gap:5px"></div>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
             <label style="${S.label}"><span>ฟอนต์ Canvas</span><select data-f="fontFace" style="${S.input}"><option value="Prompt">Prompt</option><option value="Kanit">Kanit</option><option value="IBM Plex Sans Thai">IBM Plex Sans Thai</option><option value="Noto Sans Thai">Noto Sans Thai</option><option value="Anuphan">Anuphan</option></select></label>
             <label style="${S.label}"><span>เอฟเฟกต์ Canvas</span><select data-f="textEffect" style="${S.input}"><option value="shadow">เงา (Drop Shadow)</option><option value="stroke">ขอบตัดสี</option><option value="gradient">ไล่สีทอง</option><option value="glow">เรืองแสง</option><option value="none">ไม่มี</option></select></label>
           </div>
-          <label style="font-size:12px">อัปโหลดฟอนต์เอง (.ttf/.otf/.woff2) <input type="file" accept=".ttf,.otf,.woff2" data-custom-font></label>
-          <div data-fonts style="font-size:12px;color:#334155"></div>
+          <label style="font-size:13px">อัปโหลดฟอนต์เอง (.ttf/.otf/.woff2) <input type="file" accept=".ttf,.otf,.woff2" data-custom-font></label>
+          <div data-fonts style="font-size:13px;color:#334155"></div>
         </div>
 
         <!-- Tab 3: ค้นหา Reference -->
@@ -207,44 +194,44 @@
             <input data-f="query" placeholder="คำค้นอังกฤษ เช่น gold bar close up" style="${S.input}">
             <button type="button" data-search style="${S.btn}">ค้นหา</button>
           </div>
-          <label style="font-size:12px">อัปโหลด Reference ของคุณ <input type="file" accept="image/png,image/jpeg" data-file="ref" multiple></label>
+          <label style="font-size:13px">อัปโหลด Reference ของคุณ <input type="file" accept="image/png,image/jpeg" data-file="ref" multiple></label>
           <div data-mine></div>
-          <div data-web style="font-size:12px;color:#475569"></div>
-          <details style="font-size:12px"><summary>ลิงก์ค้นหาภายนอก (Google / Pinterest / Behance)</summary><div data-refs>กดค้นหาหรือสร้าง Mockup ก่อน</div></details>
+          <div data-web style="font-size:13px;color:#475569"></div>
+          <details style="font-size:13px"><summary>ลิงก์ค้นหาภายนอก (Google / Pinterest / Behance)</summary><div data-refs>กดค้นหาหรือสร้าง Mockup ก่อน</div></details>
         </div>
       </aside>
 
       <!-- ฝั่งขวา: พื้นที่ทำงานหลัก -->
       <main style="display:grid;gap:12px">
         <!-- โหมดหลักแนะนำ: Claude + Canva (ฟรี ฟอนต์ไทยคม แก้เลเยอร์ได้จริง) -->
-        <div class="mk-card" style="border:2px solid #00a2c7;background:linear-gradient(135deg,#f0fdfa,#f8fafc);display:grid;gap:8px">
+        <div class="mk-card" style="display:grid;gap:12px">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
             <div>
-              <b style="color:#0f766e">🎨 Claude + Canva Studio</b>
+              <h2 class="panel-title">ออกแบบใน Canva ผ่าน Claude</h2>
               <small style="display:block;color:#475569">รวมข้อมูลทั้งหมดเป็นคำสั่งเดียว ส่งให้ Claude สร้างใน Canva (ไทยคม 100% แก้เลเยอร์ได้)</small>
             </div>
             <button type="button" data-toggle-aside style="${S.btnGhost}">ซ่อน/แสดง ข้อมูลงาน</button>
           </div>
           <input data-f="claudeExtra" placeholder="ข้อมูลปรับแก้เพิ่มเติม (ถ้ามี) เช่น เอาปุ่ม CTA ออก, โทนสีเขียวมรกต, ขยายตัวเลข 0.8%" style="${S.input}">
           <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
-            <button type="button" data-claude-copy style="${S.btnCanva}">📋 คัดลอกคำสั่งส่ง Claude</button>
-<button type="button" data-claude-auto style="${S.btn};background:#dc2626">⚡ สร้างใน Claude อัตโนมัติ</button>
-            <a href="https://claude.ai/new" target="_blank" rel="noopener" style="${S.btn};text-decoration:none;display:inline-flex;align-items:center">↗ เปิด Claude</a>
+            <button type="button" data-claude-auto style="${S.btn}">สร้างใน Claude อัตโนมัติ</button>
+            <button type="button" data-claude-copy style="${S.btnGhost}">คัดลอกคำสั่งส่ง Claude</button>
+            <a href="https://claude.ai/new" target="_blank" rel="noopener" style="${S.btnGhost};text-decoration:none;display:inline-flex;align-items:center">เปิด Claude</a>
             <button type="button" data-claude-edit-copy style="${S.btnGhost}">คัดลอกคำสั่งแก้ไขสั้นๆ</button>
-            <button type="button" data-audit-mk style="${S.btnGhost}">🔍 ตรวจคำผิด & คะแนน</button>
+            <button type="button" data-audit-mk style="${S.btnGhost}">ตรวจคำผิด & คะแนน</button>
           </div>
-          <details style="font-size:12px;color:#334155">
+          <details style="font-size:13px;color:#334155">
             <summary style="cursor:pointer;font-weight:600">ดู / คัดลอก Prompt ที่สร้าง (ซ่อนไว้กันรก)</summary>
-            <textarea readonly rows="7" data-claude-preview style="${S.input};margin-top:6px;font-family:monospace;font-size:11px;background:#fff"></textarea>
+            <textarea readonly rows="7" data-claude-preview style="${S.input};margin-top:6px;font-family:monospace;font-size:13px;background:#fff"></textarea>
           </details>
-          <div style="display:grid;grid-template-columns:1fr auto auto auto;gap:6px;align-items:center;padding-top:4px;border-top:1px solid #cbd5e1">
+          <div class="mk-row" style="padding-top:12px;border-top:1px solid var(--line)">
             <input data-f="canvaUrl" placeholder="วางลิงก์งาน Canva ที่สร้างเสร็จแล้ว เพื่อพรีวิวหรือกดเปิดดูจากเว็บนี้" style="${S.input}">
             <button type="button" data-canva-save style="${S.btnGhost}">บันทึกลิงก์</button>
             <button type="button" data-canva-embed-btn style="${S.btnGhost}">พรีวิวในเว็บ</button>
-            <a data-canva-open href="https://www.canva.com/" target="_blank" rel="noopener" style="${S.btnGhost};text-decoration:none;display:inline-flex;align-items:center">↗ เปิดดูใน Canva</a>
+            <a data-canva-open href="https://www.canva.com/" target="_blank" rel="noopener" style="${S.btnGhost};text-decoration:none;display:inline-flex;align-items:center">เปิดดูใน Canva</a>
           </div>
           <div data-canva-embed-wrap hidden style="border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;background:#fff">
-            <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;background:#f8fafc;border-bottom:1px solid #e2e8f0;font-size:12px">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;background:#f8fafc;border-bottom:1px solid #e2e8f0;font-size:13px">
               <b>พรีวิวงาน Canva ในเว็บ</b>
               <button type="button" data-canva-embed-close style="border:0;background:transparent;cursor:pointer;font-weight:600;color:#64748b">ซ่อน</button>
             </div>
@@ -253,31 +240,31 @@
         </div>
         <div class="mk-card" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-            <label style="font-size:12px;font-weight:600">จำนวน:
+            <label style="font-size:13px;font-weight:600">จำนวน:
               <select data-f="varCount" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px">
                 <option value="1">1 แบบ</option>
                 <option value="2">2 แบบ</option>
                 <option value="3" selected>3 แบบ</option>
               </select>
             </label>
-            <button type="button" data-make style="${S.btn}">✨ เจนภาพ AI (ทางเลือก)</button>
+            <button type="button" data-make style="${S.btn}">สร้าง Mockup</button>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button type="button" data-toggle-canvas style="${S.btnGhost}">Canvas ลากวาง</button>
             <button type="button" data-toggle-fb style="${S.btnGhost}">พรีวิวฟีด FB</button>
-            <button type="button" data-canva style="${S.btnCanva}">แต่งใน Canva (ทดลอง)</button>
+            <button type="button" data-canva style="${S.btnGhost}">แต่งใน Canva (ทดลอง)</button>
           </div>
         </div>
 
-        <p role="status" data-status style="margin:0;font-size:13px;font-weight:600;color:#6d28d9;min-height:18px"></p>
+        <p role="status" data-status style="margin:0;font-size:14px;font-weight:600;color:var(--brand);min-height:18px"></p>
         <div data-audit-mk-out hidden></div>
 
         <div data-grid style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
-          <div class="mk-card" style="text-align:center;color:#94a3b8;padding:36px 12px">กรอกข้อมูลทางซ้ายแล้วกด <b>"✨ สร้าง Mockup"</b><br><small>ระบบจะไม่สร้างภาพอัตโนมัติเพื่อประหยัด Token</small></div>
+          <div class="mk-card" style="text-align:center;color:#94a3b8;padding:36px 12px">กรอกข้อมูลทางซ้ายแล้วกด <b>"สร้าง Mockup"</b><br><small>ระบบจะไม่สร้างภาพอัตโนมัติเพื่อประหยัด Token</small></div>
         </div>
 
         <!-- คำสั่งแก้ไขเฉพาะรูป (Image-to-Image) หรือออกแบบใหม่ -->
-        <div class="mk-card" style="display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center">
+        <div class="mk-card mk-row">
           <input data-f="edit" placeholder="สั่งแก้รูปที่เลือก เช่น เอาปุ่ม CTA ออก, เปลี่ยนพื้นหลังเป็นเขียวมรกต, ขยายตัวเลข 0.8%" style="${S.input}">
           <button type="button" data-edit-one style="${S.btnGhost}">แก้เฉพาะรูปนี้</button>
           <button type="button" data-fix style="${S.btn}">ออกแบบใหม่ทั้งหมด</button>
@@ -287,12 +274,12 @@
         <div data-fb-wrap hidden class="mk-card" style="background:#f0f2f5">
           <div class="mk-fb">
             <div style="display:flex;gap:8px;align-items:center;padding:10px 12px">
-              <div style="width:36px;height:36px;border-radius:50%;background:#111;color:#d4af37;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px" data-fb-avatar>B</div>
-              <div><div style="font-weight:700;font-size:13px" data-fb-name>ชื่อแบรนด์</div><div style="font-size:11px;color:#65676b">เมื่อสักครู่ · สาธารณะ</div></div>
+              <div style="width:36px;height:36px;border-radius:50%;background:#111;color:#d4af37;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px" data-fb-avatar>B</div>
+              <div><div style="font-weight:700;font-size:13px" data-fb-name>ชื่อแบรนด์</div><div style="font-size:13px;color:#65676b">เมื่อสักครู่ · สาธารณะ</div></div>
             </div>
             <div style="padding:0 12px 8px;font-size:13px;color:#1c1e21" data-fb-cap>ข้อความโพสต์</div>
             <img data-fb-img style="width:100%;display:block;background:#e5e7eb">
-            <div style="display:flex;justify-content:space-around;padding:8px;border-top:1px solid #e4e6eb;font-size:12px;color:#65676b;font-weight:600">
+            <div style="display:flex;justify-content:space-around;padding:8px;border-top:1px solid #e4e6eb;font-size:13px;color:#65676b;font-weight:600">
               <span>ถูกใจ</span><span>แสดงความคิดเห็น</span><span>แชร์</span>
             </div>
           </div>
@@ -313,7 +300,7 @@
       </main>
     </div>`;
 
-  document.body.append(open, box);
+  window.mountTool('mockup', box);
   const $ = (q) => box.querySelector(q);
   const f = (n) => $(`[data-f="${n}"]`)?.value || '';
   const say = (t) => { $('[data-status]').textContent = t; };
@@ -337,7 +324,7 @@
 
   const renderUsage = () => {
     const u = getUsage();
-    $('[data-usage]').textContent = `📊 ${u.images} ภาพ · Art Dir ${u.calls} ครั้ง (~${u.estThb} ฿)`;
+    $('[data-usage]').textContent = `ใช้ไปแล้ว ${u.images} ภาพ และให้ AI ออกแบบ ${u.calls} ครั้ง (ประมาณ ${u.estThb} บาท)`;
   };
   const renderElementChips = () => {
     const wrap = $('[data-elements]');
@@ -355,8 +342,6 @@
   renderElementChips();
 
   $('[data-reset-usage]').onclick = () => { resetUsage(); renderUsage(); say('รีเซ็ตตัวนับการใช้งานแล้ว'); };
-  open.onclick = () => box.showModal();
-  $('[data-close]').onclick = () => box.close();
 
   $('[data-toggle-canvas]').onclick = () => {
     const w = $('[data-canvas-wrap]');
@@ -519,15 +504,15 @@
     const grid = $('[data-grid]');
     if (!variations.length) return;
     grid.innerHTML = variations.map((v, i) => `
-      <div class="mk-card" style="border:${i === selectedIdx ? '2.5px solid #6d28d9' : '1px solid #e2e8f0'};background:${i === selectedIdx ? '#faf5ff' : '#fff'};display:grid;gap:6px">
+      <div class="mk-card" style="border:${i === selectedIdx ? '2.5px solid var(--brand)' : '1px solid #e2e8f0'};background:${i === selectedIdx ? 'var(--brand-soft)' : '#fff'};display:grid;gap:6px">
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px">
           <b>แบบที่ ${i + 1}: ${esc(v.style_name)}</b>
-          ${i === selectedIdx ? '<span style="font-size:11px;background:#6d28d9;color:#fff;padding:2px 7px;border-radius:10px">เลือกอยู่</span>' : ''}
+          ${i === selectedIdx ? '<span style="font-size:13px;background:var(--brand);color:#fff;padding:2px 7px;border-radius:10px">เลือกอยู่</span>' : ''}
         </div>
         <div style="aspect-ratio:1/1;background:#f1f5f9;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center">
-          ${v.loading ? '<span style="color:#64748b;font-size:12px">กำลังสร้างภาพ...</span>' : v.error ? `<span style="color:#b91c1c;padding:8px;font-size:11px;text-align:center">${esc(v.error)}</span>` : v.image ? `<img src="${v.image}" style="width:100%;height:100%;object-fit:contain">` : ''}
+          ${v.loading ? '<span style="color:#64748b;font-size:13px">กำลังสร้างภาพ...</span>' : v.error ? `<span style="color:#b91c1c;padding:8px;font-size:13px;text-align:center">${esc(v.error)}</span>` : v.image ? `<img src="${v.image}" style="width:100%;height:100%;object-fit:contain">` : ''}
         </div>
-        <small style="color:#475569;font-size:11px"><b>${esc(v.layout_type)}</b> · ${esc(v.color_palette)}<br>${esc(v.why_it_stops_scroll)}</small>
+        <small style="color:#475569;font-size:13px"><b>${esc(v.layout_type)}</b> · ${esc(v.color_palette)}<br>${esc(v.why_it_stops_scroll)}</small>
         <div style="display:flex;flex-wrap:wrap;gap:4px">
           <button type="button" data-pick-var="${i}" style="${i === selectedIdx ? S.btn : S.btnGhost}" ${v.image ? '' : 'disabled'}>เลือกใช้</button>
           <button type="button" data-regen-var="${i}" style="${S.btnGhost}" ${v.loading ? 'disabled' : ''}>สร้างใหม่</button>
@@ -779,9 +764,9 @@
     $('[data-canvas-wrap]').hidden = true;
     $('[data-fb-wrap]').hidden = true;
     variations = []; items = []; activeImageDataUrl = '';
-    $('[data-grid]').innerHTML = '<div class="mk-card" style="text-align:center;color:#94a3b8;padding:36px 12px">ดึงข้อมูลมาแล้ว — ตรวจแก้ทางซ้ายแล้วกด <b>"✨ สร้าง Mockup"</b> เมื่อพร้อม</div>';
-    box.showModal();
-    say('พร้อมแล้ว — กด "✨ สร้าง Mockup" เมื่อต้องการใช้งาน (ไม่สร้างรูปรอเอง)');
+    $('[data-grid]').innerHTML = '<div class="mk-card" style="text-align:center;color:#94a3b8;padding:36px 12px">ดึงข้อมูลมาแล้ว — ตรวจแก้ทางซ้ายแล้วกด <b>"สร้าง Mockup"</b> เมื่อพร้อม</div>';
+    window.goTo('mockup');
+    say('พร้อมแล้ว — กด "สร้าง Mockup" เมื่อต้องการใช้งาน (ไม่สร้างรูปรอเอง)');
   };
 
   // Drag on Canvas
@@ -845,7 +830,7 @@
       const btnAudit = $('[data-audit-mk]');
       const out = $('[data-audit-mk-out]');
       const brandVal = f('displayBrand') || f('brand') || 'แบรนด์';
-      const headVal = f('headline') || f('topic') || '';
+      const headVal = f('product') || '';
       if (!headVal && !f('benefits') && !f('need')) {
         say('กรุณากรอกพาดหัวหรือรายละเอียดก่อนกดตรวจ');
         return;
@@ -879,11 +864,11 @@
           ${(res.spelling_issues || []).length ? `<div style="margin-top:6px"><b>จุดคำผิด/ภาษา:</b><ul style="margin:4px 0 0 18px">${res.spelling_issues.map((x) => `<li><code>${esc(x.found)}</code> → <b>${esc(x.fix)}</b> (${esc(x.reason)})</li>`).join('')}</ul></div>` : ''}
           ${(res.fact_warnings || []).length ? `<div style="margin-top:6px;color:#b45309"><b>คำเตือนตัวเลข/รหัสภายใน:</b><ul style="margin:4px 0 0 18px">${res.fact_warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
           ${(res.improvements || []).length ? `<div style="margin-top:6px"><b>คำแนะนำปรับแก้:</b><ul style="margin:4px 0 0 18px">${res.improvements.map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>` : ''}
-          ${(res.better_headlines || []).length ? `<div style="margin-top:8px"><b>กดเพื่อแทนที่พาดหัวทันที:</b><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${res.better_headlines.map((h) => `<button type="button" data-use-hl="${esc(h)}" style="padding:5px 9px;border:1px solid #7c3aed;border-radius:8px;background:#fff;color:#6d28d9;cursor:pointer;font-size:12px">ใช้: ${esc(h)}</button>`).join('')}</div></div>` : ''}
+          ${(res.better_headlines || []).length ? `<div style="margin-top:8px"><b>กดเพื่อแทนที่พาดหัวทันที:</b><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">${res.better_headlines.map((h) => `<button type="button" data-use-hl="${esc(h)}" style="padding:5px 9px;border:1px solid var(--brand);border-radius:8px;background:#fff;color:var(--brand);cursor:pointer;font-size:13px">ใช้: ${esc(h)}</button>`).join('')}</div></div>` : ''}
         </div>`;
         out.querySelectorAll('[data-use-hl]').forEach((b) => {
           b.onclick = () => {
-            const hlEl = $('[data-f="headline"]') || $('[data-f="topic"]');
+            const hlEl = $('[data-f="product"]');
             if (hlEl) { hlEl.value = b.dataset.useHl; say('เปลี่ยนพาดหัวเรียบร้อย กดตรวจซ้ำหรือสร้าง Mockup ได้เลย'); }
           };
         });
@@ -897,7 +882,7 @@
 
   // Claude + Canva Mode: รวมข้อมูลจากฟอร์มเป็นคำสั่งเดียว + ซ่อน/แสดงช่องข้อมูล + เก็บลิงก์ Canva ต่อโพสต์
   const CANVA_KEY = 'mcis_canva_links_v1';
-  const getCanvaKey = () => `${(f('displayBrand') || f('brand') || 'default').trim()}|${(f('headline') || f('topic') || 'post').trim()}`.toLowerCase().slice(0, 120);
+  const getCanvaKey = () => `${(f('displayBrand') || f('brand') || 'default').trim()}|${(f('product') || 'post').trim()}`.toLowerCase().slice(0, 120);
   const loadCanvaMap = () => { try { return JSON.parse(localStorage.getItem(CANVA_KEY) || '{}'); } catch { return {}; } };
   const saveCanvaMap = (m) => { try { localStorage.setItem(CANVA_KEY, JSON.stringify(m)); } catch {} };
 
@@ -915,14 +900,14 @@
     const ratio = f('ratio') || '1:1';
     const sizeMap = { '1:1': '1080×1080 px (สี่เหลี่ยมจัตุรัส Facebook)', '4:5': '1080×1350 px (แนวตั้ง Facebook Feed)', '9:16': '1080×1920 px (Story / Reel Cover)', '16:9': '1200×630 px (แนวนอน)' };
     const size = sizeMap[ratio] || '1080×1080 px';
-    const headline = f('headline') || f('topic') || '-';
+    const headline = f('product') || '-';
     const sub = f('sub') || '';
     const benefits = f('benefits') || '';
     const need = f('need') || '';
     const price = f('price') || '';
     const cta = f('cta') || '';
     const goal = f('goal') || '-';
-    const audience = f('audience') || '-';
+    const audience = f('customer') || '-';
     const concept = f('concept') || 'Auto';
     const layout = f('layout') || 'Auto';
     const fontFace = f('fontFace') || 'IBM Plex Sans Thai';

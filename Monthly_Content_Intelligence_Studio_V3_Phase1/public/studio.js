@@ -1,41 +1,39 @@
 // AI Storyboard: Import ไฟล์แม่นยำ -> แยก Mockup (Static/Album) กับ Storyboard (Reel/Video) -> PPTX / PDF
 (() => {
-  const css = 'width:100%;box-sizing:border-box;padding:10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit';
-  const btn = 'padding:10px 14px;border:0;border-radius:8px;background:#0f7c8c;color:#fff;cursor:pointer;font-weight:600';
-  const btnMock = 'padding:10px 14px;border:0;border-radius:8px;background:#7c3aed;color:#fff;cursor:pointer;font-weight:600';
+  const css = 'width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid var(--line-strong);border-radius:8px;font:inherit;background:#fff;color:var(--ink)';
+  const btn = 'padding:9px 14px;border:1px solid var(--brand);border-radius:8px;background:var(--brand);color:#fff;cursor:pointer;font-weight:600';
+  const btnMock = 'padding:9px 14px;border:1px solid var(--line-strong);border-radius:8px;background:#fff;color:var(--brand);cursor:pointer;font-weight:600';
   const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // แยกประเภทงาน: Static / Album -> Mockup เท่านั้น | อื่น ๆ (Reel, Video, Clip ฯลฯ) -> Storyboard เท่านั้น
   const isMockupFormat = (format) => /static|album|image|photo|poster|carousel|single|ภาพนิ่ง|อัลบั้ม|รูปภาพ|โพสต์ภาพ/i.test(String(format || ''));
 
-  const open = document.createElement('button');
-  open.textContent = '✨ AI Storyboard';
-  open.style.cssText = `${btn};position:fixed;left:12px;bottom:12px;z-index:9999`;
-
-  const box = document.createElement('dialog');
-  box.style.cssText = 'width:min(920px,94vw);max-height:90vh;border:0;border-radius:14px;padding:20px;background:#fff;color:#0f172a;overflow:auto';
+  const box = document.createElement('div');
   box.innerHTML = `
-    <button type="button" data-close style="float:right;${btn}">ปิด</button><h2 style="margin-top:0">AI Storyboard & Content Planner</h2>
-    <div style="border:2px dashed #0f7c8c;border-radius:10px;padding:10px;margin-bottom:12px">
-      <b>Import ไฟล์แผนงาน</b> (PPTX, PDF, TXT, CSV) <input type="file" accept=".pptx,.pdf,.txt,.csv,.md" data-import><div data-projects></div></div>
-    <form style="display:grid;gap:8px">
-      <input name="brand" required placeholder="ชื่อแบรนด์" style="${css}">
-      <input name="audience" placeholder="กลุ่มเป้าหมาย" style="${css}">
-      <input name="tone" placeholder="น้ำเสียง เช่น เป็นกันเอง" style="${css}">
-      <input name="topic" required placeholder="ชื่อสินค้า หรือสิ่งที่อยากให้คิดคอนเทนต์" style="${css}">
-      <div data-goals></div><button type="button" data-unsure style="${btn}">ไม่แน่ใจ / ให้ AI ช่วยวิเคราะห์แนะนำ</button><div data-rec></div>
-      <b>ประเภทคอนเทนต์</b><div data-types></div>
-      <label>ความยาวคลิป (วินาที)<select name="duration" style="${css}"><option>15</option><option selected>30</option><option>60</option></select></label>
-      <button style="${btn}">คิดไอเดีย</button>
+    <div class="card drop p-5" style="margin-bottom:16px">
+      <h2 class="panel-title">เริ่มจากไฟล์แผนงาน</h2>
+      <p class="panel-note" style="margin-bottom:8px">รับ PPTX, PDF, TXT และ CSV ระบบจะแยกงานภาพนิ่งไป Mockup และงานวิดีโอไปเขียนบท</p>
+      <input type="file" accept=".pptx,.pdf,.txt,.csv,.md" data-import aria-label="ไฟล์แผนงาน"><div data-projects></div></div>
+    <form class="card p-5" style="display:grid;gap:16px">
+      <div><h2 class="panel-title">เริ่มจากโจทย์ใหม่</h2><p class="panel-note">บอกแบรนด์และสินค้า แล้วเลือกเป้าหมาย AI จะเสนอ 3 ไอเดียให้เลือก</p></div>
+      <div class="sb-grid">
+        <label class="tool-label">ชื่อแบรนด์<input name="brand" required style="${css}"></label>
+        <label class="tool-label">สินค้าหรือเรื่องที่อยากทำ<input name="topic" required style="${css}"></label>
+        <label class="tool-label">กลุ่มเป้าหมาย<input name="audience" placeholder="เช่น คนขอนแก่น วัยทำงาน" style="${css}"></label>
+        <label class="tool-label">น้ำเสียง<input name="tone" placeholder="เช่น เป็นกันเอง" style="${css}"></label>
+      </div>
+      <div><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between"><h3 class="panel-title">เป้าหมาย</h3><button type="button" data-unsure style="${btnMock}">ให้ AI แนะนำเป้าหมาย</button></div>
+        <div data-rec></div><div data-goals></div></div>
+      <div><h3 class="panel-title">ประเภทคอนเทนต์</h3><div data-types></div></div>
+      <label class="tool-label" style="max-width:220px">ความยาวคลิป (วินาที)<select name="duration" style="${css}"><option>15</option><option selected>30</option><option>60</option></select></label>
+      <div><button style="${btn}">คิดไอเดีย</button></div>
     </form>
-    <p role="status" data-status></p><div data-ideas></div><div data-board></div>`;
-  document.body.append(open, box);
+    <p role="status" data-status style="margin:12px 0;font-weight:600"></p><div data-ideas></div><div data-board></div>`;
+  window.mountTool('storyboard', box);
   const $ = (q) => box.querySelector(q);
   const say = (t) => { $('[data-status]').textContent = t; };
   let input, scenes = [], idea, images = [];
   let product, bases = [], caption = '', logo, meta = { agency: 'JUST MAKE IT', date: '' };
-  open.onclick = () => box.showModal();
-  $('[data-close]').onclick = () => box.close();
 
   const GOALS = {
     'Awareness – ทำให้คนรู้จัก': ['ไอเดียให้ความรู้ (Educational Idea)', 'เทคนิคและเคล็ดลับ (Tips & Tricks)', 'ข้อผิดพลาดที่คนมักทำ (Mistakes)', 'ลบความเชื่อผิด ๆ (Myth Busting)', 'คอนเทนต์ที่คนรู้สึกร่วม (Relatable Content)', 'กระแสและความบันเทิง (Trend & Entertainment)'],
@@ -45,9 +43,9 @@
   };
   const TYPES = ['ให้ AI เลือก', 'คอนเทนต์ให้ความรู้ (Educational)', 'คอนเทนต์ความบันเทิง (Entertainment)', 'คอนเทนต์สร้างความเชื่อมั่น (Trust-Building)', 'คอนเทนต์ส่งเสริมการขาย (Promotional)'];
   const pick = { goal: '', type: TYPES[0] };
-  const chip = (k, v) => `<button type="button" data-${k}="${esc(v)}" style="margin:3px;padding:6px 10px;border:1px solid #0f7c8c;border-radius:20px;cursor:pointer;background:${pick[k] === v ? '#0f7c8c' : '#fff'};color:${pick[k] === v ? '#fff' : '#0f7c8c'}">${esc(v)}</button>`;
+  const chip = (k, v, label = v) => `<button type="button" data-${k}="${esc(v)}" aria-pressed="${pick[k] === v}" style="margin:3px 3px 3px 0;padding:6px 12px;font-size:14px;border:1px solid ${pick[k] === v ? 'var(--brand)' : 'var(--line-strong)'};border-radius:18px;cursor:pointer;background:${pick[k] === v ? 'var(--brand)' : '#fff'};color:${pick[k] === v ? '#fff' : 'var(--ink)'}">${esc(label)}</button>`;
   function chips() {
-    $('[data-goals]').innerHTML = Object.entries(GOALS).map(([g, list]) => `<b>${g}</b><div>${list.map((t) => chip('goal', `${g.split(' ')[0]}: ${t}`)).join('')}</div>`).join('');
+    $('[data-goals]').innerHTML = Object.entries(GOALS).map(([g, list]) => `<div style="margin-top:10px;font-size:14px;color:var(--muted)">${g}</div><div>${list.map((t) => chip('goal', `${g.split(' ')[0]}: ${t}`, t)).join('')}</div>`).join('');
     $('[data-types]').innerHTML = TYPES.map((t) => chip('type', t)).join('');
     ['goal', 'type'].forEach((k) => box.querySelectorAll(`[data-${k}]`).forEach((b) => { b.onclick = () => { pick[k] = b.dataset[k]; chips(); }; }));
   }
@@ -357,14 +355,14 @@
 
       area.innerHTML = `<p>${esc(d.summary)}</p>
         ${healthHtml}
-        <p style="padding:8px 10px;background:#ecfeff;border:1px solid #06b6d4;border-radius:8px"><b>นำเข้าสำเร็จ: ${contents.length} คอนเทนต์</b> (Static/Album → Mockup · Reel/วิดีโอ → Storyboard)</p>` +
+        <p style="padding:8px 10px;background:var(--brand-soft);border:1px solid #BFCDEE;border-radius:8px"><b>นำเข้าสำเร็จ: ${contents.length} คอนเทนต์</b> (Static/Album → Mockup · Reel/วิดีโอ → Storyboard)</p>` +
         contents.map((c, i) => {
           const mockOnly = isMockupFormat(c.format);
           const actionBtn = mockOnly
-            ? `<button type="button" data-idea="${i}" style="${btn};background:#7c3aed">💡 AI คิดคอนเซ็ปต์</button> <button type="button" data-auto="${i}" style="${btn};background:#dc2626">⚡ สร้างภาพอัตโนมัติ</button> <button type="button" data-mock="${i}" style="${btnMock}">🖼 Mockup Studio</button>`
-            : `<button type="button" data-make="${i}" style="${btn}">🎬 คิด Storyboard</button>`;
+            ? `<button type="button" data-auto="${i}" style="${btn}">สร้างภาพอัตโนมัติ</button> <button type="button" data-idea="${i}" style="${btnMock}">ให้ AI คิดคอนเซ็ปต์</button> <button type="button" data-mock="${i}" style="${btnMock}">เปิดใน Mockup</button>`
+            : `<button type="button" data-make="${i}" style="${btn}">เขียนบทเป็นฉาก</button>`;
           return `<div style="border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin:6px 0">
-            <b>${i + 1}. ${esc(c.project)}</b> | ${esc(c.date)} | <span style="padding:2px 8px;border-radius:12px;font-size:12px;background:${mockOnly ? '#f3e8ff' : '#e0f2fe'};color:${mockOnly ? '#6d28d9' : '#0369a1'}">${esc(c.format)}</span>
+            <b>${i + 1}. ${esc(c.project)}</b> | ${esc(c.date)} | <span style="padding:2px 8px;border-radius:12px;font-size:12px;background:${mockOnly ? 'var(--brand-soft)' : '#FFF3D6'};color:${mockOnly ? 'var(--brand-dark)' : '#7A4B00'}">${esc(c.format)}</span>
             <div style="margin:4px 0"><b>${esc(c.title)}</b></div>
             <small>${esc(c.need)}</small>
             <div style="margin-top:6px">${actionBtn}</div>
@@ -375,21 +373,18 @@
       area.querySelectorAll('[data-idea]').forEach((b) => {
         b.onclick = () => {
           if (!window.openConcepts) return say('ยังโหลดไม่เสร็จ');
-          box.close();
           window.openConcepts(contents[b.dataset.idea]);
         };
       });
       area.querySelectorAll('[data-auto]').forEach((b) => {
         b.onclick = () => {
           if (!window.autoTemplate) return say('ยังโหลดเทมเพลตไม่เสร็จ');
-          box.close();
           window.autoTemplate(contents[b.dataset.auto]);
         };
       });
       area.querySelectorAll('[data-mock]').forEach((b) => {
         b.onclick = () => {
           if (!window.openMockup) return say('ยังโหลด Mockup ไม่เสร็จ');
-          box.close();
           window.openMockup(contents[b.dataset.mock]);
         };
       });
@@ -428,8 +423,8 @@
       const d = await ask(input);
       $('[data-board]').innerHTML = '';
       $('[data-ideas]').innerHTML = d.ideas.map((x, i) =>
-        `<div style="border:2px solid ${i === d.recommended ? '#0f7c8c' : '#e2e8f0'};border-radius:10px;padding:12px;margin-bottom:8px">
-          <b>${i === d.recommended ? '⭐ แนะนำ: ' : ''}${esc(x.title)}</b><br>${[['audience', 'กลุ่มลูกค้า (Audience)'], ['pain', 'ปัญหา/ความต้องการ (Pain Point)'], ['angle', 'มุมการเล่าเรื่อง (Content Angle)'], ['hook', 'เปิดเรื่อง (Hook)'], ['objective', 'เป้าหมาย (Objective)']].map(([k, n]) => `<b>${n}:</b> ${esc(x[k])}`).join('<br>')}
+        `<div style="border:2px solid ${i === d.recommended ? 'var(--brand)' : 'transparent'};background:#fff;border-radius:10px;padding:16px;margin-bottom:8px">
+          <b>${i === d.recommended ? 'แนะนำ: ' : ''}${esc(x.title)}</b><br>${[['audience', 'กลุ่มลูกค้า (Audience)'], ['pain', 'ปัญหา/ความต้องการ (Pain Point)'], ['angle', 'มุมการเล่าเรื่อง (Content Angle)'], ['hook', 'เปิดเรื่อง (Hook)'], ['objective', 'เป้าหมาย (Objective)']].map(([k, n]) => `<b>${n}:</b> ${esc(x[k])}`).join('<br>')}
           ${i === d.recommended ? `<br><i>${esc(d.why)}</i>` : ''}<br><button data-pick="${i}" style="${btn}">เลือกไอเดียนี้</button></div>`).join('');
       box.querySelectorAll('[data-pick]').forEach((b) => {
         b.onclick = () => run(b, async () => {
@@ -453,17 +448,17 @@
       <label>โลโก้ <input type="file" accept="image/png,image/jpeg" data-logo></label>
       <label>แคปชัน (Caption)<textarea rows="4" data-caption style="${css}">${esc(caption)}</textarea></label>
       <div style="margin:8px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <button type="button" data-audit-sb style="${btnMock}">🔍 ตรวจคำผิด & ให้คะแนน Hook (1–10)</button>
+        <button type="button" data-audit-sb style="${btnMock}">ตรวจคำผิด & ให้คะแนน Hook (1–10)</button>
         <small style="color:#64748b">ใช้ GEMINI_API_KEY เดิม (ฟรี)</small>
       </div>
       <div data-audit-sb-out></div>` +
-      scenes.map((s, i) => `<fieldset style="border:1px solid #cbd5e1;border-radius:10px;margin-bottom:8px">
+      scenes.map((s, i) => `<fieldset class="card" style="border:1px solid var(--line);padding:14px 16px;margin-bottom:12px">
         <legend>ฉากที่ ${i + 1} (${esc(s.seconds)} วินาที)</legend>
         <input type="file" accept="image/png,image/jpeg" data-img="${i}">
         <button type="button" data-gen="${i}" style="${btn}">สร้างภาพ</button>
-        <button type="button" data-add="${i}" style="${btn}">ใส่สินค้า</button>
+        <button type="button" data-add="${i}" style="${btnMock}">ใส่สินค้า</button>
         <img data-view="${i}" ${images[i] ? `src="${images[i]}"` : 'hidden'} style="display:block;max-width:180px;border-radius:8px;margin:6px 0">
-        <button type="button" data-copy="${i}" style="${btn}">คัดลอกคำสั่งสร้างภาพ</button>
+        <button type="button" data-copy="${i}" style="${btnMock}">คัดลอกคำสั่งสร้างภาพ</button>
         ${[['visual', 'ภาพในเฟรม (Visual / Frame)'], ['action', 'รายละเอียดเหตุการณ์ (Action)'], ['shot', 'ระยะภาพและมุมกล้อง (Shot / Camera Angle)'], ['script', 'บทพูด / เสียงบรรยาย (Dialogue / Voiceover)'], ['text', 'ข้อความบนหน้าจอ (On-screen Text)'], ['seconds', 'ระยะเวลา (วินาที)']].map(([k, n]) => `<label>${n}<textarea rows="2" data-i="${i}" data-k="${k}" style="${css}">${esc(s[k])}</textarea></label>`).join('')}
       </fieldset>`).join('') + `<button data-pptx style="${btn}">บันทึก PPTX</button> <button data-pdf style="${btn}">บันทึก PDF</button>`;
 
