@@ -361,7 +361,7 @@
         contents.map((c, i) => {
           const mockOnly = isMockupFormat(c.format);
           const actionBtn = mockOnly
-            ? `<button type="button" data-mock="${i}" style="${btnMock}">🖼 สร้าง Mockup (3 แบบ)</button>`
+            ? `<button type="button" data-auto="${i}" style="${btn};background:#dc2626">⚡ สร้างภาพอัตโนมัติ</button> <button type="button" data-mock="${i}" style="${btnMock}">🖼 Mockup Studio</button>`
             : `<button type="button" data-make="${i}" style="${btn}">🎬 คิด Storyboard</button>`;
           return `<div style="border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin:6px 0">
             <b>${i + 1}. ${esc(c.project)}</b> | ${esc(c.date)} | <span style="padding:2px 8px;border-radius:12px;font-size:12px;background:${mockOnly ? '#f3e8ff' : '#e0f2fe'};color:${mockOnly ? '#6d28d9' : '#0369a1'}">${esc(c.format)}</span>
@@ -372,6 +372,13 @@
           </div>`;
         }).join('');
 
+      area.querySelectorAll('[data-auto]').forEach((b) => {
+        b.onclick = () => {
+          if (!window.autoTemplate) return say('ยังโหลดเทมเพลตไม่เสร็จ');
+          box.close();
+          window.autoTemplate(contents[b.dataset.auto]);
+        };
+      });
       area.querySelectorAll('[data-mock]').forEach((b) => {
         b.onclick = () => {
           if (!window.openMockup) return say('ยังโหลด Mockup ไม่เสร็จ');

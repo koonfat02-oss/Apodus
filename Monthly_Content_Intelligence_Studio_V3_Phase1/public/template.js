@@ -260,14 +260,16 @@
     const say = (m) => { $('[data-say]').textContent = m; };
     const session = window.sb && (await window.sb.auth.getSession()).data.session;
     if (!session) return say('กรุณาเข้าสู่ระบบก่อน');
-    const jobs = [['bg', 'bgPrompt'], ['left', 'leftPrompt'], ['right', 'rightPrompt']].filter(([k, p]) => t(p) && !(t('layout') === 'promo' && (k === 'right' || (k === 'left' && t('theme') === 'gold'))));
+    // โปรทองมีฉากและทองแท่งในระบบแล้ว ไม่ต้องเสียโควตา
+    const builtIn = t('layout') === 'promo' && t('theme') === 'gold';
+    const jobs = builtIn ? [] : [['bg', 'bgPrompt'], ['left', 'leftPrompt'], ['right', 'rightPrompt']].filter(([k, p]) => t(p) && !(t('layout') === 'promo' && (k === 'right' || (k === 'left' && t('theme') === 'gold'))));
     let n = 0;
     for (const [k, p] of jobs) {
       say(`กำลังสร้างรูป ${++n}/${jobs.length}...`);
       const extra = k === 'bg' ? 'photorealistic advertising background, calm empty space' : 'photorealistic product shot, isolated on pure white background, whole object visible, no shadow';
       const r = await fetch('/api/image', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` }, body: JSON.stringify({ provider: 'cloudflare', prompt: `${t(p)}, ${extra}, no text, no letters, no logo` }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) return say(d.error || `สร้างรูปไม่สำเร็จ (${r.status})`);
+      if (!r.ok) return say(`ข้อความเสร็จแล้ว แต่สร้างรูปไม่สำเร็จ: ${d.error || r.status}`);
       const im = new Image(); im.src = d.image; await im.decode();
       imgs[k] = k === 'bg' ? im : cutWhite(im);
       await redraw();
@@ -286,10 +288,23 @@
       const d = await r.json();
       if (!r.ok) throw new Error(d.error);
       const out = JSON.parse(d.text.replace(/^```(json)?|```$/g, '').trim());
-      FIELDS.forEach(([k]) => { if (!['slogan', 'phone'].includes(k)) $(`[data-t="${k}"]`).value = out[k] || ''; });
+      [...FIELDS.map(([k]) => k).filter((k) => !['slogan', 'phone'].includes(k)), 'bgPrompt', 'leftPrompt', 'rightPrompt'].forEach((k) => { $(`[data-t="${k}"]`).value = out[k] || ''; });
+      ['layout', 'theme'].forEach((k) => { const el = $(`[data-t="${k}"]`); if ([...el.options].some((o) => o.value === out[k])) el.value = out[k]; });
       delete imgs.bg; delete imgs.left; delete imgs.right; await redraw(); await art();
     } catch (err) { say(err.message); }
     e.target.disabled = false;
+  };
+  // เรียกจากรายการที่ import: ใช้ข้อมูลเดิมทั้งหมด ไม่ต้องพิมพ์ซ้ำ
+  window.autoTemplate = async (c) => {
+    const brand = String(c.project || '').split(/[_\s(.-]/)[0];
+    FIELDS.forEach(([k]) => { $(`[data-t="${k}"]`).value = ''; });
+    delete imgs.bg; delete imgs.left; delete imgs.right;
+    $('[data-t="brand"]').value = brand;
+    $('[data-t="h2"]').value = c.title || '';
+    $('[data-brief]').value = `แบรนด์ที่แสดงบนภาพ: ${brand}\nหัวข้อ: ${c.title}\nเป้าหมาย: ${c.objective || '-'}\nรายละเอียด: ${c.need || '-'}`;
+    box.showModal();
+    await redraw();
+    await $('[data-ai]').onclick({ target: $('[data-ai]') });
   };
   $('[data-dl]').onclick = () => { const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = 'compare.png'; a.click(); };
   open.onclick = () => { box.showModal(); redraw(); };
