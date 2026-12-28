@@ -2,7 +2,7 @@
 // แบรนด์แรกใช้ชื่อคีย์เดิมของระบบ ข้อมูลที่เคยบันทึกไว้จึงอยู่ครบ
 (() => {
   const KEY = 'mcis_brands_v1';
-  const DATA_KEYS = ['monthly_report_studio_v2_snapshots', 'monthly_report_studio_client_deck_v1', 'studio_mockup_recent_styles_v1', 'mcis_canva_links_v1', 'mcis_workspace_v1', 'mcis_calendar_v1'];
+  const DATA_KEYS = ['monthly_report_studio_v2_snapshots', 'monthly_report_studio_client_deck_v1', 'studio_mockup_recent_styles_v1', 'mcis_canva_links_v1', 'mcis_workspace_v1', 'mcis_calendar_v1', 'mcis_brand_themes_v1'];
   const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
 
   let db = read(KEY);

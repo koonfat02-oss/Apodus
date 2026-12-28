@@ -19,11 +19,12 @@
   };
   const clear = async (id) => { const keys = await store('readonly', (s) => s.index('brand').getAllKeys(id)); await store('readwrite', (s) => { keys.forEach((k) => s.delete(k)); }); };
   window.Autopilot = { clear };
+  const brandOf = (c) => (window.Themes.isActive(c.brand) && window.Brands.active().name !== 'แบรนด์ของฉัน' ? window.Brands.active().name : c.brand || window.Brands.active().name);
 
   let run = null, running = false, stopping = false, saveFailed = false, workers = null;
   const opened = new Set(), queue = [];
   const persist = (rec) => store('readwrite', (s) => s.put(rec)).catch(() => { saveFailed = true; });
-  const saveHead = () => persist({ id: `${brandId}:head`, brand: brandId, file: run.file, issues: run.issues, opts: run.opts, total: run.items.length });
+  const saveHead = () => persist({ id: `${brandId}:head`, brand: brandId, file: run.file, issues: run.issues, opts: run.opts, brands: run.brands, total: run.items.length });
   const saveItem = (it) => persist({
     id: `${brandId}:${it.n}`, brand: brandId, n: it.n, c: it.c, still: it.still, mode: it.mode, concepts: it.concepts, status: it.status === 'doing' ? 'wait' : it.status, text: it.text,
     out: it.out?.kind === 'image' ? { ...it.out, variations: it.out.variations.map((v) => ({ ...v, busy: false, photo: v.photo?.src || null })) } : it.out
@@ -34,7 +35,7 @@
     if (!head) return;
     const items = list.filter((x) => x !== head).sort((a, b) => a.n - b.n);
     for (const it of items) if (it.out?.kind === 'image') for (const v of it.out.variations) if (v.photo) v.photo = await window.Refs.decode(v.photo).catch(() => null);
-    run = { file: head.file, issues: head.issues, opts: head.opts, items };
+    run = { file: head.file, issues: head.issues, opts: head.opts, brands: head.brands || [], items };
   }
 
   const box = document.createElement('div');
@@ -44,10 +45,10 @@
       <label class="tool-label">ขนาดภาพนิ่ง<select class="field" data-o="ratio"><option value="1:1">จัตุรัส 1:1</option><option value="4:5">ฟีดแนวตั้ง 4:5</option><option value="9:16">สตอรี่ 9:16</option><option value="16:9">แนวนอน 16:9</option></select></label>
       <label class="tool-label">ภาพนิ่งงานละ<select class="field" data-o="count"><option value="1">1 แบบ</option><option value="2" selected>2 แบบ</option><option value="4">4 แบบ</option></select></label>
       <label class="tool-label">ความยาวคลิป<select class="field" data-o="duration"><option value="15">15 วินาที</option><option value="30" selected>30 วินาที</option><option value="60">60 วินาที</option></select></label></div>
-      <div class="mk-checks" style="margin-top:10px"><label><input type="checkbox" data-o="start" checked> เริ่มทำทุกงานเองหลังอ่านไฟล์</label><label><input type="checkbox" data-o="lock"> ใช้สีและฟอนต์ของแบรนด์ทุกงาน</label><label><input type="checkbox" data-o="board"> ใช้ ref ที่เลือกไว้ในคลังกับทุกงาน แทนการค้นใหม่</label></div></details>
+      <div class="mk-checks" style="margin-top:10px"><label><input type="checkbox" data-o="start" checked> เริ่มทำทุกงานเองหลังอ่านไฟล์</label><label><input type="checkbox" data-o="lock" checked> หาสีของแบรนด์แล้วใช้กับทุกงาน</label><label><input type="checkbox" data-o="board"> ใช้ ref ที่เลือกไว้ในคลังกับทุกงาน แทนการค้นใหม่</label></div></details>
     <p role="status" data-say class="rf-say"></p>
     <div data-run hidden><div class="rf-head"><h2 class="panel-title" data-title></h2><div class="rf-row"><button type="button" class="btn-line" data-stop>หยุดหลังงานนี้</button><button type="button" class="btn-main" data-go>ทำต่อ</button><button type="button" class="btn-main" data-zip>ดาวน์โหลดทั้งหมด</button></div></div>
-      <div class="ap-bar"><i data-bar></i></div><details data-issues hidden><summary></summary><ul></ul></details><div class="ap-list" data-list></div></div>`;
+      <div class="ap-bar"><i data-bar></i></div><details data-issues hidden><summary></summary><ul></ul></details><div class="ap-themes" data-themes></div><div class="ap-list" data-list></div></div>`;
   const $ = (q) => box.querySelector(q);
   const say = (t) => { $('[data-say]').textContent = t; };
   const opt = (n) => { const e = $(`[data-o="${n}"]`); return e.type === 'checkbox' ? e.checked : e.value; };
@@ -98,12 +99,13 @@
     if (!run) return;
     $('[data-list]').innerHTML = run.items.map((it) => `<article class="card ap-item" data-n="${it.n}"></article>`).join('');
     run.items.forEach(paint);
+    drawThemes();
   }
 
   const isLeft = (x) => x.status === 'wait' || x.status === 'error';
   async function think(it, tell) {
     tell('กำลังคิดคอนเซ็ปต์');
-    const d = await window.studioAI({ step: 'concepts', brand: window.Brands.active().name, topic: `หัวข้อ: ${it.c.title}\nเป้าหมาย: ${it.c.objective || '-'}\nรายละเอียด: ${it.c.need || '-'}\nห้ามซ้ำกับไอเดียเหล่านี้: ${(it.concepts || []).map((k) => k.name).join(' / ') || '-'}` });
+    const d = await window.studioAI({ step: 'concepts', brand: brandOf(it.c), topic: `หัวข้อ: ${it.c.title}\nเป้าหมาย: ${it.c.objective || '-'}\nรายละเอียด: ${it.c.need || '-'}\nห้ามซ้ำกับไอเดียเหล่านี้: ${(it.concepts || []).map((k) => k.name).join(' / ') || '-'}` });
     return d.concepts.slice(0, 3);
   }
   const asOrder = (list) => `ทำ ${list.length} แบบ แบบละ 1 คอนเซ็ปต์ตามลำดับนี้ และใช้ชื่อคอนเซ็ปต์เป็น style_name ${list.map((k, i) => `${i + 1}) ${k.name}: ${k.idea} พาดหัว "${k.headline}" ข้อความรอง "${k.sub}" ภาพ: ${String(k.visual).slice(0, 500)}`).join(' ')}`;
@@ -127,10 +129,10 @@
       await paint(it); drawHead();
       const tell = (t) => { it.text = t; const p = card(it)?.querySelector('[data-text]'); if (p) p.textContent = t; };
       try {
-        const c = { ...it.c, brand: window.Brands.active().name };
+        const c = whole(it);
         const fresh = it.still && it.mode === 'concepts' ? await think(it, tell) : null;
         const out = it.still
-          ? await workers.still.auto(c, { ...run.opts, ratio: /story|สตอรี่/i.test(it.c.format) ? '9:16' : run.opts.ratio, ...(fresh ? { count: fresh.length, extra: asOrder(fresh) } : {}) }, tell)
+          ? await workers.still.auto(c, { ...run.opts, lock: false, ratio: /story|สตอรี่/i.test(it.c.format) ? '9:16' : run.opts.ratio, ...(fresh ? { count: fresh.length, extra: asOrder(fresh) } : {}) }, tell)
           : await workers.video.auto(c, run.opts, tell, half);
         const pics = out.kind === 'image' ? out.variations.filter((v) => v.photo).length : out.images.filter(Boolean).length;
         if (out.kind === 'image' && !pics) throw new Error(out.variations[0]?.error || 'สร้างภาพไม่สำเร็จ');
@@ -151,6 +153,37 @@
     say([bad >= 2 ? `หยุดไว้ก่อนเพราะสร้างไม่สำเร็จติดกัน 2 งาน (${why}) กดทำต่อเมื่อพร้อม` : paused ? `หยุดแล้ว เหลือ ${left} งาน` : left ? `เหลือ ${left} งาน กดทำต่อเพื่อให้ระบบทำจนครบ` : bad ? `ทำใหม่ไม่สำเร็จ ผลเดิมยังอยู่ (${why})` : 'เสร็จทุกงานแล้ว งานในปฏิทินอยู่ในสถานะรอตรวจ', saveFailed ? 'เบราว์เซอร์เก็บผลไว้ไม่ได้ ดาวน์โหลดก่อนปิดหน้านี้' : ''].filter(Boolean).join(' '));
   }
 
+  const NONE = { colors: [], images: [] };
+  let filePalette = NONE; // เก็บไว้ใช้ตอนกดหาใหม่ จนกว่าจะปิดหน้า
+  const themeOf = (c) => (run.opts.lock ? window.Themes.get(brandOf(c)) : null);
+  const whole = (it) => { const t = themeOf(it.c); return { ...it.c, brand: brandOf(it.c), theme: t && { colors: t.colors, font: t.font || '' } }; };
+  // หาสีครั้งเดียวต่อแบรนด์แล้วจำไว้ หาไม่เจอก็ทำงานต่อโดยให้ AI เลือกสี
+  async function findThemes(file, only, again) {
+    for (const b of only || run.brands.slice(0, 6)) {
+      if (!again && window.Themes.get(b.name)) continue;
+      say(`กำลังหาสีของแบรนด์ ${b.name}`);
+      try { await window.Themes.find(b, file); b.note = ''; } catch (e) { b.note = e.message; }
+      drawThemes();
+    }
+  }
+  function drawThemes() {
+    $('[data-themes]').innerHTML = !run.opts.lock ? '' : run.brands.map((b, i) => {
+      const t = window.Themes.get(b.name);
+      return `<div class="card ap-theme" data-b="${i}">${t?.logo ? `<img src="${t.logo}" alt="ภาพที่ใช้วัดสีของ ${esc(b.name)}">` : ''}<div><b>สีของ ${esc(b.name)}</b>
+        <p class="panel-note">${t ? `${esc(t.from)}${/^https?:/.test(t.url || '') ? ` <a href="${esc(t.url)}" target="_blank" rel="noopener">ดูที่มา</a>` : ''}${t.why ? ` ${esc(t.why)}` : ''}` : b.note ? `ยังหาสีไม่ได้: ${esc(b.note)} ระบบจะให้ AI เลือกสีตามเนื้อหา` : 'รอหาสี'}</p>${t && b.note ? `<p class="panel-note">หาใหม่ไม่สำเร็จ: ${esc(b.note)}</p>` : ''}</div>
+        <div class="rf-row">${t ? ['พื้น', 'เน้น', 'ตัวหนังสือ'].map((n, k) => `<label>${n}<input type="color" data-k="${k}" value="${t.colors[k]}" ${t.fixed ? 'disabled' : ''}></label>`).join('') : ''}
+        ${t?.fixed ? '<a class="btn-line" href="#brands">แก้ที่หน้าแบรนด์</a>' : `${t ? '' : '<button type="button" class="btn-line" data-own>ตั้งสีเอง</button>'}<button type="button" class="btn-line" data-find ${running ? 'disabled' : ''}>หาใหม่</button>`}</div></div>`;
+    }).join('');
+  }
+  // เปลี่ยนสีให้งานที่ทำเสร็จแล้วด้วย ยกเว้นแบบที่ผู้ใช้แก้สีเอง ไม่ต้องสร้างภาพใหม่
+  function recolor(name, before, after) {
+    run.items.filter((it) => it.still && it.out && brandOf(it.c) === name).forEach((it) => {
+      it.out.variations.forEach((v, i) => { if (!before || v.colors.join() === window.Themes.palette(before, i).join()) v.colors = window.Themes.palette(after, i); });
+      it.out.theme = { ...it.out.theme, colors: after };
+      saveItem(it); paint(it);
+    });
+  }
+
   async function start(file) {
     if (!file || running) return;
     if (run?.items.some((x) => x.out) && !window.confirm('ผลงานของไฟล์เดิมในหน้านี้จะถูกแทนที่ ดาวน์โหลดเก็บไว้แล้วหรือยัง กดตกลงเพื่อเริ่มไฟล์ใหม่')) return;
@@ -165,10 +198,13 @@
       const dateOf = (c) => window.Calendar.parseDate(c.date, `${c.project || ''} ${hint || ''}`);
       run = {
         file: file.name, issues: plan.issues,
+        brands: [...new Set(plan.contents.map(brandOf))].map((name) => ({ name, query: plan.brands.find((b) => brandOf({ brand: b.name }) === name)?.logo_query || '', about: plan.contents.filter((c) => brandOf(c) === name).slice(0, 4).map((c) => `${c.title}: ${c.need}`).join('\n'), note: '' })),
         opts: { ratio: opt('ratio'), count: Number(opt('count')), duration: opt('duration'), lock: opt('lock'), board: opt('board') },
         items: plan.contents.map((c, n) => ({ n, still: isStill(c.format), mode: 'auto', concepts: null, status: 'wait', text: '', out: null, c: { ...c, calId: all.find((x) => x.title === String(c.title).trim() && x.date === dateOf(c))?.id || '' } }))
       };
       if (cal.undated) run.issues.push(`${cal.undated} งานไม่มีวันที่ อยู่ในช่องยังไม่กำหนดวันของปฏิทิน`);
+      drawAll();
+      if (run.opts.lock) { filePalette = await window.Themes.fromFile(file, plan.pageImages).catch(() => NONE); await findThemes(filePalette); }
       await saveHead();
       await Promise.all(run.items.map(saveItem));
       running = false;
@@ -204,6 +240,22 @@
   drop.ondragleave = () => drop.classList.remove('over');
   drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); start(e.dataTransfer.files[0]); };
   $('[data-stop]').onclick = () => { stopping = true; drawHead(); };
+  $('[data-themes]').onchange = (e) => {
+    const b = run.brands[e.target.closest('[data-b]').dataset.b], old = window.Themes.get(b.name).colors, now = [...old];
+    now[e.target.dataset.k] = e.target.value;
+    window.Themes.set(b.name, now); recolor(b.name, old, now); drawThemes();
+  };
+  $('[data-themes]').onclick = async (e) => {
+    const card = e.target.closest('[data-b]'), b = card && run.brands[card.dataset.b];
+    if (e.target.closest('[data-own]')) { window.Themes.set(b.name, ['#16324f', '#f2b035', '#ffffff']); return drawThemes(); }
+    if (!e.target.closest('[data-find]') || running) return;
+    e.target.disabled = true;
+    const old = window.Themes.get(b.name)?.colors;
+    await findThemes(filePalette, [b], true);
+    const t = window.Themes.get(b.name);
+    if (old && t) recolor(b.name, old, t.colors);
+    saveHead(); drawThemes(); say(b.note || `ได้สีของ ${b.name} แล้ว`);
+  };
   $('[data-go]').onclick = () => work(run.items.filter(isLeft));
   $('[data-zip]').onclick = async (e) => { e.target.disabled = true; try { await zip(); } catch (err) { say(err.message); } e.target.disabled = false; };
   $('[data-list]').onclick = async (e) => {
@@ -214,7 +266,7 @@
     const it = run.items[b.closest('[data-n]').dataset.n];
     if (b.dataset.act === 'auto' || b.dataset.act === 'concepts') { it.mode = b.dataset.act; return work([it], true); }
     if (b.dataset.act === 'pptx') { try { give(await toPptx(it.out), `${safe(it.c.title)}.pptx`); } catch (err) { say(err.message); } return; }
-    if (!it.out) return window.openMockup({ ...it.c, brand: window.Brands.active().name });
+    if (!it.out) return window.openMockup(whole(it));
     opened.add(it);
     if (it.still) window.Mockup.open(it.out, b.dataset.i ? Number(b.dataset.i) : undefined); else window.Storyboard.open(it.out);
   };

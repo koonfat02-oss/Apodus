@@ -34,7 +34,7 @@ window.createStoryboard = (onPage) => {
   let onSay = null;
   const say = (t) => { $('[data-status]').textContent = t; onSay?.(t); };
   let input, scenes = [], idea, images = [];
-  let look = '', job = 0, tint = 'agency';
+  let look = '', job = 0, tint = 'agency'; // สีเอกสาร: แดงของเอเจนซี่ หรือสีแบรนด์
   let product, bases = [], caption = '', logo, meta = { agency: 'JUST MAKE IT', date: '' };
 
   const GOALS = {
@@ -87,7 +87,7 @@ window.createStoryboard = (onPage) => {
       if (!parsed || typeof parsed.hook_score !== 'number') throw new Error('AI ตรวจผลไม่ครบ กรุณากดใหม่อีกครั้ง');
       return parsed;
     }
-    const key = { analysis: 'good', import: 'contents', storyboard: 'scenes', recommend: 'goal', mockup: 'headline', art_director: 'variations', brief: 'headline', read_refs: 'picks', concepts: 'concepts' }[body.step] || 'ideas';
+    const key = { analysis: 'good', import: 'contents', storyboard: 'scenes', recommend: 'goal', mockup: 'headline', art_director: 'variations', brief: 'headline', read_refs: 'picks', concepts: 'concepts', brand_theme: 'found' }[body.step] || 'ideas';
     if (!parsed?.[key]?.length) throw new Error('AI ตอบไม่ครบ กรุณากดใหม่อีกครั้ง');
     return parsed;
   }
@@ -347,7 +347,8 @@ window.createStoryboard = (onPage) => {
     const issues = audit.issues.filter((x) => x.level !== 'info').map((x) => x.msg);
     if (contents.length < d.contents.length) issues.push(`ข้ามรายการซ้ำหรือว่าง ${d.contents.length - contents.length} รายการ`);
     if (full.length > 60000) issues.push('ไฟล์ยาวเกิน 60,000 ตัวอักษร AI อ่านเฉพาะช่วงต้น');
-    return { summary: d.summary, contents, issues };
+    contents.forEach((c) => { c.brand = c.brand && c.brand !== '-' ? c.brand.trim() : ''; });
+    return { summary: d.summary, contents, issues, brands: (d.brands || []).filter((x) => x.name && x.name !== '-'), pageImages: audit.pageImages };
   }
 
   let source = null; // งานต้นทางของบทที่กำลังเขียน ใช้ตอนเก็บลงปฏิทิน
@@ -368,7 +369,7 @@ window.createStoryboard = (onPage) => {
     idea = { title: c.title };
     source = c;
     meta.date = c.date || '';
-    await script({ brand: c.brand || c.project || window.Brands.active().name, topic: c.title, duration: v.duration, ratio: v.ratio, look: v.look, goal: c.objective, type: c.format }, `${c.title} | สิ่งที่ต้องการ: ${c.need}`);
+    await script({ brand: c.brand || c.project || window.Brands.active().name, topic: c.title, duration: v.duration, ratio: v.ratio, look: [v.look, c.theme && `brand color palette ${c.theme.colors.slice(0, 2).join(' and ')} used in props, wardrobe and set`].filter(Boolean).join(', '), goal: c.objective, type: c.format }, `${c.title} | สิ่งที่ต้องการ: ${c.need}`);
     $('[data-ideas]').innerHTML = '';
     $('[data-board]').scrollIntoView();
   }
@@ -475,7 +476,7 @@ window.createStoryboard = (onPage) => {
         <label>สีเอกสาร<select data-tint class="field"><option value="agency">แดง Just Make It</option><option value="brand">สีของแบรนด์</option></select></label>
       </div></div>`;
     $('[data-tint]').value = tint;
-    $('[data-tint]').onchange = (e) => { tint = e.target.value; if (tint === 'brand' && !window.Brands.active().colors) say('แบรนด์นี้ยังไม่ได้ตั้งสี จะใช้สีแดงไปก่อน'); };
+    $('[data-tint]').onchange = (e) => { tint = e.target.value; if (tint === 'brand' && !source?.theme && !window.Brands.active().colors) say('แบรนด์นี้ยังไม่ได้ตั้งสี จะใช้สีแดงไปก่อน'); };
     $('[data-look]').oninput = (e) => { look = e.target.value; };
     $('[data-gen-all]').onclick = (e) => run(e.target, shootAll);
     $('[data-cal]').onclick = () => {
@@ -585,7 +586,7 @@ window.createStoryboard = (onPage) => {
   }
 
   // หัวเอกสารเป็นตัวหนังสือขาว สีแบรนด์ที่อ่อนเกินไปจึงใช้สีถัดไปที่เข้มพอ
-  const docColor = () => { const dark = (h) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); return r * 0.299 + g * 0.587 + b * 0.114 < 140; }; return (tint === 'brand' && window.Brands.active().colors?.find(dark)) || '#ED1F26'; };
+  const docColor = () => { const dark = (h) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); return r * 0.299 + g * 0.587 + b * 0.114 < 140; }; return (tint === 'brand' && (source?.theme?.colors || window.Brands.active().colors)?.find(dark)) || '#ED1F26'; };
 
   async function pptx(asBlob) {
     if (!window.PptxGenJS) await new Promise((ok, fail) => {

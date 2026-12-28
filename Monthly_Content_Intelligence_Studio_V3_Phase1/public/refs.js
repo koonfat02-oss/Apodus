@@ -58,7 +58,7 @@
     return ((await r.json()).results || []).filter((p) => p.thumbnail).map((p) => ({ src: p.thumbnail, url: p.foreign_landing_url || '', by: `${String(p.title || 'Ref').slice(0, 48)} (${[p.creator, p.license && `CC ${p.license.toUpperCase()}`].filter(Boolean).join(', ')} / Openverse)` }));
   }
   // คืน photos พร้อม note เมื่อต้องสลับแหล่งค้น ค่าเริ่มต้นใช้ 2 คำค้น เพื่อประหยัดโควตา
-  async function search(words, max = 2) {
+  async function search(words, max = 2, { only = '' } = {}) {
     const headers = await token();
     const lists = await Promise.allSettled(words.slice(0, max).map(async (w) => {
       const r = await fetch(`/api/refs?q=${encodeURIComponent(w)}`, { headers });
@@ -72,6 +72,7 @@
     let note = '';
     if (!found.some((l) => l.length)) {
       const why = WHY[good[0].google] || 'Google ไม่พบภาพ';
+      if (only === 'google') throw new Error(why);
       try { found.push(await openverse(words[0])); note = `ค้นจาก Openverse แทน เพราะ${why}`; } catch (e) { throw new Error(`${why} และ${e.message}`); }
     }
     const photos = [];
@@ -79,10 +80,8 @@
     return { photos: photos.slice(0, 32), note };
   }
 
-  // รวมภาพเป็นแผ่นเดียวติดหมายเลข แล้วให้ AI ดูและเลือก
-  async function pick(photos, { topic, insight = '' }) {
-    const got = (await Promise.allSettled(photos.slice(0, 16).map(async (p) => { const data = await load(p.src); return { ...p, data, im: await decode(data) }; }))).filter((x) => x.status === 'fulfilled').map((x) => x.value);
-    if (!got.length) throw new Error('เปิดภาพที่ค้นมาไม่ได้');
+  // รวมภาพเป็นแผ่นเดียวติดหมายเลข ให้ AI ดูครั้งเดียว
+  function sheet(got) {
     const cols = 4, s = 260, c = document.createElement('canvas');
     c.width = cols * s; c.height = Math.ceil(got.length / cols) * s;
     const g = c.getContext('2d');
@@ -92,7 +91,12 @@
       g.drawImage(p.im, x + (s - p.im.width * k) / 2, y + (s - p.im.height * k) / 2, p.im.width * k, p.im.height * k);
       g.fillStyle = '#000'; g.fillRect(x, y, 46, 38); g.fillStyle = '#fff'; g.font = '700 26px sans-serif'; g.fillText(String(i + 1), x + 8, y + 28);
     });
-    const d = await window.studioAI({ step: 'read_refs', brand: window.Brands.active().name, topic, insight, count: got.length, refs: [c.toDataURL('image/jpeg', 0.85).split(',')[1]] });
+    return c.toDataURL('image/jpeg', 0.85).split(',')[1];
+  }
+  async function pick(photos, { topic, insight = '' }) {
+    const got = (await Promise.allSettled(photos.slice(0, 16).map(async (p) => { const data = await load(p.src); return { ...p, data, im: await decode(data) }; }))).filter((x) => x.status === 'fulfilled').map((x) => x.value);
+    if (!got.length) throw new Error('เปิดภาพที่ค้นมาไม่ได้');
+    const d = await window.studioAI({ step: 'read_refs', brand: window.Brands.active().name, topic, insight, count: got.length, refs: [sheet(got)] });
     const seen = new Set();
     const picks = d.picks.filter((p) => got[p.n - 1] && !seen.has(p.n) && seen.add(p.n)).slice(0, MAX_USE).map((p) => ({ src: got[p.n - 1].src, url: got[p.n - 1].url, by: got[p.n - 1].by, data: got[p.n - 1].data, why: p.why }));
     if (!picks.length) throw new Error('AI เลือกภาพไม่ได้');
@@ -119,7 +123,7 @@
   }
 
   window.Refs = {
-    ready, search, pick, load, decode, keep,
+    ready, search, pick, sheet, load, decode, keep,
     chosen: () => board.filter((x) => x.on),
     clear: async (id) => { const list = await store('readonly', (s) => s.index('brand').getAllKeys(id)); await store('readwrite', (s) => { list.forEach((k) => s.delete(k)); }); }
   };
