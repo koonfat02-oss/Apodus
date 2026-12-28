@@ -135,6 +135,26 @@
     renderHome(s);
   };
 
+  // แท็บที่เปิดค้างไว้จะยังใช้โค้ดเก่าหลังอัปเดตเว็บ ตรวจเมื่อกลับมาที่แท็บ แล้วบอกให้โหลดใหม่
+  const files = ['/', '/app.css', ...[...document.scripts].map((x) => x.src).filter((x) => x.startsWith(location.origin))];
+  const version = async () => (await Promise.all(files.map((x) => fetch(x, { method: 'HEAD', cache: 'no-store' }).then((r) => (r.ok ? r.headers.get('etag') || '' : Promise.reject(new Error())))))).join('|');
+  const loaded = version().catch(() => '');
+  let checkedAt = Date.now();
+  async function checkVersion() {
+    if (document.hidden || Date.now() - checkedAt < 60000 || el('newVersion')) return;
+    checkedAt = Date.now();
+    const [was, now] = [await loaded, await version().catch(() => '')];
+    if (!was || !now || was === now || el('newVersion')) return;
+    const bar = document.createElement('div');
+    bar.id = 'newVersion'; bar.className = 'new-version'; bar.setAttribute('role', 'status');
+    bar.innerHTML = '<span>เว็บมีเวอร์ชันใหม่ หน้านี้ยังเป็นเวอร์ชันเก่า ดาวน์โหลดงานที่ค้างไว้ก่อนโหลดใหม่</span><button type="button" class="btn-main">โหลดเวอร์ชันใหม่</button>';
+    bar.querySelector('button').onclick = () => location.reload();
+    document.body.append(bar);
+  }
+  document.addEventListener('visibilitychange', checkVersion);
+  window.addEventListener('focus', checkVersion);
+  window.addEventListener('hashchange', checkVersion);
+
   if (window.Chart) { Chart.defaults.font.family = 'Anuphan, sans-serif'; Chart.defaults.font.size = 13; Chart.defaults.color = '#5A657D'; Chart.defaults.borderColor = '#EDF0F5'; }
   setMenu(false);
   // รอให้ index.html วาดข้อมูลชุดแรกก่อน แล้วจึงเปิดหน้าตามลิงก์

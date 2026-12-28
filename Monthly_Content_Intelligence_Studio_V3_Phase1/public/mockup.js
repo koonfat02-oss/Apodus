@@ -146,7 +146,10 @@ window.createMockup = (onPage) => {
     $('[data-used]').innerHTML = `${refs.map((r) => `<a ${r.url ? `href="${esc(r.url)}" target="_blank" rel="noopener"` : ''} title="${esc(r.why || r.by)}"><img src="${r.data}" alt="${esc(r.why || r.by || 'ภาพอ้างอิง')}"></a>`).join('')}<a href="#refs" class="mk-used-more">${refs.length ? 'เลือก ref เอง' : 'ยังไม่ได้ใช้ ref เลือกจากคลังภาพอ้างอิง'}</a>`;
   }
 
-  const brandBody = () => { const b = window.Brands.active(); return { brand: cleanBrandName(f('displayBrand')) || b.name, displayBrand: cleanBrandName(f('displayBrand')) || b.name, tone: otherBrand ? '' : b.tone }; };
+  // ชื่อตั้งต้นของพื้นที่ทำงานไม่ใช่ชื่อแบรนด์จริง ห้ามขึ้นบนภาพ
+  const DEFAULT_NAME = 'แบรนด์ของฉัน';
+  const brandName = () => { const n = cleanBrandName(f('displayBrand')); return n === DEFAULT_NAME ? '' : n; };
+  const brandBody = () => { const b = window.Brands.active(); const n = brandName() || (b.name === DEFAULT_NAME ? 'ไม่ระบุ' : b.name); return { brand: n, displayBrand: n, tone: otherBrand ? '' : b.tone }; };
   const FILL = { headline: 'headline', sub: 'sub', price: 'number', cta: 'cta', goal: 'goal', customer: 'customer' };
 
   async function analyse() {
@@ -230,14 +233,13 @@ window.createMockup = (onPage) => {
   const compose = (v, ratio) => { const list = C.build(spec(v, v.layout, ratio)); list.forEach((it) => { const m = !it.fixed && v.moves[moveKey(list, it)]; if (m) { it.x += m[0]; it.y += m[1]; } }); return list; };
 
   // รู้ว่าเป็นงานของแบรนด์ไหน แล้วใช้สีในคลัง ถ้ายังไม่มีค่อยหา
-  const DEFAULT_NAME = 'แบรนด์ของฉัน';
   async function findBrand() {
-    const found = cleanBrandName(brief?.brand === '-' ? '' : brief?.brand), T = window.Themes;
-    if (found && !typed.has('displayBrand') && askTheme && (window.Brands.active().name === DEFAULT_NAME || !f('displayBrand'))) el('displayBrand').value = found;
     if (!askTheme) return;
-    const name = cleanBrandName(f('displayBrand'));
+    const T = window.Themes, told = cleanBrandName(/^(-|ไม่ระบุ|ไม่มี)?$/.test(brief?.brand || '') ? '' : brief.brand);
+    if (!typed.has('displayBrand') && !brandName()) el('displayBrand').value = told || T.nameIn(`${f('content')} ${f('campaignInternal')}`) || DEFAULT_NAME;
+    const name = brandName();
     theme = null; themeNote = ''; otherBrand = Boolean(name) && !T.isActive(name);
-    if (!name || name === DEFAULT_NAME) return;
+    if (!name) return;
     if (!T.known(name) && !T.missed(name)) {
       say(`กำลังหาสีของแบรนด์ ${name}`);
       try { await T.find({ name, query: brief?.logo_query, about: f('content') }, { colors: [], images: [] }); } catch (e) { themeNote = e.message; }
@@ -247,24 +249,39 @@ window.createMockup = (onPage) => {
     drawTheme();
   }
   function drawTheme() {
-    const name = cleanBrandName(f('displayBrand'));
-    $('[data-theme]').innerHTML = onPage && brief && name && name !== DEFAULT_NAME ? window.Themes.row(name, { note: themeNote, find: true, busy: working }) : '';
+    const name = brandName();
+    $('[data-theme]').innerHTML = !onPage || !brief ? '' : name ? window.Themes.row(name, { note: themeNote, find: true, busy: working })
+      : '<form class="card ap-theme" data-ask><div><b>โพสต์นี้เป็นของแบรนด์ไหน</b><p class="panel-note">ไม่พบชื่อแบรนด์ในเนื้อหา สีตอนนี้จึงเป็นสีที่ AI เลือกเอง ใส่ชื่อแล้วระบบจะหาสีและเปลี่ยนให้โดยไม่สร้างภาพใหม่</p></div><div class="rf-row"><input class="field" name="who" required aria-label="ชื่อแบรนด์" placeholder="ชื่อแบรนด์"><button class="btn-main">ใช้สีแบรนด์นี้</button></div></form>';
   }
   if (onPage) {
     $('[data-theme]').onchange = async (e) => { e.stopPropagation(); const t = await window.Themes.edit(e); if (t) say(t); };
     $('[data-theme]').onclick = async (e) => {
       if (!e.target.closest('[data-find]')) return window.Themes.edit(e);
       if (working) return;
-      const name = cleanBrandName(f('displayBrand'));
+      const name = brandName();
       e.target.disabled = true; themeNote = '';
       try { await window.Themes.find({ name, query: brief?.logo_query, about: f('content') }, { colors: [], images: [] }, true); say(`จำสีและโลโก้ของ ${name} ไว้แล้ว`); } catch (err) { themeNote = err.message; }
       drawTheme();
     };
+    $('[data-theme]').onsubmit = async (e) => {
+      e.preventDefault();
+      if (working) return;
+      const who = e.target.elements.who.value.trim();
+      if (!who) return;
+      el('displayBrand').value = who; typed.add('displayBrand'); askTheme = true;
+      variations.forEach((v) => { if (!v.copy.brand) v.copy.brand = brandName(); });
+      await findBrand();
+      const t = window.Themes.get(brandName());
+      if (t && variations.length) { window.Themes.apply(variations, null, t); await getReady(variations); }
+      if (variations.length) { drawGrid(); refresh(); }
+      drawTheme();
+      say(t ? `ใช้สีของ ${brandName()} แล้ว` : `ยังหาสีของ ${brandName()} ไม่ได้ อัปโหลดโลโก้หรือตั้งสีเองได้ในแถบสี`);
+    };
     window.addEventListener('brandtheme', async ({ detail: { name, before, after } }) => {
-      if (name !== cleanBrandName(f('displayBrand')) || !after) return;
+      if (name !== brandName() || !after) return;
       theme = { colors: after.colors, font: after.font || '', logo: window.Themes.markOf(after) };
       drawTheme();
-      if (!before || !variations.length || working) return;
+      if (!variations.length || working) return;
       window.Themes.apply(variations, before, after);
       await getReady(variations);
       drawGrid(); refresh();
@@ -290,9 +307,10 @@ window.createMockup = (onPage) => {
         ...v, layout, moves: {}, photo: null, busy: true, error: '',
         noLogo: otherBrand, logo: theme?.logo || '', font: own && C.FONTS[own.font] ? own.font : lock && C.FONTS[b.fontFace] ? b.fontFace : C.FONTS[v.font] ? v.font : 'Prompt',
         colors: own ? window.Themes.palette(own.colors, nth) : lock && b.colors?.length === 3 ? [...b.colors] : [v.bg, v.accent, v.ink].map((c, i) => ok(c, i, plain)),
-        copy: { head: typed.has('headline') && f('headline') ? f('headline') : v.headline || f('headline') || f('product'), sub: typed.has('sub') ? f('sub') : v.sub, points: el('benefits').value, number: f('price'), cta: f('cta'), brand: cleanBrandName(f('displayBrand')) }
+        copy: { head: typed.has('headline') && f('headline') ? f('headline') : v.headline || f('headline') || f('product'), sub: typed.has('sub') ? f('sub') : v.sub, points: el('benefits').value, number: f('price'), cta: f('cta'), brand: brandName() }
       };
     });
+    variations.forEach((v) => { v.made = v.colors.join(); });
     sel = 0;
     await getReady(variations);
     drawGrid(); refresh();
@@ -377,7 +395,7 @@ window.createMockup = (onPage) => {
   box.querySelectorAll('[data-copy]').forEach((t) => { t.oninput = () => { cur().copy[t.dataset.copy] = t.value; refresh(); }; });
   box.querySelectorAll('[data-c]').forEach((c) => { c.oninput = () => { cur().colors[c.dataset.c] = c.value; refresh(); }; });
   $('[data-swap]').onclick = () => { const [a, b, c] = cur().colors; cur().colors = [b, a, c]; refresh(); };
-  $('[data-brand-colors]').onclick = () => { const b = window.Brands.active(); if (b.colors?.length !== 3) return say('แบรนด์นี้ยังไม่ได้ตั้งสี ตั้งได้ที่หน้าแบรนด์ลูกค้า'); cur().colors = [...b.colors]; refresh(); };
+  $('[data-brand-colors]').onclick = () => { const c = (window.Themes.get(brandName()) || theme || window.Brands.active()).colors; if (c?.length !== 3) return say('ยังไม่รู้สีของแบรนด์นี้ อัปโหลดโลโก้หรือตั้งสีเองได้ในแถบสีด้านบน'); cur().colors = [...c]; refresh(); };
   el('fontFace').onchange = async () => { cur().font = el('fontFace').value; await C.loadFont(cur().font); refresh(); };
   $('[data-custom-font]').onchange = async (e) => {
     const file = e.target.files?.[0];
@@ -435,7 +453,7 @@ window.createMockup = (onPage) => {
   };
   function preview() {
     if ($('[data-fb-box]').open && cur()) {
-      const name = cleanBrandName(f('displayBrand')) || 'ชื่อแบรนด์';
+      const name = brandName() || 'ชื่อแบรนด์';
       $('[data-fb-name]').textContent = name; $('[data-fb-avatar]').textContent = name.slice(0, 2);
       $('[data-fb-cap]').textContent = f('content') || f('product'); $('[data-fb-img]').src = canvas.toDataURL('image/jpeg', 0.85);
     }
@@ -445,7 +463,7 @@ window.createMockup = (onPage) => {
   el('claudeExtra').oninput = preview;
 
   function buildClaudePrompt(editOnly = false) {
-    const v = cur(), brand = cleanBrandName(f('displayBrand')) || 'แบรนด์', extra = f('claudeExtra');
+    const v = cur(), brand = brandName() || 'แบรนด์', extra = f('claudeExtra');
     const copy = v?.copy || { head: f('headline') || f('product'), sub: f('sub'), points: f('benefits'), number: f('price'), cta: f('cta') };
     if (editOnly) return `ช่วยแก้งาน Canva ล่าสุดของแบรนด์ "${brand}" (พาดหัว "${copy.head}")\n- ${extra || 'ปรับการจัดวางให้เด่นและอ่านง่ายบนมือถือ'}\nสะกดข้อความไทยให้ตรงเดิม และแก้ในไฟล์เดิม ไม่สร้างงานใหม่`;
     const size = { '1:1': '1080×1080', '4:5': '1080×1350', '9:16': '1080×1920', '16:9': '1200×675' }[f('ratio')];

@@ -173,7 +173,7 @@
   window.addEventListener('brandtheme', ({ detail: { name, before, after } }) => {
     if (!run?.opts.lock || !run.brands.some((b) => b.name === name)) return;
     drawThemes();
-    if (!before || !after) return;
+    if (!after) return;
     run.items.filter((it) => it.still && it.out && brandOf(it.c) === name).forEach((it) => {
       window.Themes.apply(it.out.variations, before, after);
       it.out.theme = { ...it.out.theme, colors: after.colors, logo: window.Themes.markOf(after) };
@@ -190,15 +190,18 @@
       const plan = await window.Storyboard.readPlan(file);
       await clear(brandId).catch(() => {});
       opened.clear();
+      // งานที่ AI ไม่ได้บอกแบรนด์: ใช้แบรนด์เดียวของไฟล์ หรือชื่อที่ระบบรู้จัก
+      plan.contents.forEach((c) => { c.brand ||= plan.brands.length === 1 ? plan.brands[0].name : window.Themes.nameIn(`${c.title} ${c.need} ${c.project}`) || window.Themes.nameIn(file.name); });
       const cal = window.Calendar.addMany(plan.contents);
       const all = window.Calendar.all(), hint = (plan.contents.map((c) => `${c.project} ${c.date}`).join(' ').match(/(20\d{2}|25\d{2})/) || [])[1];
       const dateOf = (c) => window.Calendar.parseDate(c.date, `${c.project || ''} ${hint || ''}`);
       run = {
         file: file.name, issues: plan.issues,
-        brands: [...new Set(plan.contents.map(brandOf))].map((name) => ({ name, query: plan.brands.find((b) => brandOf({ brand: b.name }) === name)?.logo_query || '', about: plan.contents.filter((c) => brandOf(c) === name).slice(0, 4).map((c) => `${c.title}: ${c.need}`).join('\n'), note: '' })),
+        brands: [...new Set(plan.contents.map(brandOf))].filter((n) => n !== 'แบรนด์ของฉัน').map((name) => ({ name, query: plan.brands.find((b) => brandOf({ brand: b.name }) === name)?.logo_query || '', about: plan.contents.filter((c) => brandOf(c) === name).slice(0, 4).map((c) => `${c.title}: ${c.need}`).join('\n'), note: '' })),
         opts: { ratio: opt('ratio'), count: Number(opt('count')), duration: opt('duration'), lock: opt('lock'), board: opt('board') },
         items: plan.contents.map((c, n) => ({ n, still: isStill(c.format), mode: 'auto', concepts: null, status: 'wait', text: '', out: null, c: { ...c, calId: all.find((x) => x.title === String(c.title).trim() && x.date === dateOf(c))?.id || '' } }))
       };
+      if (!run.brands.length) run.issues.push('ไม่พบชื่อแบรนด์ในไฟล์ สีจึงเป็นสีที่ AI เลือกเอง ใส่ชื่อแบรนด์ในไฟล์หรือตั้งชื่อในหน้าแบรนด์ลูกค้า');
       if (cal.undated) run.issues.push(`${cal.undated} งานไม่มีวันที่ อยู่ในช่องยังไม่กำหนดวันของปฏิทิน`);
       drawAll();
       if (run.opts.lock) { filePalette = await window.Themes.fromFile(file, plan.pageImages).catch(() => NONE); await findThemes(filePalette); }

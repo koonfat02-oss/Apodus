@@ -158,10 +158,14 @@
   const markOf = (t) => (t?.useLogo ? t.logo : '');
   function apply(variations, before, after) {
     variations.forEach((v, i) => {
-      if (v.colors.join() === palette(before.colors, i).join()) v.colors = palette(after.colors, i);
+      // made = สีที่ระบบใส่ให้ตอนออกแบบ รวมงานที่ทำไว้ก่อนรู้สีแบรนด์
+      if ([v.made, before && palette(before.colors, i).join()].includes(v.colors.join())) { v.colors = palette(after.colors, i); v.made = v.colors.join(); }
       if ((v.logo || '') === markOf(before)) v.logo = markOf(after);
     });
   }
+
+  // ชื่อแบรนด์ที่ระบบรู้จักและมีอยู่ในข้อความ ใช้เมื่อ AI ไม่ได้บอกชื่อแบรนด์
+  const nameIn = (text) => { const t = norm(text); return [...window.Brands.all().filter((b) => b.name !== 'แบรนด์ของฉัน'), ...Object.values(lib)].map((x) => x.name).filter((n) => norm(n).length >= 3 && t.includes(norm(n))).sort((a, b) => b.length - a.length)[0] || ''; };
 
   // แถวสีและโลโก้ ใช้ทั้งในหน้าทำให้ทั้งไฟล์และหน้าแบรนด์ลูกค้า
   function row(name, { note = '', find: canFind = false, busy = false, drop = false } = {}) {
@@ -226,5 +230,5 @@
     return [[bg, accent, ink], [pale, strong, readable(pale, mix(bg, '#000000', 0.45))], [accent, bg, readable(accent)]][i % 3];
   }
 
-  window.Themes = { get, find, fromFile, palette, isActive, missed, known, apply, markOf, row, edit, merge, all: () => lib };
+  window.Themes = { get, find, fromFile, palette, isActive, missed, known, nameIn, apply, markOf, row, edit, merge, all: () => lib };
 })();

@@ -182,6 +182,9 @@ button, input, select, textarea { font-family: inherit; }
 .mk-fb p { margin: 0; padding: 0 12px 10px; white-space: pre-line; }
 .mk-fb img { display: block; width: 100%; }
 
+/* แจ้งเวอร์ชันใหม่ */
+.new-version { position: fixed; z-index: 60; left: 16px; right: 16px; bottom: 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 16px; max-width: 720px; margin: 0 auto; padding: 12px 16px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; box-shadow: 0 6px 24px rgb(20 33 71 / .2); }
+
 /* ทำให้ทั้งไฟล์ */
 .ap-drop { display: grid; justify-items: center; gap: 6px; padding: 44px 20px; text-align: center; cursor: pointer; }
 .ap-drop:hover, .ap-drop.over { border-color: var(--brand); background: var(--brand-soft); }
