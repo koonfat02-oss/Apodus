@@ -1,25 +1,19 @@
-// ค้นภาพอ้างอิงจริงจาก Serper.dev (Google Images), Pinterest API v5, Unsplash และ Pixabay
+// ค้นภาพอ้างอิงจาก Google Images (SerpApi หรือ Serper.dev), Pinterest API v5, Unsplash และ Pixabay
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   const {
     SUPABASE_URL,
     SUPABASE_ANON_KEY,
     ALLOWED_EMAILS,
+    SERPAPI_API_KEY,
     SERPER_API_KEY,
     UNSPLASH_ACCESS_KEY,
     PIXABAY_API_KEY,
     PINTEREST_ACCESS_TOKEN
   } = process.env;
 
-  if (
-    !SUPABASE_URL ||
-    !SUPABASE_ANON_KEY ||
-    !ALLOWED_EMAILS ||
-    !(SERPER_API_KEY || UNSPLASH_ACCESS_KEY || PIXABAY_API_KEY || PINTEREST_ACCESS_TOKEN)
-  ) {
-    return res.status(500).json({
-      error: 'ยังไม่ได้ตั้ง SERPER_API_KEY / UNSPLASH_ACCESS_KEY / PIXABAY_API_KEY หรือตัวแปรอื่น'
-    });
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !ALLOWED_EMAILS) {
+    return res.status(500).json({ error: 'ยังตั้ง Environment Variables ไม่ครบ' });
   }
 
   try {
@@ -32,39 +26,66 @@ export default async function handler(req, res) {
       return res.status(403).json({ error: 'บัญชีนี้ไม่มีสิทธิ์' });
     }
 
+    if (req.query.img) return await sendImage(String(req.query.img), res);
+
     const rawQ = String(req.query.q || '').slice(0, 100).trim();
     if (!rawQ) return res.status(400).json({ error: 'กรุณาพิมพ์คำค้นหา' });
     const q = encodeURIComponent(rawQ);
 
-    const [serper, pinterest, unsplash, pixabay] = await Promise.all([
-      SERPER_API_KEY ? fromSerper(rawQ, SERPER_API_KEY).catch(() => null) : null,
+    // google บอกหน้าเว็บว่าต้องสลับไปใช้ Openverse หรือไม่ และเพราะอะไร
+    let google = SERPAPI_API_KEY || SERPER_API_KEY ? 'ok' : 'missing';
+    const fromGoogle = async () => {
+      try {
+        if (SERPAPI_API_KEY) return await fromSerpApi(rawQ, SERPAPI_API_KEY);
+      } catch (e) { google = e.message === 'quota' || e.message === 'key' ? e.message : 'failed'; }
+      if (!SERPER_API_KEY) return null;
+      try { const list = await fromSerper(rawQ, SERPER_API_KEY); google = 'ok'; return list; } catch { if (google === 'ok') google = 'failed'; return null; }
+    };
+    const lists = await Promise.all([
+      fromGoogle(),
       PINTEREST_ACCESS_TOKEN ? fromPinterest(rawQ, PINTEREST_ACCESS_TOKEN).catch(() => null) : null,
       UNSPLASH_ACCESS_KEY ? fromUnsplash(q, UNSPLASH_ACCESS_KEY).catch(() => null) : null,
       PIXABAY_API_KEY ? fromPixabay(q, PIXABAY_API_KEY).catch(() => null) : null
     ]);
 
-    if (!serper && !pinterest && !unsplash && !pixabay) {
-      return res.status(502).json({ error: 'ค้นภาพไม่สำเร็จ ตรวจ API key หรือโควตา' });
-    }
-
     const photos = [];
-    for (let n = 0; n < 12; n++) {
-      for (const list of [serper, pinterest, unsplash, pixabay]) {
-        if (list?.[n]) photos.push(list[n]);
-      }
-    }
-    return res.status(200).json({
-      photos,
-      sources: {
-        serper: Boolean(serper?.length),
-        pinterest: Boolean(pinterest?.length),
-        unsplash: Boolean(unsplash?.length),
-        pixabay: Boolean(pixabay?.length)
-      }
-    });
+    for (let n = 0; n < 16; n++) for (const list of lists) if (list?.[n]) photos.push(list[n]);
+    return res.status(200).json({ photos, google });
   } catch {
     return res.status(502).json({ error: 'ติดต่อบริการค้นภาพไม่ได้' });
   }
+}
+
+// ส่งภาพย่อผ่านเซิร์ฟเวอร์ เพราะเว็บต้นทางไม่ยอมให้หน้าเว็บอื่นอ่านพิกเซลไปใช้เป็นภาพอ้างอิง
+// รับเฉพาะโฮสต์ของบริการค้นภาพที่ใช้อยู่ เพื่อไม่ให้ถูกใช้ยิงไปที่อื่น
+const IMAGE_HOSTS = /^(encrypted-tbn\d\.gstatic\.com|images\.unsplash\.com|plus\.unsplash\.com|i\.pinimg\.com)$/;
+async function sendImage(link, res) {
+  let url;
+  try { url = new URL(link); } catch { return res.status(400).json({ error: 'ลิงก์ภาพไม่ถูกต้อง' }); }
+  const serpThumb = url.hostname === 'serpapi.com' && /^\/searches\/[\w-]+\/images\/[\w.-]+$/.test(url.pathname) && !url.search;
+  if (url.protocol !== 'https:' || url.port || !(serpThumb || IMAGE_HOSTS.test(url.hostname))) return res.status(400).json({ error: 'ไม่รองรับภาพจากเว็บนี้' });
+  const r = await fetch(url, { redirect: 'error' });
+  const type = r.headers.get('content-type') || '';
+  if (!r.ok || !/^image\/(jpeg|png|webp|gif|avif)/.test(type) || Number(r.headers.get('content-length')) > 4e6) return res.status(502).json({ error: 'เปิดภาพต้นทางไม่ได้' });
+  const body = Buffer.from(await r.arrayBuffer());
+  if (body.length > 4e6) return res.status(502).json({ error: 'ภาพต้นทางใหญ่เกินไป' });
+  res.setHeader('Content-Type', type);
+  return res.status(200).send(body);
+}
+
+// SerpApi Google Images (แพ็กเกจฟรี 250 ครั้งต่อเดือน นับเฉพาะครั้งที่ค้นสำเร็จ)
+async function fromSerpApi(rawQ, apiKey) {
+  const params = new URLSearchParams({ engine: 'google_images', q: rawQ, gl: 'th', hl: 'th', safe: 'active', api_key: apiKey });
+  const r = await fetch(`https://serpapi.com/search.json?${params}`, { signal: AbortSignal.timeout(20000) });
+  if (r.status === 429) throw new Error('quota');
+  if (r.status === 401 || r.status === 403) throw new Error('key');
+  if (!r.ok) throw new Error('failed');
+  const data = await r.json();
+  return (data.images_results || []).filter((p) => p.thumbnail).slice(0, 16).map((p) => ({
+    src: p.thumbnail,
+    url: p.link || p.original,
+    by: `${String(p.title || 'Ref').slice(0, 48)} (${p.source ? `${p.source} / ` : ''}Google)`
+  }));
 }
 
 // Serper.dev Google Images API (ฟรี 2,500 ครั้ง ไม่ต้องผูกบัตร; เน้นผลลัพธ์ไทยและติดรูปจาก Pinterest ด้วย)
@@ -85,13 +106,14 @@ async function fromSerper(rawQ, apiKey) {
   if (!r.ok) throw new Error('serper');
   const data = await r.json();
   return (data.images || []).slice(0, 12).map((p) => {
-    const src = p.thumbnailUrl || p.imageUrl;
+    const src = p.thumbnailUrl;
     if (!src) return null;
     const sourceLabel = p.source ? `${p.source} / Google` : 'Google Images';
     return {
       src,
       url: p.link || p.imageUrl || `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(rawQ)}`,
-      by: `${(p.title || 'Ref').slice(0, 48)} (${sourceLabel})`
+      by: `${(p.title || 'Ref').slice(0, 48)} (${sourceLabel})`,
+      w: p.thumbnailWidth, h: p.thumbnailHeight
     };
   }).filter(Boolean);
 }

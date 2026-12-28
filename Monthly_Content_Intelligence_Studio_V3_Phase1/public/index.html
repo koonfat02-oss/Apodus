@@ -3,292 +3,188 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Monthly Content Report Studio v2 — Web &amp; Vercel Edition</title>
+  <title>Content Studio รายงานและงานคอนเทนต์รายเดือน</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/gh/gitbrent/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <style>
-    :root {
-      --bg-page: #F5F7F8;
-      --bg-card: #FFFFFF;
-      --header-bg: #123B4A;
-      --primary: #0F7C8C;
-      --primary-dark: #0B5F6C;
-      --ink: #0F172A;
-      --muted: #64748B;
-      --border: #E2E8F0;
-      --positive: #16A34A;
-      --negative: #DC2626;
-    }
-    body {
-      font-family: 'IBM Plex Sans Thai', 'Inter', system-ui, -apple-system, sans-serif;
-      background-color: var(--bg-page);
-      color: var(--ink);
-    }
-    .card {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
-    }
-    .kpi-card {
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-top: 4px solid var(--primary);
-      border-radius: 10px;
-      font-variant-numeric: tabular-nums;
-    }
-    .tab-btn {
-      white-space: nowrap;
-      border-bottom: 2px solid transparent;
-      transition: all 0.15s ease;
-      color: #475569;
-    }
-    .tab-btn:hover {
-      color: var(--primary);
-    }
-    .tab-btn.active {
-      color: var(--primary);
-      border-bottom-color: var(--primary);
-      font-weight: 600;
-    }
-    .btn-primary {
-      background: var(--primary);
-      color: #FFFFFF;
-      transition: background 0.15s ease;
-    }
-    .btn-primary:hover {
-      background: var(--primary-dark);
-    }
-    .scroll-x {
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-    }
-    .badge-up { background: #DCFCE7; color: #166534; }
-    .badge-down { background: #FEE2E2; color: #991B1B; }
-    .badge-neutral { background: #E0F2FE; color: #075985; }
-    .badge-flat { background: #E2E8F0; color: #334155; }
-    .tabular { font-variant-numeric: tabular-nums; }
-    .toast-enter { animation: slideIn 0.2s ease-out; }
-    @keyframes slideIn {
-      from { transform: translateY(10px); opacity: 0; }
-      to { transform: translateY(0); opacity: 1; }
-    }
-    @media print {
-      header, aside, #monthBar, #tabNavCard, #toastContainer, .no-print { display: none !important; }
-      body { background: #FFFFFF; }
-      .card { border-color: #CBD5E1; box-shadow: none; }
-    }
-  </style>
+  <link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&family=Bai+Jamjuree:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    // สีและขนาดตัวอักษรของทั้งเว็บ (ค่าเดียวกับตัวแปรใน app.css)
+    tailwind.config = { theme: { extend: {
+      colors: {
+        brand: { DEFAULT: "#2B50A8", dark: "#1F3C82", soft: "#E8EDF9", line: "#BFCDEE" }, ink: "#16244A",
+        slate: { 50: "#F6F8FB", 100: "#EDF0F5", 200: "#DDE2EC", 300: "#C3CBDA", 400: "#7E889E", 500: "#5A657D", 600: "#47526B", 700: "#333E58", 800: "#222D48", 900: "#16244A" }
+      },
+      fontSize: { xs: ["13px", "20px"], sm: ["15px", "23px"], base: ["16px", "25px"] }
+    } } };
+  </script>
+  <link rel="stylesheet" href="/app.css" />
+  <script src="/brands.js"></script>
 </head>
-<body class="min-h-screen flex flex-col">
-
-  <!-- Top Header (#123B4A matching v2 Python App) -->
-  <header class="bg-[#123B4A] text-white sticky top-0 z-30 border-b border-[#0E2F3B]">
-    <div class="max-w-[1380px] mx-auto px-4 py-3 flex items-center justify-between gap-3">
-      <div class="flex items-center gap-3 min-w-0">
-        <div class="w-9 h-9 rounded-lg bg-[#0F7C8C] flex items-center justify-center shrink-0">
-          <i data-lucide="bar-chart-3" class="w-5 h-5 text-white"></i>
+<body>
+  <a class="skip" href="#pageTitle">ข้ามไปเนื้อหา</a>
+  <div class="app">
+    <aside id="appNav" class="app-nav" aria-label="เมนูหลัก">
+      <div class="nav-brand"><b>Content Studio</b><span>รายงานและงานคอนเทนต์รายเดือน</span></div>
+      <div class="nav-brand-pick"><label for="brandSelect">แบรนด์</label><select id="brandSelect"></select></div>
+      <nav>
+        <div class="nav-group">
+          <a href="#home" data-page="home"><i data-lucide="house"></i>เริ่มงาน</a>
         </div>
-        <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <h1 class="text-sm sm:text-base font-bold leading-tight truncate">Monthly Content Report &amp; Canva Studio</h1>
-            <span class="hidden sm:inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold bg-white/15 text-[#CFE3E8]">v2 Web</span>
+        <div class="nav-group"><p>ข้อมูล</p>
+          <a href="#brands" data-page="brands"><i data-lucide="store"></i>แบรนด์ลูกค้า</a>
+          <a href="#connect" data-page="connect"><i data-lucide="plug"></i>นำข้อมูลเข้า</a>
+          <a href="#select" data-page="select"><i data-lucide="list-checks"></i>เลือกโพสต์</a>
+        </div>
+        <div class="nav-group"><p>ผลลัพธ์</p>
+          <a href="#dashboard" data-page="dashboard"><i data-lucide="layout-dashboard"></i>สรุปเดือน</a>
+          <a href="#ranking" data-page="ranking"><i data-lucide="bar-chart-2"></i>อันดับและเทียบเดือน</a>
+          <a href="#platform" data-page="platform"><i data-lucide="pie-chart"></i>แพลตฟอร์ม</a>
+          <a href="#yearly" data-page="yearly"><i data-lucide="calendar-range"></i>ภาพรวมรายปี</a>
+        </div>
+        <div class="nav-group"><p>สร้างคอนเทนต์</p>
+          <a href="#auto" data-page="auto"><i data-lucide="wand-sparkles"></i>ทำให้ทั้งไฟล์</a>
+          <a href="#calendar" data-page="calendar"><i data-lucide="calendar-days"></i>ปฏิทินคอนเทนต์</a>
+          <a href="#refs" data-page="refs"><i data-lucide="images"></i>คลังภาพอ้างอิง</a>
+          <a href="#storyboard" data-page="storyboard"><i data-lucide="clapperboard"></i>วางแผนและเขียนบท</a>
+          <a href="#mockup" data-page="mockup"><i data-lucide="image"></i>Mockup</a>
+        </div>
+        <div class="nav-group"><p>ส่งงาน</p>
+          <a href="#client" data-page="client"><i data-lucide="file-text"></i>รายงานลูกค้า</a>
+          <a href="#export" data-page="export"><i data-lucide="presentation"></i>สไลด์และ Canva</a>
+          <a href="#backup" data-page="backup"><i data-lucide="database"></i>สำรองข้อมูล</a>
+        </div>
+      </nav>
+      <div class="nav-foot"><span id="modeBadge" class="mode-badge">ข้อมูลตัวอย่าง</span><span id="logoutSlot"></span></div>
+    </aside>
+    <div id="navScrim" class="nav-scrim" hidden></div>
+
+    <div class="stage">
+      <header class="topbar">
+        <button id="toggleSidebarBtn" type="button" class="menu-btn" aria-label="เปิดเมนู" aria-expanded="false" aria-controls="appNav"><i data-lucide="menu"></i></button>
+        <div><h1 id="pageTitle" tabindex="-1">เริ่มงาน</h1><p id="pageNote"></p></div>
+      </header>
+
+      <!-- แถบเดือน: แท่งแต่ละเดือนคือยอดวิวรวม กดเพื่อเปลี่ยนเดือนของรายงาน -->
+      <div id="monthBar" class="month-bar">
+        <div class="rail-year"><button type="button" id="railPrev" aria-label="ปีก่อนหน้า"><i data-lucide="chevron-left"></i></button><b id="railYear"></b><button type="button" id="railNext" aria-label="ปีถัดไป"><i data-lucide="chevron-right"></i></button></div>
+        <div id="monthRail" class="rail" role="group" aria-label="เลือกเดือนของรายงาน"></div>
+        <div class="rail-side">
+          <label for="compareMonthSelect">เทียบกับ</label>
+          <select id="compareMonthSelect" class="field"></select>
+          <button type="button" id="railAll">ดูรวมทุกเดือน</button>
+          <select id="monthSelect" hidden></select><span id="datasetSummaryText" hidden></span>
+        </div>
+      </div>
+
+      <main>
+      <section id="tab-home" class="tab-panel"><label class="card drop ap-drop home-drop"><b>วางไฟล์แผนที่นี่ ระบบทำให้จนจบ</b><span class="panel-note">วิเคราะห์ หาสีแบรนด์ หา ref ออกแบบ เขียนบทและแคปชัน ตรวจแก้ แล้วดาวน์โหลดให้เอง</span><input type="file" id="homeFile" accept=".pptx,.pdf,.docx,.xlsx,.xls,.csv,.txt,.md,image/png,image/jpeg,image/webp"></label><ol id="homeSteps" class="steps"></ol></section>
+
+      <section id="tab-brands" class="tab-panel hidden space-y-4">
+        <form id="brandForm" class="card p-5 space-y-4">
+          <div><h2 id="brandTitle" class="panel-title"></h2><p class="panel-note">ค่าเหล่านี้จะเติมให้อัตโนมัติในเครื่องมือสร้างคอนเทนต์และรายงานของแบรนด์นี้</p></div>
+          <div class="sb-grid">
+            <label class="tool-label">ชื่อแบรนด์<input name="name" required maxlength="160" class="field"></label>
+            <label class="tool-label">Facebook Page ID<input name="pageId" inputmode="numeric" class="field"></label>
+            <label class="tool-label">กลุ่มเป้าหมาย<input name="audience" placeholder="เช่น คนขอนแก่น วัยทำงาน" class="field"></label>
+            <label class="tool-label">น้ำเสียง<input name="tone" placeholder="เช่น เป็นกันเอง" class="field"></label>
           </div>
-          <p class="text-[11px] sm:text-xs text-[#CFE3E8] truncate">สรุปผลคอนเทนต์รายเดือน • วิเคราะห์รายปี • รายงานลูกค้า • ส่งออก PowerPoint / Canva</p>
+          <div class="brand-look">
+            <div class="tool-label">โลโก้<img id="brandLogo" alt="โลโก้ของแบรนด์" hidden><input type="file" name="logoFile" accept="image/png,image/jpeg" aria-label="เลือกไฟล์โลโก้"><button type="button" id="brandLogoClear" class="link-btn" hidden>เอาโลโก้ออก</button></div>
+            <label class="tool-label">สีพื้น<input type="color" name="color0"></label>
+            <label class="tool-label">สีเน้น<input type="color" name="color1"></label>
+            <label class="tool-label">สีตัวอักษร<input type="color" name="color2"></label>
+            <label class="tool-label">ฟอนต์บนภาพ<select name="fontFace" class="field"><option>Prompt</option><option>Kanit</option><option>IBM Plex Sans Thai</option><option>Noto Sans Thai</option><option>Anuphan</option></select></label>
+          </div>
+          <div class="flex flex-wrap items-center gap-3"><button class="btn-main">บันทึกแบรนด์</button><button type="button" id="brandDelete" class="link-btn danger">ลบแบรนด์นี้</button><p id="brandSay" role="status"></p></div>
+        </form>
+        <form id="brandAdd" class="card p-5 space-y-3">
+          <div><h2 class="panel-title">เพิ่มแบรนด์ใหม่</h2><p class="panel-note">รายงาน ปฏิทิน และ Snapshot ของแต่ละแบรนด์จะแยกจากกัน</p></div>
+          <div class="flex flex-wrap gap-3"><input name="newName" required maxlength="160" aria-label="ชื่อแบรนด์ใหม่" placeholder="ชื่อแบรนด์ใหม่" class="field" style="max-width:320px"><button class="btn-line">เพิ่มและเปิดแบรนด์นี้</button></div>
+        </form>
+      </section>
+
+      <section id="tab-connect" class="tab-panel hidden space-y-4">
+        <div id="apiStatusBanner" class="status-line" data-variant="success" role="status">
+          <span id="apiStatusText">กำลังใช้ข้อมูลตัวอย่าง 2 ปี ลองดูทุกหน้าได้ก่อนเชื่อมข้อมูลจริง</span>
         </div>
-      </div>
-      <div class="flex items-center gap-2 shrink-0">
-        <span id="modeBadge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[#0F7C8C]/35 text-[#E0F7FA] border border-[#2DD4BF]/30">
-          <span class="w-1.5 h-1.5 rounded-full bg-[#5EEAD4]"></span>Demo Mode
-        </span>
-        <button id="toggleSidebarBtn" type="button" class="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium">
-          <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>ตั้งค่า
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <div class="max-w-[1380px] w-full mx-auto flex-1 flex flex-col lg:flex-row gap-4 px-4 py-4">
-
-    <!-- Sidebar Settings -->
-    <aside id="sidebarPanel" class="hidden lg:block w-full lg:w-[290px] shrink-0 space-y-3">
-      <div class="card p-4 space-y-4">
-        <div class="flex items-center justify-between">
-          <h2 class="font-bold text-sm flex items-center gap-1.5 text-slate-900">
-            <i data-lucide="settings" class="w-4 h-4 text-[#0F7C8C]"></i>ตั้งค่ารายงาน
-          </h2>
-          <label class="inline-flex items-center cursor-pointer gap-2">
-            <span class="text-xs text-slate-600 font-medium">Demo</span>
-            <input id="demoToggle" type="checkbox" class="sr-only peer" checked />
-            <div class="w-9 h-5 bg-slate-300 rounded-full peer peer-checked:bg-[#0F7C8C] relative transition-colors">
-              <div class="w-4 h-4 bg-white rounded-full absolute top-0.5 left-0.5 transition-transform peer-checked:translate-x-4 shadow"></div>
+        <div class="grid grid-cols-1 xl:grid-cols-5 gap-4 items-start">
+          <div class="card p-5 space-y-4 xl:col-span-3">
+            <div>
+              <h2 class="panel-title">ดึงจากเพจ Facebook</h2>
+              <p class="panel-note">ใช้ Page ID และ Page Access Token ของเพจที่คุณดูแล</p>
             </div>
-          </label>
-        </div>
-
-        <hr class="border-slate-200" />
-
-        <!-- 1) Facebook API -->
-        <div class="space-y-2.5">
-          <p class="text-xs font-bold text-slate-800">1) ดึงข้อมูล Facebook API (v25.0)</p>
           <div>
-            <label for="pageIdInput" class="block text-[11px] font-medium text-slate-600 mb-1">Facebook Page ID</label>
-            <input id="pageIdInput" type="text" placeholder="เช่น 504560759404439" class="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#0F7C8C]/30 focus:border-[#0F7C8C]" />
+            <label for="pageIdInput" class="block text-xs font-medium text-slate-600 mb-1">Facebook Page ID</label>
+            <input id="pageIdInput" type="text" placeholder="เช่น 504560759404439" class="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand" />
           </div>
           <div>
-            <label for="tokenInput" class="block text-[11px] font-medium text-slate-600 mb-1">Page Access Token</label>
+            <label for="tokenInput" class="block text-xs font-medium text-slate-600 mb-1">Page Access Token</label>
             <div class="relative">
-              <input id="tokenInput" type="password" placeholder="วาง Page Access Token" class="w-full pl-3 pr-8 py-1.5 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#0F7C8C]/30 focus:border-[#0F7C8C]" />
+              <input id="tokenInput" type="password" placeholder="วาง Page Access Token" class="w-full pl-3 pr-8 py-1.5 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand" />
               <button id="toggleTokenVisBtn" type="button" class="absolute right-2 top-1.5 text-slate-400 hover:text-slate-700" title="แสดง/ซ่อน Token">
                 <i data-lucide="eye" class="w-4 h-4"></i>
               </button>
             </div>
-            <p class="text-[10px] text-slate-500 mt-1">ไม่บันทึก Token ลงไฟล์ Backup หรือโค้ด</p>
+            <p class="text-xs text-slate-500 mt-1">ไม่บันทึก Token ลงไฟล์ Backup หรือโค้ด</p>
           </div>
-          <label class="flex items-start gap-2 cursor-pointer text-[11px] text-slate-700">
-            <input id="autoAllToggle" type="checkbox" class="mt-0.5 accent-[#0F7C8C]" checked />
+          <label class="flex items-start gap-2 cursor-pointer text-xs text-slate-700">
+            <input id="autoAllToggle" type="checkbox" class="mt-0.5 accent-brand" checked />
             <span>ดึงโพสต์ทั้งหมดอัตโนมัติ (สูงสุด 300 โพสต์ + แบ่งชุดดึงยอดวิว)</span>
           </label>
           <button id="fetchBtn" type="button" class="btn-primary w-full py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-60">
             <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>ดึงโพสต์จาก Facebook API
           </button>
           <div id="fetchProgressWrap" class="hidden space-y-1">
-            <div class="flex justify-between text-[10px] text-slate-600">
+            <div class="flex justify-between text-xs text-slate-600">
               <span id="fetchProgressLabel">กำลังดึงยอดวิว...</span>
               <span id="fetchProgressPct">0%</span>
             </div>
             <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-              <div id="fetchProgressBar" class="h-full bg-[#0F7C8C] transition-all duration-150" style="width: 0%"></div>
+              <div id="fetchProgressBar" class="h-full bg-brand transition-all duration-150" style="width: 0%"></div>
             </div>
           </div>
+          </div>
+          <div class="space-y-4 xl:col-span-2">
+            <div class="card p-5 space-y-3">
+              <h2 class="panel-title">นำเข้าจากไฟล์</h2>
+              <p class="panel-note">ใช้ไฟล์ Backup .json หรือ .csv ที่ส่งออกจากระบบนี้</p>
           <button id="importJsonTriggerBtn" type="button" class="w-full py-1.5 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center justify-center gap-1.5 transition">
             <i data-lucide="upload" class="w-3.5 h-3.5"></i>นำเข้า Backup JSON / CSV
           </button>
           <input id="importFileInput" type="file" accept=".json,.csv" class="hidden" />
-        </div>
-
-        <hr class="border-slate-200" />
-
-        <!-- 2) Cross-Platform Donut (now includes YouTube matching v2!) -->
-        <div class="space-y-2.5">
-          <div class="flex items-center justify-between">
-            <p class="text-xs font-bold text-slate-800">2) เทียบแพลตฟอร์ม (Donut)</p>
-            <input id="enablePlatformToggle" type="checkbox" class="accent-[#0F7C8C] w-3.5 h-3.5 cursor-pointer" checked />
-          </div>
-          <div id="platformInputsGroup" class="grid grid-cols-1 gap-2">
-            <div class="flex items-center justify-between gap-2">
-              <label for="tiktokViewsInput" class="text-[11px] text-slate-600 flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-[#0F172A]"></span>TikTok Views
-              </label>
-              <input id="tiktokViewsInput" type="number" min="0" value="95000" class="w-28 px-2 py-1 text-xs text-right rounded-md border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0F7C8C]/30 tabular" />
             </div>
-            <div class="flex items-center justify-between gap-2">
-              <label for="igViewsInput" class="text-[11px] text-slate-600 flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-[#E11D48]"></span>Instagram Views
-              </label>
-              <input id="igViewsInput" type="number" min="0" value="38800" class="w-28 px-2 py-1 text-xs text-right rounded-md border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0F7C8C]/30 tabular" />
-            </div>
-            <div class="flex items-center justify-between gap-2">
-              <label for="ytViewsInput" class="text-[11px] text-slate-600 flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-[#DC2626]"></span>YouTube Views
-              </label>
-              <input id="ytViewsInput" type="number" min="0" value="22400" class="w-28 px-2 py-1 text-xs text-right rounded-md border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0F7C8C]/30 tabular" />
-            </div>
+            <label class="card p-5 flex items-center justify-between gap-4 cursor-pointer">
+              <span><span class="panel-title block">ข้อมูลตัวอย่าง</span><span class="panel-note block">เปิดไว้เพื่อทดลองใช้งาน จะปิดเองเมื่อนำข้อมูลจริงเข้า</span></span>
+              <input id="demoToggle" type="checkbox" class="switch" checked />
+            </label>
           </div>
         </div>
+      </section>
 
-        <hr class="border-slate-200" />
-
-        <!-- 3) Client Report Branding -->
-        <div class="space-y-2">
-          <p class="text-xs font-bold text-slate-800">3) ข้อมูลหัวรายงานลูกค้า</p>
-          <input id="clientNameInput" type="text" value="ชื่อแบรนด์ / เพจลูกค้า" placeholder="ชื่อแบรนด์ / ลูกค้า" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0F7C8C]/30" />
-        </div>
-      </div>
-
-    </aside>
-
-    <!-- Main Workspace -->
-    <main class="flex-1 min-w-0 space-y-3.5">
-
-      <!-- Month Comparison Bar -->
-      <div id="monthBar" class="card p-3.5">
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-          <div>
-            <label for="monthSelect" class="block text-[11px] font-semibold text-slate-600 mb-1">เดือนที่ต้องการดู</label>
-            <select id="monthSelect" class="w-full px-3 py-1.5 text-xs sm:text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-[#0F7C8C]/30"></select>
-          </div>
-          <div>
-            <label for="compareMonthSelect" class="block text-[11px] font-semibold text-slate-600 mb-1">เทียบกับ</label>
-            <select id="compareMonthSelect" class="w-full px-3 py-1.5 text-xs sm:text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-[#0F7C8C]/30"></select>
-          </div>
-          <div class="text-xs text-slate-700 flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
-            <i data-lucide="info" class="w-4 h-4 text-[#0F7C8C] shrink-0"></i>
-            <span id="datasetSummaryText" class="truncate">กำลังโหลดข้อมูลตัวอย่าง...</span>
-          </div>
-        </div>
-        <div id="apiStatusBanner" class="mt-2.5 px-3 py-1.5 rounded-lg text-[11px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-2">
-          <i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0"></i>
-          <span id="apiStatusText">สถานะ: เปิดข้อมูลจำลอง (Demo Mode v2) — มีข้อมูล 2 ปีพร้อมวิเคราะห์รายเดือนและรายปี</span>
-        </div>
-      </div>
-
-      <!-- Clean 8-Tab Navigation matching v2 Python App -->
-      <div id="tabNavCard" class="card px-2 pt-1">
-        <nav class="flex gap-1 scroll-x justify-between" role="tablist">
-          <button data-tab="select" class="tab-btn active px-2 py-2.5 text-[11px] sm:text-xs flex items-center gap-1" type="button">
-            <i data-lucide="check-square" class="w-3.5 h-3.5 shrink-0"></i>เลือกโพสต์
-          </button>
-          <button data-tab="dashboard" class="tab-btn px-2 py-2.5 text-[11px] sm:text-xs flex items-center gap-1" type="button">
-            <i data-lucide="layout-dashboard" class="w-3.5 h-3.5 shrink-0"></i>Dashboard
-          </button>
-          <button data-tab="ranking" class="tab-btn px-2 py-2.5 text-[11px] sm:text-xs flex items-center gap-1" type="button">
-            <i data-lucide="bar-chart-2" class="w-3.5 h-3.5 shrink-0"></i>อันดับ &amp; MoM
-          </button>
-          <button data-tab="platform" class="tab-btn px-2 py-2.5 text-[11px] sm:text-xs flex items-center gap-1" type="button">
-            <i data-lucide="pie-chart" class="w-3.5 h-3.5 shrink-0"></i>แพลตฟอร์ม
-          </button>
-          <button data-tab="yearly" class="tab-btn px-2 py-2.5 text-[11px] sm:text-xs flex items-center gap-1" type="button">
-            <i data-lucide="calendar-range" class="w-3.5 h-3.5 shrink-0"></i>ภาพรวมรายปี
-          </button>
-          <button data-tab="client" class="tab-btn px-2 py-2.5 text-[11px] sm:text-xs flex items-center gap-1" type="button">
-            <i data-lucide="file-text" class="w-3.5 h-3.5 shrink-0"></i>รายงานลูกค้า
-          </button>
-          <button data-tab="export" class="tab-btn px-2 py-2.5 text-[11px] sm:text-xs flex items-center gap-1" type="button">
-            <i data-lucide="palette" class="w-3.5 h-3.5 shrink-0"></i>Canva &amp; PPTX
-          </button>
-          <button data-tab="backup" class="tab-btn px-2 py-2.5 text-[11px] sm:text-xs flex items-center gap-1" type="button">
-            <i data-lucide="database" class="w-3.5 h-3.5 shrink-0"></i>Backup
-          </button>
-        </nav>
-      </div>
-
-      <!-- TAB 1: Post Selector -->
-      <section id="tab-select" class="tab-panel space-y-3">
+      <section id="tab-select" class="tab-panel hidden space-y-3">
         <div class="card p-4 space-y-3">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h3 class="font-bold text-sm sm:text-base text-slate-900">เลือกโพสต์ที่ต้องการนำไปสรุปผลในรายงาน</h3>
-              <p class="text-[11px] text-slate-500">ติ๊กเลือกหรือเอาออกได้ทันที ตัวเลข Dashboard, กราฟแท่ง, อันดับ และไฟล์ส่งออกจะอัปเดตตามอัตโนมัติ</p>
+              <p class="text-xs text-slate-500">ติ๊กเลือกหรือเอาออกได้ทันที ตัวเลข Dashboard, กราฟแท่ง, อันดับ และไฟล์ส่งออกจะอัปเดตตามอัตโนมัติ</p>
             </div>
             <div class="text-right shrink-0">
-              <div class="text-[10px] text-slate-500">เลือกอยู่ตอนนี้</div>
-              <div id="selectedCountLabel" class="text-lg font-bold text-[#0F7C8C] tabular">0 / 0 โพสต์</div>
+              <div class="text-xs text-slate-500">เลือกอยู่ตอนนี้</div>
+              <div id="selectedCountLabel" class="text-lg font-bold text-brand tabular">0 / 0 โพสต์</div>
             </div>
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
             <button id="selectAllBtn" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">เลือกทั้งหมด</button>
-            <button id="selectTop5Btn" type="button" class="px-3 py-1.5 rounded-lg border border-[#0F7C8C]/40 bg-[#E8F4F5] hover:bg-[#D5ECEE] text-xs font-medium text-[#0B5F6C]">เลือกเฉพาะ Top 5 (วิว)</button>
+            <button id="selectTop5Btn" type="button" class="px-3 py-1.5 rounded-lg border border-brand/40 bg-brand-soft hover:bg-brand-line text-xs font-medium text-brand-dark">เลือกเฉพาะ Top 5 (วิว)</button>
             <button id="clearSelectionBtn" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">ล้างการเลือก</button>
             <div class="flex-1 min-w-[180px] sm:ml-auto sm:max-w-xs relative">
               <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2"></i>
-              <input id="searchPostsInput" type="text" placeholder="ค้นหาหัวข้อ / ประเภท / แฮชแท็ก..." class="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-[#0F7C8C]/30" />
+              <input id="searchPostsInput" type="text" placeholder="ค้นหาหัวข้อ / ประเภท / แฮชแท็ก..." class="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand/30" />
             </div>
           </div>
 
@@ -313,28 +209,27 @@
         </div>
       </section>
 
-      <!-- TAB 2: Dashboard 1 Page -->
       <section id="tab-dashboard" class="tab-panel hidden space-y-3.5">
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <div class="kpi-card p-4">
             <div class="text-xs text-slate-500 font-semibold">ยอดวิวรวม (Views)</div>
             <div id="kpiViews" class="text-2xl font-bold text-slate-900 mt-1">0</div>
-            <span id="kpiViewsDelta" class="inline-block mt-2 px-2 py-0.5 rounded-full text-[11px] font-semibold badge-flat">—</span>
+            <span id="kpiViewsDelta" class="inline-block mt-2 px-2 py-0.5 rounded-full text-xs font-semibold badge-flat">—</span>
           </div>
           <div class="kpi-card p-4">
             <div class="text-xs text-slate-500 font-semibold">ยอดไลก์รวม (Likes)</div>
             <div id="kpiLikes" class="text-2xl font-bold text-slate-900 mt-1">0</div>
-            <span id="kpiLikesDelta" class="inline-block mt-2 px-2 py-0.5 rounded-full text-[11px] font-semibold badge-flat">—</span>
+            <span id="kpiLikesDelta" class="inline-block mt-2 px-2 py-0.5 rounded-full text-xs font-semibold badge-flat">—</span>
           </div>
           <div class="kpi-card p-4">
             <div class="text-xs text-slate-500 font-semibold">คอมเมนต์รวม (Comments)</div>
             <div id="kpiComments" class="text-2xl font-bold text-slate-900 mt-1">0</div>
-            <span id="kpiCommentsDelta" class="inline-block mt-2 px-2 py-0.5 rounded-full text-[11px] font-semibold badge-flat">—</span>
+            <span id="kpiCommentsDelta" class="inline-block mt-2 px-2 py-0.5 rounded-full text-xs font-semibold badge-flat">—</span>
           </div>
           <div class="kpi-card p-4">
             <div class="text-xs text-slate-500 font-semibold">Engagement Rate เฉลี่ย</div>
             <div id="kpiEng" class="text-2xl font-bold text-slate-900 mt-1">0%</div>
-            <span id="kpiEngNote" class="inline-block mt-2 px-2 py-0.5 rounded-full text-[11px] font-semibold badge-neutral">จาก 0 โพสต์</span>
+            <span id="kpiEngNote" class="inline-block mt-2 px-2 py-0.5 rounded-full text-xs font-semibold badge-neutral">จาก 0 โพสต์</span>
           </div>
         </div>
 
@@ -349,15 +244,14 @@
           </div>
         </div>
 
-        <div class="card p-4 border-l-4 border-l-[#0F7C8C]">
+        <div class="card p-4">
           <h3 class="font-bold text-sm text-slate-900 mb-2 flex items-center gap-1.5">
-            <i data-lucide="sparkles" class="w-4 h-4 text-[#0F7C8C]"></i>สรุปผลไฮไลต์ประจำเดือน (พร้อมวางบนหน้า Dashboard 1 หน้า)
+            <i data-lucide="sparkles" class="w-4 h-4 text-brand"></i>สรุปผลไฮไลต์ประจำเดือน (พร้อมวางบนหน้า Dashboard 1 หน้า)
           </h3>
           <ol id="highlightsList" class="space-y-1.5 text-xs sm:text-sm text-slate-700 list-decimal list-inside"></ol>
         </div>
       </section>
 
-      <!-- TAB 3: Ranking & MoM -->
       <section id="tab-ranking" class="tab-panel hidden space-y-3.5">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
           <div class="card p-4 lg:col-span-5">
@@ -387,7 +281,7 @@
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <h3 class="font-bold text-sm text-slate-900">จัดอันดับ Top 5 จากโพสต์ที่เลือก</h3>
             <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
-              <button data-rank="views" class="rank-toggle px-3 py-1 rounded-md bg-white text-[#0F7C8C] font-semibold shadow-sm" type="button">ยอดวิว</button>
+              <button data-rank="views" class="rank-toggle px-3 py-1 rounded-md bg-white text-brand font-semibold shadow-sm" type="button">ยอดวิว</button>
               <button data-rank="likes" class="rank-toggle px-3 py-1 rounded-md text-slate-600 font-medium" type="button">ยอดไลก์</button>
               <button data-rank="comments" class="rank-toggle px-3 py-1 rounded-md text-slate-600 font-medium" type="button">คอมเมนต์</button>
             </div>
@@ -411,10 +305,35 @@
         </div>
       </section>
 
-      <!-- TAB 4: Cross-Platform Donut -->
       <section id="tab-platform" class="tab-panel hidden space-y-3.5">
+        <div class="card p-5 space-y-3">
+          <label class="flex items-center justify-between gap-4 cursor-pointer">
+            <span><span class="panel-title block">ยอดวิวจากช่องทางอื่น</span><span class="panel-note block">กรอกยอดของเดือนที่กำลังดู ส่วนยอด Facebook มาจากโพสต์ที่เลือก</span></span>
+            <input id="enablePlatformToggle" type="checkbox" class="switch" aria-label="เทียบแพลตฟอร์ม" checked />
+          </label>
+          <div id="platformInputsGroup" class="grid grid-cols-1 sm:grid-cols-3 gap-x-8 gap-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <label for="tiktokViewsInput" class="text-xs text-slate-600 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-[#0F172A]"></span>TikTok Views
+              </label>
+              <input id="tiktokViewsInput" type="number" min="0" value="95000" class="w-28 px-2 py-1 text-xs text-right rounded-md border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand/30 tabular" />
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <label for="igViewsInput" class="text-xs text-slate-600 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-[#C2478F]"></span>Instagram Views
+              </label>
+              <input id="igViewsInput" type="number" min="0" value="38800" class="w-28 px-2 py-1 text-xs text-right rounded-md border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand/30 tabular" />
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <label for="ytViewsInput" class="text-xs text-slate-600 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-[#DC2626]"></span>YouTube Views
+              </label>
+              <input id="ytViewsInput" type="number" min="0" value="22400" class="w-28 px-2 py-1 text-xs text-right rounded-md border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand/30 tabular" />
+            </div>
+          </div>
+        </div>
         <div id="platformDisabledNotice" class="hidden card p-6 text-center text-xs text-slate-500">
-          ปิดการเทียบข้ามแพลตฟอร์มอยู่ (หรือมีข้อมูลเพียง 1 แพลตฟอร์ม) — เปิดสวิตช์ในแถบด้านซ้ายเพื่อแสดงกราฟวงกลม Donut
+          ปิดการเทียบข้ามแพลตฟอร์มอยู่ (หรือมีข้อมูลเพียง 1 แพลตฟอร์ม) — เปิดสวิตช์ด้านบนและกรอกยอดอย่างน้อย 1 ช่องทางเพื่อดูสัดส่วน
         </div>
         <div id="platformContentGrid" class="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
           <div class="card p-4 lg:col-span-6">
@@ -431,17 +350,16 @@
         </div>
       </section>
 
-      <!-- TAB 5: Yearly Overview (BRAND NEW from v2!) -->
       <section id="tab-yearly" class="tab-panel hidden space-y-3.5">
         <div class="card p-4 space-y-3">
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
             <div>
-              <label for="yearSelect" class="block text-[11px] font-semibold text-slate-600 mb-1">ปี</label>
-              <select id="yearSelect" class="w-full px-3 py-1.5 text-xs sm:text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-[#0F7C8C]/30"></select>
+              <label for="yearSelect" class="block text-xs font-semibold text-slate-600 mb-1">ปี</label>
+              <select id="yearSelect" class="w-full px-3 py-1.5 text-xs sm:text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand/30"></select>
             </div>
             <div>
-              <label for="yearMetricSelect" class="block text-[11px] font-semibold text-slate-600 mb-1">ตัวชี้วัด</label>
-              <select id="yearMetricSelect" class="w-full px-3 py-1.5 text-xs sm:text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-[#0F7C8C]/30">
+              <label for="yearMetricSelect" class="block text-xs font-semibold text-slate-600 mb-1">ตัวชี้วัด</label>
+              <select id="yearMetricSelect" class="w-full px-3 py-1.5 text-xs sm:text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand/30">
                 <option value="views">ยอดวิว</option>
                 <option value="likes">ไลก์</option>
                 <option value="comments">คอมเมนต์</option>
@@ -451,10 +369,10 @@
             </div>
             <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
               <span class="text-xs font-medium text-slate-700">เฉลี่ยต่อโพสต์</span>
-              <input id="yearAvgToggle" type="checkbox" class="accent-[#0F7C8C] w-4 h-4 cursor-pointer" />
+              <input id="yearAvgToggle" type="checkbox" class="accent-brand w-4 h-4 cursor-pointer" />
             </div>
           </div>
-          <p class="text-[11px] text-slate-500">รวมทุกโพสต์ที่ดึงมา (ไม่ขึ้นกับการติ๊กเลือก) • เขียว = ขึ้นจากเดือนก่อนหน้าที่มีข้อมูล • แดง = ลง</p>
+          <p class="text-xs text-slate-500">รวมทุกโพสต์ที่ดึงมา (ไม่ขึ้นกับการติ๊กเลือก) • เขียว = ขึ้นจากเดือนก่อนหน้าที่มีข้อมูล • แดง = ลง</p>
         </div>
 
         <div class="card p-4">
@@ -500,33 +418,70 @@
         </div>
       </section>
 
-      <!-- TAB 6: Client Report (100% parity with report_deck.py) -->
+      <section id="tab-calendar" class="tab-panel hidden">
+        <div class="cal-bar">
+          <div class="rail-year"><button type="button" id="calPrev" aria-label="เดือนก่อนหน้า"><i data-lucide="chevron-left"></i></button><b id="calMonth" aria-live="polite"></b><button type="button" id="calNext" aria-label="เดือนถัดไป"><i data-lucide="chevron-right"></i></button></div>
+          <button type="button" id="calToday" class="link-btn">เดือนนี้</button>
+          <a href="#auto" class="btn-line">นำเข้าจากไฟล์แผน</a>
+          <button type="button" id="calAdd" class="btn-main">เพิ่มงาน</button>
+        </div>
+        <div id="calFilters" class="cal-filters" role="group" aria-label="กรองตามสถานะ"></div>
+        <p id="calEmpty" class="cal-empty">เดือนนี้ยังไม่มีงาน กด “เพิ่มงาน” หรือนำเข้าจากไฟล์แผน</p>
+        <div id="calLoose" class="cal-loose" hidden><h2 class="panel-title">ยังไม่กำหนดวัน</h2><div id="calLooseList"></div></div>
+        <div id="calGrid" class="cal-grid"></div>
+        <dialog id="calDialog" class="cal-dialog" aria-labelledby="calDialogTitle">
+          <form id="calForm" class="space-y-4">
+            <div class="flex items-center justify-between gap-3"><h2 id="calDialogTitle" class="panel-title"></h2><button type="button" id="calClose" class="link-btn">ปิด</button></div>
+            <label class="tool-label">หัวข้อ<input name="title" required class="field"></label>
+            <div class="sb-grid">
+              <label class="tool-label">วันที่โพสต์<input name="date" type="date" class="field"></label>
+              <label class="tool-label">สถานะ<select name="status" class="field"></select></label>
+              <label class="tool-label">ช่องทาง<select name="platform" class="field"></select></label>
+              <label class="tool-label">รูปแบบ<select name="format" class="field"></select></label>
+            </div>
+            <label class="tool-label">เป้าหมาย<input name="objective" class="field"></label>
+            <label class="tool-label">รายละเอียด<textarea name="need" rows="3" class="field"></textarea></label>
+            <label class="tool-label">ลิงก์งาน<input name="link" type="text" inputmode="url" placeholder="https://www.canva.com/design/..." class="field"></label>
+            <label class="tool-label">หมายเหตุ<textarea name="notes" rows="2" class="field"></textarea></label>
+            <div id="calTools" class="flex flex-wrap gap-2"><button type="button" data-tool="mockup" class="btn-line">ทำ Mockup</button><button type="button" data-tool="storyboard" class="btn-line">เขียนบท</button></div>
+            <p id="calSay" role="alert"></p>
+            <div class="flex items-center gap-4"><button class="btn-main">บันทึกงาน</button><button type="button" id="calDelete" class="link-btn danger">ลบงาน</button></div>
+          </form>
+        </dialog>
+      </section>
+
+      <!-- เครื่องมือสร้างคอนเทนต์: เนื้อหามาจาก autopilot.js, refs.js, studio.js และ mockup.js -->
+      <section id="tab-auto" class="tab-panel tool hidden"></section>
+      <section id="tab-refs" class="tab-panel tool hidden"></section>
+      <section id="tab-storyboard" class="tab-panel tool hidden"></section>
+      <section id="tab-mockup" class="tab-panel tool hidden"></section>
+
       <section id="tab-client" class="tab-panel hidden space-y-3.5">
         <div class="card p-5 space-y-5 bg-white">
           <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-slate-200 pb-4">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
               <div>
                 <label for="clientMonthSelect" class="block text-xs font-semibold text-slate-700 mb-1">เดือนของรายงาน</label>
-                <select id="clientMonthSelect" class="w-full px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-[#0F7C8C]/30"></select>
+                <select id="clientMonthSelect" class="w-full px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand/30"></select>
               </div>
               <div>
                 <label for="clientBrandInput" class="block text-xs font-semibold text-slate-700 mb-1">ชื่อแบรนด์</label>
-                <input id="clientBrandInput" type="text" value="bling" placeholder="เช่น ลายละมุน" class="w-full px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-[#0F7C8C]/30" />
+                <input id="clientBrandInput" type="text" value="bling" placeholder="เช่น ลายละมุน" class="w-full px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-brand/30" />
               </div>
             </div>
             <div class="no-print flex flex-wrap items-center gap-2 shrink-0">
-              <label class="flex items-center gap-1.5 px-2.5 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-semibold text-slate-700 cursor-pointer select-none">
-                <input id="includeYearlyPptx" type="checkbox" checked class="accent-[#DA1216] w-3.5 h-3.5 cursor-pointer" />
+              <label class="flex items-center gap-1.5 px-2.5 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+                <input id="includeYearlyPptx" type="checkbox" checked class="accent-brand w-3.5 h-3.5 cursor-pointer" />
                 รวมสไลด์รายปี
               </label>
               <button id="exportClientCsvBtn" type="button" class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5">
                 <i data-lucide="download" class="w-3.5 h-3.5"></i>CSV
               </button>
-              <select id="clientExportFormat" aria-label="รูปแบบไฟล์ส่งออก" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#DA1216]/30 cursor-pointer">
+              <select id="clientExportFormat" aria-label="รูปแบบไฟล์ส่งออก" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand/30 cursor-pointer">
                 <option value="pptx">PowerPoint (.pptx)</option>
                 <option value="pdf">PDF (.pdf)</option>
               </select>
-              <button id="buildClientPptxBtn" type="button" class="px-3.5 py-2 rounded-lg bg-[#DA1216] hover:bg-[#B80F13] text-white text-xs font-semibold flex items-center gap-1.5 transition">
+              <button id="buildClientPptxBtn" type="button" class="px-3.5 py-2 rounded-lg bg-brand hover:bg-brand-dark text-white text-xs font-semibold flex items-center gap-1.5 transition">
                 <i data-lucide="file-down" class="w-3.5 h-3.5"></i><span id="buildClientBtnLabel">สร้างไฟล์ PowerPoint</span>
               </button>
             </div>
@@ -536,13 +491,13 @@
           <div class="space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h3 class="font-bold text-sm text-slate-900">1) ตัวเลขระดับเพจ <span class="text-xs font-normal text-slate-500">(ดึงอัตโนมัติจาก Meta ได้บางตัวเลข ส่วนที่ API ไม่เปิดให้จะกรอกเองได้)</span></h3>
-              <button id="fetchPageMetricsBtn" type="button" class="no-print px-3 py-1.5 rounded-lg bg-[#0F7C8C] hover:bg-[#0B6875] text-white text-xs font-semibold flex items-center gap-1.5 transition">
+              <button id="fetchPageMetricsBtn" type="button" class="no-print px-3 py-1.5 rounded-lg bg-brand hover:bg-brand-dark text-white text-xs font-semibold flex items-center gap-1.5 transition">
                 <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i><span>ดึงตัวเลขระดับเพจอัตโนมัติ (5 เดือน)</span>
               </button>
             </div>
-            <p id="pageMetricsFetchStatus" class="text-[11px] text-slate-500" aria-live="polite">ดึง Organic / Ads / ผู้ติดตามใหม่ จาก Facebook Page Insights ได้เมื่อ Token มีสิทธิ์ read_insights</p>
+            <p id="pageMetricsFetchStatus" class="text-xs text-slate-500" aria-live="polite">ดึง Organic / Ads / ผู้ติดตามใหม่ จาก Facebook Page Insights ได้เมื่อ Token มีสิทธิ์ read_insights</p>
             <div class="scroll-x border border-slate-200 rounded-xl">
-              <table class="w-full text-[11px] text-left">
+              <table class="w-full text-xs text-left">
                 <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
                   <tr>
                     <th class="px-3 py-2 whitespace-nowrap">เดือน</th>
@@ -564,12 +519,12 @@
           <div class="space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h3 class="font-bold text-sm text-slate-900">2) ตัวเลขรายโพสต์</h3>
-              <button id="fetchRichMetricsBtn" type="button" class="no-print px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-[#E8F4F5] hover:border-[#0F7C8C] text-xs font-semibold text-slate-800 flex items-center gap-1.5 transition">
-                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-[#0F7C8C]"></i>ดึง Reach / Impression / Click
+              <button id="fetchRichMetricsBtn" type="button" class="no-print px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-brand-soft hover:border-brand text-xs font-semibold text-slate-800 flex items-center gap-1.5 transition">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-brand"></i>ดึง Reach / Impression / Click
               </button>
             </div>
             <div class="scroll-x border border-slate-200 rounded-xl">
-              <table class="w-full text-[11px] text-left">
+              <table class="w-full text-xs text-left">
                 <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
                   <tr>
                     <th class="px-2 py-2 text-center whitespace-nowrap">รูป</th>
@@ -593,53 +548,61 @@
 
           <!-- Section 3: All 6 Analysis textareas matching report_deck.py labels -->
           <div class="space-y-2.5">
-            <h3 class="font-bold text-sm text-slate-900">3) บทวิเคราะห์ <span class="text-xs font-normal text-slate-500">(ข้อละหนึ่งบรรทัด)</span></h3>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-bold text-sm text-slate-900">3) บทวิเคราะห์ <span class="text-xs font-normal text-slate-500">(ข้อละหนึ่งบรรทัด)</span></h3>
+              <button id="draftInsights" type="button" class="no-print btn-line">ให้ AI ร่างหัวข้อที่ยังว่าง</button>
+            </div>
+            <p class="no-print text-xs text-slate-500">AI จะอ่านหัวข้อโพสต์และตัวเลขของเดือนนี้เทียบกับเดือนก่อน ข้อความที่คุณเขียนไว้แล้วจะไม่ถูกแทนที่</p>
+            <p id="draftSay" role="status" class="no-print text-sm font-semibold text-brand-dark"></p>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <label for="tx_winning" class="block text-xs font-medium text-slate-700 mb-1">คอนเทนต์เด่นมีอะไรร่วมกัน</label>
-                <textarea id="tx_winning" data-tx-key="winning" rows="2" class="tx-area w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F7C8C]/30"></textarea>
+                <textarea id="tx_winning" data-tx-key="winning" rows="4" class="tx-area w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/30"></textarea>
               </div>
               <div>
                 <label for="tx_good" class="block text-xs font-medium text-slate-700 mb-1">สิ่งที่ได้ผล</label>
-                <textarea id="tx_good" data-tx-key="good" rows="2" class="tx-area w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F7C8C]/30"></textarea>
+                <textarea id="tx_good" data-tx-key="good" rows="4" class="tx-area w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/30"></textarea>
               </div>
               <div>
                 <label for="tx_bad" class="block text-xs font-medium text-slate-700 mb-1">สิ่งที่ต้องแก้</label>
-                <textarea id="tx_bad" data-tx-key="bad" rows="2" class="tx-area w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F7C8C]/30"></textarea>
+                <textarea id="tx_bad" data-tx-key="bad" rows="4" class="tx-area w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/30"></textarea>
               </div>
               <div>
                 <label for="tx_problems" class="block text-xs font-medium text-slate-700 mb-1">ปัญหาที่พบ</label>
-                <textarea id="tx_problems" data-tx-key="problems" rows="2" class="tx-area w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F7C8C]/30"></textarea>
+                <textarea id="tx_problems" data-tx-key="problems" rows="4" class="tx-area w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/30"></textarea>
               </div>
               <div>
                 <label for="tx_solutions" class="block text-xs font-medium text-slate-700 mb-1">แนวทางแก้ไข</label>
-                <textarea id="tx_solutions" data-tx-key="solutions" rows="2" class="tx-area w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F7C8C]/30"></textarea>
+                <textarea id="tx_solutions" data-tx-key="solutions" rows="4" class="tx-area w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/30"></textarea>
               </div>
               <div>
                 <label for="tx_next" class="block text-xs font-medium text-slate-700 mb-1">Next step</label>
-                <textarea id="tx_next" data-tx-key="next" rows="2" class="tx-area w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0F7C8C]/30"></textarea>
+                <textarea id="tx_next" data-tx-key="next" rows="4" class="tx-area w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/30"></textarea>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- TAB 7: Canva & Export -->
       <section id="tab-export" class="tab-panel hidden space-y-3.5">
+        <div class="card p-5">
+          <label for="clientNameInput" class="panel-title block mb-2">ชื่อแบรนด์บนสไลด์</label>
+          <input id="clientNameInput" type="text" value="ชื่อแบรนด์ / เพจลูกค้า" class="field max-w-md" />
+        </div>
         <div class="card p-4 space-y-3">
           <h3 class="font-bold text-sm text-slate-900">โครงสไลด์ที่จะสร้างใน Canva (โปรเจกต์ใหม่ทุกเดือน)</h3>
           <div id="canvaSlideBlueprints" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          <div class="card p-5 space-y-3 border-t-4 border-t-[#0F7C8C]">
+          <div class="card p-5 space-y-3">
             <div class="flex items-center gap-2.5">
-              <div class="w-9 h-9 rounded-lg bg-[#E8F4F5] flex items-center justify-center text-[#0F7C8C]">
+              <div class="w-9 h-9 rounded-lg bg-brand-soft flex items-center justify-center text-brand">
                 <i data-lucide="file-sliders" class="w-5 h-5"></i>
               </div>
               <div>
                 <h3 class="font-bold text-sm text-slate-900">PowerPoint (.pptx)</h3>
-                <p class="text-[11px] text-emerald-700 font-medium">มี Pattern ตั้งไว้แล้ว • ดาวน์โหลดได้ทันที</p>
+                <p class="text-xs text-emerald-700 font-medium">มี Pattern ตั้งไว้แล้ว • ดาวน์โหลดได้ทันที</p>
               </div>
             </div>
             <p class="text-xs text-slate-600 leading-relaxed">
@@ -650,21 +613,21 @@
             </button>
           </div>
 
-          <div class="card p-5 space-y-3 border-t-4 border-t-[#123B4A]">
+          <div class="card p-5 space-y-3">
             <div class="flex items-center gap-2.5">
-              <div class="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-[#123B4A]">
+              <div class="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center text-ink">
                 <i data-lucide="palette" class="w-5 h-5"></i>
               </div>
               <div>
                 <h3 class="font-bold text-sm text-slate-900">Canva Autofill Payload</h3>
-                <p class="text-[11px] text-amber-700 font-medium">ต้องสร้าง Template (แม่แบบ) เองก่อน</p>
+                <p class="text-xs text-amber-700 font-medium">ต้องสร้าง Template (แม่แบบ) เองก่อน</p>
               </div>
             </div>
             <p class="text-xs text-slate-600 leading-relaxed">
               ส่งออกโครงข้อมูล JSON ตรงตามชื่อช่องของโปรแกรม Python v2 (<code class="bg-slate-100 px-1 rounded">report_title</code>, <code class="bg-slate-100 px-1 rounded">kpi_views</code>, <code class="bg-slate-100 px-1 rounded">highlight_1</code> ฯลฯ)
             </p>
             <div class="grid grid-cols-2 gap-2">
-              <button id="exportCanvaJsonBtn" type="button" class="py-2 px-3 rounded-lg bg-[#123B4A] hover:bg-[#0E2F3B] text-white text-xs font-semibold flex items-center justify-center gap-1.5">
+              <button id="exportCanvaJsonBtn" type="button" class="py-2 px-3 rounded-lg bg-ink hover:bg-brand-dark text-white text-xs font-semibold flex items-center justify-center gap-1.5">
                 <i data-lucide="braces" class="w-3.5 h-3.5"></i>Canva JSON
               </button>
               <button id="exportCsvBtn" type="button" class="py-2 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5">
@@ -677,21 +640,20 @@
         <div class="card p-4 space-y-2">
           <div class="flex items-center justify-between">
             <h4 class="font-bold text-xs text-slate-700">ตัวอย่าง Canva Autofill Payload JSON</h4>
-            <button id="copyJsonBtn" type="button" class="text-xs text-[#0F7C8C] hover:text-[#0B5F6C] font-semibold flex items-center gap-1">
+            <button id="copyJsonBtn" type="button" class="text-xs text-brand hover:text-brand-dark font-semibold flex items-center gap-1">
               <i data-lucide="copy" class="w-3.5 h-3.5"></i>คัดลอก
             </button>
           </div>
-          <pre id="jsonPreviewBox" class="p-3 rounded-lg bg-slate-900 text-slate-100 text-[11px] overflow-x-auto max-h-60 leading-relaxed"></pre>
+          <pre id="jsonPreviewBox" class="p-3 rounded-lg bg-slate-900 text-slate-100 text-xs overflow-x-auto max-h-60 leading-relaxed"></pre>
         </div>
       </section>
 
-      <!-- TAB 8: Backup & Restore -->
       <section id="tab-backup" class="tab-panel hidden space-y-3.5">
         <div class="card p-5 space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 class="font-bold text-sm sm:text-base text-slate-900">สำรองข้อมูลและกู้คืน (Backup v2.0)</h3>
-              <p class="text-[11px] text-slate-500">โครงไฟล์ JSON ตรงกับโปรแกรม Python v2 — นำไฟล์ backup_*.json จากคอมมานำเข้าที่นี่ได้ทันที (ไม่เก็บ Token)</p>
+              <p class="text-xs text-slate-500">โครงไฟล์ JSON ตรงกับโปรแกรม Python v2 — นำไฟล์ backup_*.json จากคอมมานำเข้าที่นี่ได้ทันที (ไม่เก็บ Token)</p>
             </div>
             <div class="flex flex-wrap gap-2">
               <button id="saveSnapshotBtn" type="button" class="btn-primary px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5">
@@ -705,8 +667,8 @@
           <div id="snapshotsList" class="space-y-2"></div>
         </div>
       </section>
-
-    </main>
+      </main>
+    </div>
   </div>
 
   <div id="toastContainer" class="fixed bottom-4 right-4 z-50 space-y-2 max-w-sm"></div>
@@ -714,18 +676,17 @@
   <script>
     // --- Palette matching v2 Python App ---
     const THEME = {
-      primary: "#0F7C8C",
-      primaryDark: "#0B5F6C",
-      header: "#123B4A",
-      prev: "#CBD5E1",
-      positive: "#16A34A",
-      negative: "#DC2626",
+      primary: "#2B50A8",
+      primaryDark: "#16244A",
+      prev: "#C3CBDA",
+      positive: "#12805C",
+      negative: "#C8323C",
       text: "#0F172A",
       muted: "#64748B",
       platforms: {
-        Facebook: "#0F7C8C",
-        TikTok: "#0F172A",
-        Instagram: "#E11D48",
+        Facebook: "#2B50A8",
+        TikTok: "#16244A",
+        Instagram: "#C2478F",
         YouTube: "#DC2626"
       }
     };
@@ -783,7 +744,7 @@
       selectedYear: 2026,
       yearMetric: "views",
       yearAvg: false,
-      activeTab: "select"
+      activeTab: "home"
     };
 
     const charts = {};
@@ -818,13 +779,7 @@
 
     function setBanner(text, variant = "success") {
       const el = document.getElementById("apiStatusBanner");
-      const map = {
-        success: "bg-emerald-50 text-emerald-800 border-emerald-200",
-        info: "bg-[#E8F4F5] text-[#123B4A] border-[#B6DFE4]",
-        warning: "bg-amber-50 text-amber-800 border-amber-200",
-        error: "bg-red-50 text-red-800 border-red-200"
-      };
-      el.className = `mt-2.5 px-3 py-1.5 rounded-lg text-[11px] font-medium border flex items-center gap-2 ${map[variant] || map.info}`;
+      el.dataset.variant = variant;
       document.getElementById("apiStatusText").textContent = text;
     }
 
@@ -984,15 +939,15 @@
         const eng = p.views > 0 ? (((p.likes + p.comments + p.shares) / p.views) * 100).toFixed(2) + "%" : "0.00%";
         return `
           <tr class="hover:bg-slate-50/80">
-            <td class="px-3 py-2 text-center"><input type="checkbox" data-pid="${esc(p.post_id)}" class="post-cb accent-[#0F7C8C] w-4 h-4 cursor-pointer" ${checked} /></td>
+            <td class="px-3 py-2 text-center"><input type="checkbox" data-pid="${esc(p.post_id)}" class="post-cb accent-brand w-4 h-4 cursor-pointer" ${checked} /></td>
             <td class="px-3 py-2 whitespace-nowrap text-slate-600">${esc(p.created_time)}</td>
             <td class="px-3 py-2 max-w-[270px] truncate text-slate-900 font-medium" title="${esc(p.title)}">${esc(p.title)}</td>
-            <td class="px-3 py-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[11px] font-medium">${esc(p.format)}</span></td>
+            <td class="px-3 py-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-xs font-medium">${esc(p.format)}</span></td>
             <td class="px-3 py-2 text-right font-semibold text-slate-900">${fmtNum(p.views)}</td>
             <td class="px-3 py-2 text-right text-slate-700">${fmtNum(p.likes)}</td>
             <td class="px-3 py-2 text-right text-slate-700">${fmtNum(p.comments)}</td>
             <td class="px-3 py-2 text-right text-slate-700">${fmtNum(p.shares)}</td>
-            <td class="px-3 py-2 text-right text-[#0F7C8C] font-semibold">${eng}</td>
+            <td class="px-3 py-2 text-right text-brand font-semibold">${eng}</td>
           </tr>`;
       }).join("");
 
@@ -1008,7 +963,7 @@
 
     // --- Render Monthly Dashboard, Ranking, Platform, Client, Canva ---
     function applyBadge(el, dObj) {
-      el.className = `inline-block mt-2 px-2 py-0.5 rounded-full text-[11px] font-semibold ${dObj.trend === "up" ? "badge-up" : dObj.trend === "down" ? "badge-down" : "badge-flat"}`;
+      el.className = `inline-block mt-2 px-2 py-0.5 rounded-full text-xs font-semibold ${dObj.trend === "up" ? "badge-up" : dObj.trend === "down" ? "badge-down" : "badge-flat"}`;
       el.textContent = dObj.trend === "flat" ? dObj.text : `${dObj.text} MoM`;
     }
 
@@ -1113,7 +1068,7 @@
             <td class="px-2.5 py-2 max-w-[160px] truncate font-medium text-slate-900" title="${esc(p.title)}">${esc(p.title)}</td>
             <td class="px-2 py-2 text-slate-600">${esc(p.format)}</td>
             <td class="px-2 py-2 text-right font-semibold">${fmtNum(p.views)}</td>
-            <td class="px-2 py-2 text-right text-[#0F7C8C]">${eng}</td>
+            <td class="px-2 py-2 text-right text-brand">${eng}</td>
           </tr>`;
       }).join("");
 
@@ -1158,12 +1113,14 @@
       ];
       document.getElementById("canvaSlideBlueprints").innerHTML = slides.map(([num, title, desc]) => `
         <div class="p-3 rounded-lg border border-slate-200 bg-slate-50">
-          <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-[#E8F4F5] text-[#0F7C8C] mb-1">${num}</span>
+          <span class="inline-block px-2 py-0.5 rounded text-xs font-bold bg-brand-soft text-brand mb-1">${num}</span>
           <div class="text-xs font-bold text-slate-900">${title}</div>
-          <div class="text-[11px] text-slate-600 mt-0.5">${desc}</div>
+          <div class="text-xs text-slate-600 mt-0.5">${desc}</div>
         </div>`).join("");
 
       document.getElementById("jsonPreviewBox").textContent = JSON.stringify(buildCanvaPayload(s), null, 2);
+      window.renderShell?.(s);
+      queueWorkspace();
     }
 
     // --- Yearly Overview Renderer (NEW from v2!) ---
@@ -1267,7 +1224,7 @@
           if (avg && k !== "posts") { x = x / (sumA.posts || 1); y = y / (sumB.posts || 1); }
           const pct = y > 0 ? (((x - y) / y) * 100).toFixed(1) : null;
           const cls = pct === null ? "badge-flat" : Number(pct) >= 0 ? "badge-up" : "badge-down";
-          return `<div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50"><div class="text-[10px] text-slate-500">${metricNames[k]}</div><div class="text-sm font-bold text-slate-900 tabular">${fmtNum(Math.round(x))}</div>${pct !== null ? `<span class="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-semibold ${cls}">${Number(pct) >= 0 ? "+" : ""}${pct}%</span>` : ""}</div>`;
+          return `<div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50"><div class="text-xs text-slate-500">${metricNames[k]}</div><div class="text-sm font-bold text-slate-900 tabular">${fmtNum(Math.round(x))}</div>${pct !== null ? `<span class="inline-block mt-1 px-1.5 py-0.5 rounded text-xs font-semibold ${cls}">${Number(pct) >= 0 ? "+" : ""}${pct}%</span>` : ""}</div>`;
         }).join("");
       }
 
@@ -1284,7 +1241,7 @@
           };
         }).sort((a, b) => b.views - a.views);
         if (!arr.length) return `<p class="text-xs text-slate-400 py-3">ไม่มีข้อมูล</p>`;
-        return `<table class="w-full text-[11px] text-left border border-slate-200 rounded-lg overflow-hidden"><thead class="bg-slate-50 text-slate-600"><tr><th class="px-2.5 py-1.5">กลุ่ม</th><th class="px-2 py-1.5 text-right">โพสต์</th><th class="px-2 py-1.5 text-right">วิวเฉลี่ย</th><th class="px-2 py-1.5 text-right">ไลก์เฉลี่ย</th><th class="px-2 py-1.5 text-right">แชร์เฉลี่ย</th></tr></thead><tbody class="divide-y divide-slate-100 tabular">${arr.map(r => `<tr><td class="px-2.5 py-1.5 font-medium text-slate-900">${esc(r.key)}</td><td class="px-2 py-1.5 text-right">${r.n}</td><td class="px-2 py-1.5 text-right font-semibold">${fmtNum(r.views.toFixed(1))}</td><td class="px-2 py-1.5 text-right">${fmtNum(r.likes.toFixed(1))}</td><td class="px-2 py-1.5 text-right">${fmtNum(r.shares.toFixed(1))}</td></tr>`).join("")}</tbody></table>`;
+        return `<table class="w-full text-xs text-left border border-slate-200 rounded-lg overflow-hidden"><thead class="bg-slate-50 text-slate-600"><tr><th class="px-2.5 py-1.5">กลุ่ม</th><th class="px-2 py-1.5 text-right">โพสต์</th><th class="px-2 py-1.5 text-right">วิวเฉลี่ย</th><th class="px-2 py-1.5 text-right">ไลก์เฉลี่ย</th><th class="px-2 py-1.5 text-right">แชร์เฉลี่ย</th></tr></thead><tbody class="divide-y divide-slate-100 tabular">${arr.map(r => `<tr><td class="px-2.5 py-1.5 font-medium text-slate-900">${esc(r.key)}</td><td class="px-2 py-1.5 text-right">${r.n}</td><td class="px-2 py-1.5 text-right font-semibold">${fmtNum(r.views.toFixed(1))}</td><td class="px-2 py-1.5 text-right">${fmtNum(r.likes.toFixed(1))}</td><td class="px-2 py-1.5 text-right">${fmtNum(r.shares.toFixed(1))}</td></tr>`).join("")}</tbody></table>`;
       }
 
       const byFmt = {}, byHour = {}, byDay = {}, byTag = {};
@@ -1358,7 +1315,7 @@
       const autoAll = document.getElementById("autoAllToggle").checked;
       if (!pageId || !token) {
         showToast("กรุณากรอก Facebook Page ID และ Page Access Token", "warning");
-        setBanner("กรุณากรอก Facebook Page ID และ Page Access Token หรือเปิด Demo Mode", "warning");
+        setBanner("กรุณากรอก Facebook Page ID และ Page Access Token หรือเปิดข้อมูลตัวอย่าง", "warning");
         return;
       }
 
@@ -1643,10 +1600,10 @@
 
     // --- Backup & Restore (v2 compatible schema!) ---
     function loadSnaps() {
-      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); } catch (_) { return []; }
+      try { return JSON.parse(localStorage.getItem(brandKey(STORAGE_KEY)) || "[]"); } catch (_) { return []; }
     }
     function saveSnaps(list) {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); } catch (_) { showToast("ใช้ปุ่มดาวน์โหลด Backup JSON เพื่อเก็บไฟล์ไว้บนเครื่อง", "warning"); }
+      try { localStorage.setItem(brandKey(STORAGE_KEY), JSON.stringify(list)); } catch (_) { showToast("ใช้ปุ่มดาวน์โหลด Backup JSON เพื่อเก็บไฟล์ไว้บนเครื่อง", "warning"); }
     }
     function buildBackupV2() {
       return {
@@ -1663,6 +1620,42 @@
         saved_post_sets: []
       };
     }
+    // งานของแต่ละแบรนด์บันทึกเองเมื่อใช้ข้อมูลจริง และเปิดกลับมาเมื่อเข้าเว็บครั้งถัดไป
+    const WORKSPACE_KEY = "mcis_workspace_v1";
+    const DEMO_IDS = new Set(DEMO_POSTS.map(p => p.post_id));
+    let workspaceTimer = null, workspaceWarned = false;
+    function saveWorkspace() {
+      clearTimeout(workspaceTimer); workspaceTimer = null;
+      if (Brands.deleting || state.demoMode || !state.posts.some(p => !DEMO_IDS.has(p.post_id))) return;
+      try { localStorage.setItem(brandKey(WORKSPACE_KEY), JSON.stringify(buildBackupV2())); workspaceWarned = false; }
+      catch (_) {
+        if (!workspaceWarned) showToast("พื้นที่เก็บในเบราว์เซอร์เต็ม รายงานนี้ยังไม่ถูกบันทึก ดาวน์โหลด Backup เก็บไว้ก่อน", "error");
+        workspaceWarned = true;
+      }
+    }
+    function queueWorkspace() { clearTimeout(workspaceTimer); workspaceTimer = setTimeout(saveWorkspace, 500); }
+    function openWorkspace() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(brandKey(WORKSPACE_KEY)) || "null");
+        if (!saved) return false;
+        applyBackupObject(saved);
+        setBanner(`เปิดข้อมูลล่าสุดของ ${Brands.active().name} แล้ว ${state.posts.length} โพสต์`, "success");
+        return true;
+      } catch (_) { return false; }
+    }
+    // บทวิเคราะห์ ตัวเลขที่กรอกเอง และปฏิทิน ไปกับไฟล์ Backup ด้วย
+    function mergeExtras(extra) {
+      if (!extra) return;
+      if (Array.isArray(extra.calendar)) Calendar.merge(extra.calendar);
+      if (extra.client && typeof extra.client === "object") {
+        const st = loadClientStore();
+        ["page", "posts", "texts"].forEach(group => {
+          st[group] = st[group] || {};
+          Object.entries(extra.client[group] || {}).forEach(([k, v]) => { st[group][k] = { ...st[group][k], ...v }; });
+        });
+        saveClientStore(st);
+      }
+    }
     function renderSnapshots() {
       const list = loadSnaps();
       const box = document.getElementById("snapshotsList");
@@ -1674,10 +1667,10 @@
         <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <div class="text-xs font-bold text-slate-900">${esc(s.label)}</div>
-            <div class="text-[11px] text-slate-500">${esc(s.savedAt)} • ${s.data.active_report.posts.length} โพสต์</div>
+            <div class="text-xs text-slate-500">${esc(s.savedAt)} • ${s.data.active_report.posts.length} โพสต์</div>
           </div>
           <div class="flex gap-2">
-            <button data-ridx="${idx}" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-[#E8F4F5] text-xs font-medium text-[#0F7C8C]">กู้คืน</button>
+            <button data-ridx="${idx}" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-brand-soft text-xs font-medium text-brand">กู้คืน</button>
             <button data-didx="${idx}" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-red-50 text-xs font-medium text-red-700">ลบ</button>
           </div>
         </div>`).join("");
@@ -1718,13 +1711,8 @@
 
     function updateModeBadge() {
       const b = document.getElementById("modeBadge");
-      if (state.demoMode) {
-        b.className = "hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-[#0F7C8C]/35 text-[#E0F7FA] border border-[#2DD4BF]/30";
-        b.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#5EEAD4]"></span>Demo Mode`;
-      } else {
-        b.className = "hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/25 text-emerald-100 border border-emerald-300/30";
-        b.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-300"></span>Live / Imported`;
-      }
+      b.classList.toggle("live", !state.demoMode);
+      b.textContent = state.demoMode ? "ข้อมูลตัวอย่าง" : "ข้อมูลจริง";
     }
 
     const CLIENT_STORAGE_KEY = "monthly_report_studio_client_deck_v1";
@@ -1740,10 +1728,10 @@
     const TX_KEYS = ["winning", "good", "bad", "problems", "solutions", "next"];
 
     function loadClientStore() {
-      try { return JSON.parse(localStorage.getItem(CLIENT_STORAGE_KEY) || "{}"); } catch (_) { return {}; }
+      try { return JSON.parse(localStorage.getItem(brandKey(CLIENT_STORAGE_KEY)) || "{}"); } catch (_) { return {}; }
     }
     function saveClientStore(obj) {
-      try { localStorage.setItem(CLIENT_STORAGE_KEY, JSON.stringify(obj)); } catch (_) {}
+      try { localStorage.setItem(brandKey(CLIENT_STORAGE_KEY), JSON.stringify(obj)); } catch (_) {}
     }
     function monthsBackFrom(ym, n) {
       if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return [];
@@ -1779,7 +1767,7 @@
         const row = store.page[m] || {};
         return `<tr>
           <td class="px-3 py-1.5 font-semibold text-slate-800 whitespace-nowrap">${m}</td>
-          ${PAGE_FIELDS.map(([k]) => `<td class="px-1 py-1 text-right"><input type="text" data-pm-m="${m}" data-pm-k="${k}" value="${esc(row[k] ?? "")}" placeholder="—" class="pm-cell w-20 px-2 py-1 text-right text-[11px] rounded border border-transparent hover:border-slate-300 focus:border-[#0F7C8C] focus:bg-white bg-slate-50/70 focus:outline-none tabular" /></td>`).join("")}
+          ${PAGE_FIELDS.map(([k]) => `<td class="px-1 py-1 text-right"><input type="text" data-pm-m="${m}" data-pm-k="${k}" value="${esc(row[k] ?? "")}" placeholder="—" class="pm-cell w-20 px-2 py-1 text-right text-xs rounded border border-transparent hover:border-slate-300 focus:border-brand focus:bg-white bg-slate-50/70 focus:outline-none tabular" /></td>`).join("")}
         </tr>`;
       }).join("");
       pmBody.querySelectorAll(".pm-cell").forEach(inp => {
@@ -1804,20 +1792,20 @@
           const thumbSrc = ex.image_data || p.image_url || "";
           const thumbHtml = thumbSrc
             ? `<label class="relative block w-9 h-9 mx-auto rounded-md overflow-hidden border border-slate-200 cursor-pointer group" title="คลิกเพื่อเปลี่ยนรูปสำหรับสไลด์"><img src="${esc(thumbSrc)}" class="w-full h-full object-cover" onerror="this.style.display='none'" /><input type="file" accept="image/*" data-img-id="${esc(p.post_id)}" class="pe-img hidden" /></label>`
-            : `<label class="flex items-center justify-center w-9 h-9 mx-auto rounded-md border border-dashed border-slate-300 text-slate-400 hover:border-[#0F7C8C] hover:text-[#0F7C8C] cursor-pointer text-[10px]" title="คลิกเพื่อเลือกรูปโพสต์นี้ใส่สไลด์">+<input type="file" accept="image/*" data-img-id="${esc(p.post_id)}" class="pe-img hidden" /></label>`;
+            : `<label class="flex items-center justify-center w-9 h-9 mx-auto rounded-md border border-dashed border-slate-300 text-slate-400 hover:border-brand hover:text-brand cursor-pointer text-xs" title="คลิกเพื่อเลือกรูปโพสต์นี้ใส่สไลด์">+<input type="file" accept="image/*" data-img-id="${esc(p.post_id)}" class="pe-img hidden" /></label>`;
           return `<tr>
             <td class="px-1.5 py-1 text-center">${thumbHtml}</td>
             <td class="px-2 py-1.5 whitespace-nowrap text-slate-600">${esc(p.created_time)}</td>
             <td class="px-2 py-1.5 whitespace-nowrap">${esc(p.format)}</td>
             <td class="px-2 py-1.5 max-w-[190px] truncate text-slate-900 font-medium" title="${esc(p.title)}">${esc(p.title)}</td>
-            <td class="px-1 py-1"><select data-pe-id="${esc(p.post_id)}" data-pe-k="objective" class="pe-cell text-[11px] px-1.5 py-1 rounded border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#0F7C8C]"><option value="">—</option><option value="Awareness"${objVal === "Awareness" ? " selected" : ""}>Awareness</option><option value="Consideration"${objVal === "Consideration" ? " selected" : ""}>Consideration</option><option value="Conversion"${objVal === "Conversion" ? " selected" : ""}>Conversion</option></select></td>
-            <td class="px-1 py-1 text-right"><input type="text" data-pe-id="${esc(p.post_id)}" data-pe-k="reach" value="${esc(ex.reach ?? "")}" placeholder="—" class="pe-cell w-16 px-1.5 py-1 text-right text-[11px] rounded border border-transparent hover:border-slate-300 focus:border-[#0F7C8C] bg-slate-50/70 focus:bg-white tabular" /></td>
+            <td class="px-1 py-1"><select data-pe-id="${esc(p.post_id)}" data-pe-k="objective" class="pe-cell text-xs px-1.5 py-1 rounded border border-slate-200 bg-slate-50 focus:bg-white focus:border-brand"><option value="">—</option><option value="Awareness"${objVal === "Awareness" ? " selected" : ""}>Awareness</option><option value="Consideration"${objVal === "Consideration" ? " selected" : ""}>Consideration</option><option value="Conversion"${objVal === "Conversion" ? " selected" : ""}>Conversion</option></select></td>
+            <td class="px-1 py-1 text-right"><input type="text" data-pe-id="${esc(p.post_id)}" data-pe-k="reach" value="${esc(ex.reach ?? "")}" placeholder="—" class="pe-cell w-16 px-1.5 py-1 text-right text-xs rounded border border-transparent hover:border-slate-300 focus:border-brand bg-slate-50/70 focus:bg-white tabular" /></td>
             <td class="px-2 py-1.5 text-right font-semibold">${fmtNum(ex.impression ?? p.views)}</td>
             <td class="px-2 py-1.5 text-right">${fmtNum(ex.like ?? p.likes)}</td>
             <td class="px-2 py-1.5 text-right">${fmtNum(ex.comment ?? p.comments)}</td>
             <td class="px-2 py-1.5 text-right">${fmtNum(ex.share ?? p.shares)}</td>
-            <td class="px-1 py-1 text-right"><input type="text" data-pe-id="${esc(p.post_id)}" data-pe-k="save" value="${esc(ex.save ?? "")}" placeholder="—" class="pe-cell w-14 px-1.5 py-1 text-right text-[11px] rounded border border-transparent hover:border-slate-300 focus:border-[#0F7C8C] bg-slate-50/70 focus:bg-white tabular" /></td>
-            <td class="px-1 py-1 text-right"><input type="text" data-pe-id="${esc(p.post_id)}" data-pe-k="click" value="${esc(ex.click ?? "")}" placeholder="—" class="pe-cell w-14 px-1.5 py-1 text-right text-[11px] rounded border border-transparent hover:border-slate-300 focus:border-[#0F7C8C] bg-slate-50/70 focus:bg-white tabular" /></td>
+            <td class="px-1 py-1 text-right"><input type="text" data-pe-id="${esc(p.post_id)}" data-pe-k="save" value="${esc(ex.save ?? "")}" placeholder="—" class="pe-cell w-14 px-1.5 py-1 text-right text-xs rounded border border-transparent hover:border-slate-300 focus:border-brand bg-slate-50/70 focus:bg-white tabular" /></td>
+            <td class="px-1 py-1 text-right"><input type="text" data-pe-id="${esc(p.post_id)}" data-pe-k="click" value="${esc(ex.click ?? "")}" placeholder="—" class="pe-cell w-14 px-1.5 py-1 text-right text-xs rounded border border-transparent hover:border-slate-300 focus:border-brand bg-slate-50/70 focus:bg-white tabular" /></td>
           </tr>`;
         }).join("");
         postBody.querySelectorAll(".pe-cell").forEach(el => {
@@ -1841,7 +1829,7 @@
             st.posts[pid] = st.posts[pid] || {};
             st.posts[pid].image_data = dataUrl;
             saveClientStore(st);
-            renderClientTab();
+            renderClientReportTab();
             showToast("บันทึกรูปคอนเทนต์สำหรับ Export เรียบร้อย", "success");
           });
         });
@@ -1987,7 +1975,7 @@
     async function fetchRichPostMetrics() {
       const token = document.getElementById("tokenInput").value.trim();
       if (!token) {
-        showToast("กรุณากรอก Page Access Token ในแถบด้านซ้ายก่อนกดดึง Reach / Impression / Click", "warning");
+        showToast("กรุณากรอก Page Access Token ที่หน้า “นำข้อมูลเข้า” ก่อนกดดึง Reach / Impression / Click", "warning");
         return;
       }
       const mPosts = state.posts.filter(p => monthOf(p) === state.clientMonth);
@@ -2016,7 +2004,7 @@
       saveClientStore(st);
       renderClientReportTab();
       btn.disabled = false;
-      btn.innerHTML = `<i data-lucide="sparkles" class="w-3.5 h-3.5 text-[#0F7C8C]"></i>ดึง Reach / Impression / Click`;
+      btn.innerHTML = `<i data-lucide="sparkles" class="w-3.5 h-3.5 text-brand"></i>ดึง Reach / Impression / Click`;
       if (window.lucide) lucide.createIcons();
       showToast(updated ? `ดึงข้อมูล Insights สำเร็จ ${updated} โพสต์` : "ดึงไม่ได้ ตรวจสิทธิ์ Token หรือกรอกเอง", updated ? "success" : "warning");
     }
@@ -2873,6 +2861,8 @@
           const ch = new Chart(cv.getContext("2d"), {
             ...cfg,
             options: {
+              // กราฟในไฟล์ส่งออกใช้ค่าเดิม ไม่ตามธีมของหน้าเว็บ
+              font: { family: "'Helvetica Neue', 'Helvetica', 'Arial', sans-serif", size: 12 }, color: "#666", borderColor: "rgba(0,0,0,0.1)",
               ...(cfg.options || {}),
               animation: false,
               responsive: false,
@@ -3384,7 +3374,6 @@
 
     // --- Event Wiring ---
     function wireEvents() {
-      document.getElementById("toggleSidebarBtn").addEventListener("click", () => document.getElementById("sidebarPanel").classList.toggle("hidden"));
       document.getElementById("toggleTokenVisBtn").addEventListener("click", () => {
         const el = document.getElementById("tokenInput");
         el.type = el.type === "password" ? "text" : "password";
@@ -3397,8 +3386,8 @@
           state.activeMonth = "2026-12"; state.compareMonth = "2026-11";
           state.selectedIds = new Set(getMonthPosts("2026-12").map(p => p.post_id));
           renderSelectors(); renderAllViews();
-          setBanner("สถานะ: เปิดข้อมูลจำลอง (Demo Mode v2) — มีข้อมูล 2 ปีพร้อมวิเคราะห์รายเดือนและรายปี", "success");
-        } else {
+          setBanner("กำลังใช้ข้อมูลตัวอย่าง 2 ปี ลองดูทุกหน้าได้ก่อนเชื่อมข้อมูลจริง", "success");
+        } else if (!openWorkspace()) {
           setBanner("โหมดข้อมูลจริง: กรอก Facebook Page ID และ Page Access Token แล้วกดดึงข้อมูล หรือนำเข้าไฟล์ Backup JSON", "info");
         }
       });
@@ -3417,7 +3406,7 @@
       document.getElementById("tiktokViewsInput").addEventListener("input", e => { state.tiktokViews = Number(e.target.value || 0); renderMonthlyTabs(); });
       document.getElementById("igViewsInput").addEventListener("input", e => { state.igViews = Number(e.target.value || 0); renderMonthlyTabs(); });
       document.getElementById("ytViewsInput").addEventListener("input", e => { state.ytViews = Number(e.target.value || 0); renderMonthlyTabs(); });
-      document.getElementById("clientNameInput").addEventListener("input", e => { state.clientName = e.target.value || "ชื่อแบรนด์"; renderMonthlyTabs(); });
+      document.getElementById("clientNameInput").addEventListener("input", e => { state.clientName = e.target.value || "ชื่อแบรนด์"; const st = loadClientStore(); st.brand = e.target.value; saveClientStore(st); renderMonthlyTabs(); });
       document.getElementById("searchPostsInput").addEventListener("input", e => { state.searchQuery = e.target.value; renderPostsTable(); });
       document.getElementById("selectAllBtn").addEventListener("click", () => { getMonthPosts(state.activeMonth).forEach(p => state.selectedIds.add(p.post_id)); renderAllViews(); });
       document.getElementById("selectTop5Btn").addEventListener("click", () => {
@@ -3437,20 +3426,8 @@
       document.querySelectorAll(".rank-toggle").forEach(btn => btn.addEventListener("click", () => {
         state.rankBy = btn.getAttribute("data-rank");
         document.querySelectorAll(".rank-toggle").forEach(b => b.className = "rank-toggle px-3 py-1 rounded-md text-slate-600 font-medium");
-        btn.className = "rank-toggle px-3 py-1 rounded-md bg-white text-[#0F7C8C] font-semibold shadow-sm";
+        btn.className = "rank-toggle px-3 py-1 rounded-md bg-white text-brand font-semibold shadow-sm";
         renderMonthlyTabs();
-      }));
-
-      // Tabs
-      document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => {
-        const tab = btn.getAttribute("data-tab");
-        state.activeTab = tab;
-        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
-        document.getElementById(`tab-${tab}`).classList.remove("hidden");
-        if (tab === "yearly") renderYearlyTab();
-        else if (tab !== "select") renderMonthlyTabs();
       }));
 
       // Exports & Print
@@ -3466,6 +3443,7 @@
       document.getElementById("clientBrandInput").addEventListener("input", e => {
         state.clientName = e.target.value || "ชื่อแบรนด์";
         const st = loadClientStore(); st.brand = e.target.value; saveClientStore(st);
+        document.getElementById("clientNameInput").value = e.target.value;
       });
       document.querySelectorAll(".tx-area").forEach(el => {
         el.addEventListener("input", e => {
@@ -3530,7 +3508,12 @@
         reader.onload = () => {
           try {
             if (file.name.endsWith(".json")) {
-              applyBackupObject(JSON.parse(reader.result));
+              const data = JSON.parse(reader.result);
+              applyBackupObject(data);
+              mergeExtras(data.studio_extra);
+              Themes.merge(data.studio_extra?.brand_library);
+              Taste.merge(data.studio_extra?.taste);
+              renderMonthlyTabs();
             } else {
               const lines = String(reader.result).split(/\r?\n/).filter(l => l.trim());
               const parsed = lines.slice(1).map((line, i) => {
@@ -3559,24 +3542,39 @@
         showToast("บันทึก Snapshot เรียบร้อย (ไม่รวม Token)", "success");
       });
       document.getElementById("downloadBackupBtn").addEventListener("click", () => {
-        downloadBlob(JSON.stringify(buildBackupV2(), null, 2), `backup_${state.activeMonth}_${new Date().toISOString().slice(0, 10)}.json`, "application/json");
+        const extra = { brand: Brands.active().name, calendar: Calendar.all(), client: loadClientStore(), brand_library: Themes.all(), taste: Taste.all() };
+        downloadBlob(JSON.stringify({ ...buildBackupV2(), studio_extra: extra }, null, 2), `backup_${Brands.active().name.replace(/[^\p{L}\p{M}\p{N}]+/gu, "_")}_${state.activeMonth}_${new Date().toISOString().slice(0, 10)}.json`, "application/json");
         showToast("เตรียมไฟล์ Backup v2.0 แล้ว", "success");
       });
     }
 
     window.addEventListener("DOMContentLoaded", () => {
       if (window.lucide) lucide.createIcons();
-      renderSelectors();
-      renderAllViews();
+      state.clientName = loadClientStore().brand || Brands.active().name;
+      ["clientNameInput", "clientBrandInput"].forEach(id => { document.getElementById(id).value = state.clientName; });
+      if (!openWorkspace()) { renderSelectors(); renderAllViews(); }
       renderSnapshots();
       wireEvents();
+      Brands.beforeSwitch = saveWorkspace;
+      window.addEventListener("pagehide", () => { if (workspaceTimer) saveWorkspace(); });
     });
   </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="/shell.js"></script>
+<script src="/calendar.js"></script>
 <script src="/auth.js"></script>
+<script src="/refs.js"></script>
+<script src="/cutout.js"></script>
+<script src="/theme.js"></script>
+<script src="/taste.js"></script>
+<script src="/creator-library.js"></script>
+<script src="/creator.js"></script>
+<script src="/creator-ui.js"></script>
+<script src="/canva.js"></script>
+<script src="/compose.js"></script>
 <script src="/studio.js"></script>
 <script src="/mockup.js"></script>
-<script src="/template.js"></script>
-<script src="/concept.js"></script>
+<script src="/autopilot.js"></script>
+<script src="/insights.js"></script>
 </body>
 </html>
