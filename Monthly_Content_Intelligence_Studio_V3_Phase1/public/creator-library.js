@@ -1,0 +1,1 @@
+globalThis.CreatorLibrary = { refs: [], units: [] };

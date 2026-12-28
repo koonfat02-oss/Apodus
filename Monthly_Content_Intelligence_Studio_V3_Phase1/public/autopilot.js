@@ -45,10 +45,10 @@
       <label class="tool-label">ขนาดภาพนิ่ง<select class="field" data-o="ratio"><option value="1:1">จัตุรัส 1:1</option><option value="4:5">ฟีดแนวตั้ง 4:5</option><option value="9:16">สตอรี่ 9:16</option><option value="16:9">แนวนอน 16:9</option></select></label>
       <label class="tool-label">ภาพนิ่งงานละ<select class="field" data-o="count"><option value="1">1 แบบ</option><option value="2" selected>2 แบบ</option><option value="4">4 แบบ</option></select></label>
       <label class="tool-label">ความยาวคลิป<select class="field" data-o="duration"><option value="15">15 วินาที</option><option value="30" selected>30 วินาที</option><option value="60">60 วินาที</option></select></label></div>
-      <div class="mk-checks" style="margin-top:10px"><label><input type="checkbox" data-o="start" checked> เริ่มทำทุกงานเองหลังอ่านไฟล์</label><label><input type="checkbox" data-o="lock" checked> หาสีของแบรนด์แล้วใช้กับทุกงาน</label><label><input type="checkbox" data-o="board"> ใช้ ref ที่เลือกไว้ในคลังกับทุกงาน แทนการค้นใหม่</label></div></details>
+      <div class="mk-checks" style="margin-top:10px"><label><input type="checkbox" data-o="start" checked> เริ่มทำทุกงานเองหลังอ่านไฟล์</label><label><input type="checkbox" data-o="lock" checked> หาสีของแบรนด์แล้วใช้กับทุกงาน</label><label><input type="checkbox" data-o="board"> ใช้ ref ที่เลือกไว้ในคลังกับทุกงาน แทนการค้นใหม่</label><label><input type="checkbox" data-o="label" checked> ใส่ป้าย "${window.Creator.LABEL}" บนภาพ</label></div></details>
     <p role="status" data-say class="rf-say"></p>
     <div data-run hidden><div class="rf-head"><h2 class="panel-title" data-title></h2><div class="rf-row"><button type="button" class="btn-line" data-stop>หยุดหลังงานนี้</button><button type="button" class="btn-main" data-go>ทำต่อ</button><button type="button" class="btn-main" data-zip>ดาวน์โหลดทั้งหมด</button></div></div>
-      <div class="ap-bar"><i data-bar></i></div><details data-issues hidden><summary></summary><ul></ul></details><div class="ap-themes" data-themes></div><div class="ap-list" data-list></div></div>`;
+      <div class="ap-bar"><i data-bar></i></div><details data-issues hidden><summary></summary><ul></ul></details><div data-balance></div><div class="ap-themes" data-themes></div><div class="ap-list" data-list></div></div>`;
   const $ = (q) => box.querySelector(q);
   const say = (t) => { $('[data-say]').textContent = t; };
   const opt = (n) => { const e = $(`[data-o="${n}"]`); return e.type === 'checkbox' ? e.checked : e.value; };
@@ -65,17 +65,21 @@
       ? b('auto', it.out ? 'สร้างภาพใหม่' : 'สร้างภาพอัตโนมัติ', !it.out) + b('concepts', it.concepts ? 'คิดคอนเซ็ปต์ใหม่' : 'ให้ AI คิดคอนเซ็ปต์') + b('open', 'เปิดใน Mockup')
       : b('auto', half ? 'ทำภาพที่ขาดต่อ' : it.out ? 'เขียนบทและสร้างภาพใหม่' : 'เขียนบทและสร้างภาพ', !it.out || half) + (it.out ? b('open', 'เปิดใน Storyboard') : '')) + (it.out ? b('pptx', 'PPTX') : '');
   }
+  const Kit = window.CreatorKit;
+  const facts = (c) => [c.title, c.need, c.project, c.date, c.objective, brandOf(c)].join('\n');
   async function paint(it) {
     const el = card(it), o = it.out;
     if (!el) return;
-    const about = o?.kind === 'image' ? o.brief?.insight : o?.caption;
+    const about = o?.kind === 'image' ? o.brief?.insight : '';
     el.innerHTML = `<div class="rf-row" style="justify-content:space-between"><h3>${it.n + 1}. ${esc(it.c.title)}</h3><span class="ap-tag">${esc([it.c.date, it.c.format].filter((x) => x && x !== '-').join(' '))}</span></div>
       <p class="panel-note">${esc(it.c.need)}</p>${about ? `<p>${esc(about)}</p>` : ''}
+      ${o ? Kit.tags(o.kind === 'image' ? o.brief : { pillar: it.c.pillar, ...o.plan }) : ''}
       <div class="rf-row">${buttons(it)}</div>
       <p data-text role="status">${esc(it.text)}</p>
       ${it.concepts ? `<ol class="ap-ideas">${it.concepts.map((k) => `<li><b>${esc(k.name)}</b> ${esc(k.idea)}</li>`).join('')}</ol>` : ''}
       ${o?.kind === 'image' ? `${o.refs.length ? `<div class="mk-used" style="margin:0"><span>ref ที่ใช้</span>${o.refs.map((r) => `<a ${r.url ? `href="${esc(r.url)}" target="_blank" rel="noopener"` : ''} title="${esc(r.why || r.by)}"><img src="${r.data}" alt="${esc(r.why || r.by || 'ภาพอ้างอิง')}"></a>`).join('')}</div>` : ''}<div class="ap-out">${o.variations.map((v, i) => `<button type="button" data-act="open" data-i="${i}"><canvas></canvas>${esc(v.style_name)}</button>`).join('')}</div>` : ''}
       ${o?.kind === 'video' ? `<div class="ap-film">${o.scenes.map((s, i) => (o.images[i] ? `<img src="${o.images[i]}" alt="ฉากที่ ${i + 1}: ${esc(s.visual)}">` : '<span></span>')).join('')}</div>` : ''}
+      ${o ? `<div class="ck-kit">${Kit.checks(Kit.review(o, facts(it.c)))}${Kit.block('แคปชันพร้อมโพสต์', o.kind === 'image' ? o.brief?.caption : o.caption)}${Kit.block('คำถามที่ลูกค้าน่าจะถาม', Kit.faqText((o.kind === 'image' ? o.brief : o.plan)?.faq))}${Kit.works(o.works)}</div>` : ''}
       <details><summary>Reference</summary><ul class="ap-refs">${links(it.c)}</ul></details>`;
     if (o?.kind === 'image') { const pages = await window.Mockup.pages(o); el.querySelectorAll('canvas').forEach((c, i) => window.Compose.draw(c, pages[i], o.fields.ratio, 0.45)); }
   }
@@ -100,12 +104,14 @@
     $('[data-list]').innerHTML = run.items.map((it) => `<article class="card ap-item" data-n="${it.n}"></article>`).join('');
     run.items.forEach(paint);
     drawThemes();
+    const b = window.Creator.balance(run.items.map((x) => x.c));
+    $('[data-balance]').innerHTML = b ? `<div class="card ck-mix"><b>สัดส่วนของแผนนี้</b>${b.rows.map((r) => `<span>${r.name} ${r.pct}% <small>เริ่มต้นแนะนำ ${r.want}%</small></span>`).join('')}${b.tip ? `<p>${esc(b.tip)}</p>` : ''}</div>` : '';
   }
 
   const isLeft = (x) => x.status === 'wait' || x.status === 'error';
   async function think(it, tell) {
     tell('กำลังคิดคอนเซ็ปต์');
-    const d = await window.studioAI({ step: 'concepts', brand: brandOf(it.c), topic: `หัวข้อ: ${it.c.title}\nเป้าหมาย: ${it.c.objective || '-'}\nรายละเอียด: ${it.c.need || '-'}\nห้ามซ้ำกับไอเดียเหล่านี้: ${(it.concepts || []).map((k) => k.name).join(' / ') || '-'}` });
+    const d = await window.studioAI({ step: 'concepts', brand: brandOf(it.c), examples: Kit.pick(`${it.c.title} ${it.c.need}`).map((w) => w.id), topic: `หัวข้อ: ${it.c.title}\nเป้าหมาย: ${it.c.objective || '-'}\nรายละเอียด: ${it.c.need || '-'}\nห้ามซ้ำกับไอเดียเหล่านี้: ${(it.concepts || []).map((k) => k.name).join(' / ') || '-'}` });
     return d.concepts.slice(0, 3);
   }
   const asOrder = (list) => `ทำ ${list.length} แบบ แบบละ 1 คอนเซ็ปต์ตามลำดับนี้ และใช้ชื่อคอนเซ็ปต์เป็น style_name ${list.map((k, i) => `${i + 1}) ${k.name}: ${k.idea} พาดหัว "${k.headline}" ข้อความรอง "${k.sub}" ภาพ: ${String(k.visual).slice(0, 500)}`).join(' ')}`;
@@ -198,7 +204,7 @@
       run = {
         file: file.name, issues: plan.issues,
         brands: [...new Set(plan.contents.map(brandOf))].filter((n) => n !== 'แบรนด์ของฉัน').map((name) => ({ name, query: plan.brands.find((b) => brandOf({ brand: b.name }) === name)?.logo_query || '', about: plan.contents.filter((c) => brandOf(c) === name).slice(0, 4).map((c) => `${c.title}: ${c.need}`).join('\n'), note: '' })),
-        opts: { ratio: opt('ratio'), count: Number(opt('count')), duration: opt('duration'), lock: opt('lock'), board: opt('board') },
+        opts: { ratio: opt('ratio'), count: Number(opt('count')), duration: opt('duration'), lock: opt('lock'), board: opt('board'), label: opt('label') },
         items: plan.contents.map((c, n) => ({ n, still: isStill(c.format), mode: 'auto', concepts: null, status: 'wait', text: '', out: null, c: { ...c, calId: all.find((x) => x.title === String(c.title).trim() && x.date === dateOf(c))?.id || '' } }))
       };
       if (!run.brands.length) run.issues.push('ไม่พบชื่อแบรนด์ในไฟล์ สีจึงเป็นสีที่ AI เลือกเอง ใส่ชื่อแบรนด์ในไฟล์หรือตั้งชื่อในหน้าแบรนด์ลูกค้า');
@@ -223,11 +229,14 @@
       const name = `${String(it.n + 1).padStart(2, '0')}_${safe(it.c.title)}`;
       z.file(`${name}/${name}.pptx`, await toPptx(it.out));
       if (it.out.kind === 'image') {
+        const text = [it.out.brief?.caption, Kit.faqText(it.out.brief?.faq)].filter(Boolean).join('\n\n---\n\n');
+        if (text) z.file(`${name}/caption.txt`, text);
         const pages = await window.Mockup.pages(it.out), c = document.createElement('canvas');
         for (let i = 0; i < pages.length; i++) { window.Compose.draw(c, pages[i], it.out.fields.ratio); z.file(`${name}/${name}_${i + 1}.png`, await new Promise((ok) => c.toBlob(ok, 'image/png'))); }
       } else {
         it.out.images.forEach((src, i) => { if (src) z.file(`${name}/scene_${i + 1}.${src.startsWith('data:image/png') ? 'png' : 'jpg'}`, src.split(',')[1], { base64: true }); });
-        if (it.out.caption) z.file(`${name}/caption.txt`, it.out.caption);
+        const text = [it.out.caption, Kit.faqText(it.out.plan?.faq)].filter(Boolean).join('\n\n---\n\n');
+        if (text) z.file(`${name}/caption.txt`, text);
       }
     }
     give(await z.generateAsync({ type: 'blob' }), `${safe(run.file.replace(/\.\w+$/, ''))}.zip`);

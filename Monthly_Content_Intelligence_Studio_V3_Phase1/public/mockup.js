@@ -23,7 +23,7 @@ window.createMockup = (onPage) => {
         <label class="tool-label">จำนวนแบบ<select class="field" data-f="varCount"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>6</option></select></label>
         <label class="tool-label">แนวภาพ<input class="field" data-f="concept" list="mkLooks" placeholder="เว้นว่างให้ AI เลือกหลายแนว"><datalist id="mkLooks">${LOOKS.map((l) => `<option value="${l}">`).join('')}</datalist></label>
       </div>
-      <div class="mk-checks"><label><input type="checkbox" data-web-refs checked> หา ref จากอินเทอร์เน็ตก่อนออกแบบ</label><label><input type="checkbox" data-lock> ใช้สีและฟอนต์ของแบรนด์ทุกแบบ</label></div>
+      <div class="mk-checks"><label><input type="checkbox" data-web-refs checked> หา ref จากอินเทอร์เน็ตก่อนออกแบบ</label><label><input type="checkbox" data-lock> ใช้สีและฟอนต์ของแบรนด์ทุกแบบ</label><label><input type="checkbox" data-ai-label checked> ใส่ป้าย "${window.Creator.LABEL}" บนภาพ</label></div>
       <details data-more><summary>กำหนดข้อความและรูปเอง</summary>
         <p class="panel-note">ช่องที่เว้นว่าง AI จะเติมให้จากเนื้อหา ช่องที่คุณพิมพ์ AI จะใช้ตามนั้น</p>
         <div class="sb-grid">
@@ -46,11 +46,11 @@ window.createMockup = (onPage) => {
     </div>
     <p role="status" data-status class="rf-say"></p>
     <div data-audit-mk-out hidden></div>
-    <section data-brief hidden class="mk-brief"><div><h2 class="panel-title">สิ่งที่ AI อ่านได้จากเนื้อหา</h2><p data-insight></p></div><div><h2 class="panel-title">ref ที่ใช้</h2><div data-used class="mk-used"></div></div></section>
+    <section data-brief hidden class="mk-brief"><div><h2 class="panel-title">สิ่งที่ AI อ่านได้จากเนื้อหา</h2><p data-insight></p><div data-plan class="ck-kit"></div></div><div><h2 class="panel-title">ref ที่ใช้</h2><div data-used class="mk-used"></div></div></section>
     <div data-theme class="ap-themes"></div>
     <div data-grid class="mk-grid"></div>
     <section data-editor hidden class="card p-5 mk-edit">
-      <div class="mk-stage"><canvas data-canvas aria-label="ภาพที่กำลังแก้"></canvas><p class="panel-note">ลากข้อความหรือรูปเพื่อย้ายตำแหน่ง <button type="button" class="link-btn" data-reset-pos hidden>คืนตำแหน่งเดิม</button></p><p class="panel-note" data-missing></p></div>
+      <div class="mk-stage"><canvas data-canvas aria-label="ภาพที่กำลังแก้"></canvas><p class="panel-note">ลากข้อความหรือรูปเพื่อย้ายตำแหน่ง <button type="button" class="link-btn" data-reset-pos hidden>คืนตำแหน่งเดิม</button></p><p class="panel-note" data-missing></p><div data-check></div></div>
       <div class="mk-tools">
         <h2 class="panel-title">เปลี่ยนการจัดวาง</h2><div data-layouts class="mk-layouts"></div>
         <div class="mk-look"><label class="tool-label">พื้น<input type="color" data-c="0"></label><label class="tool-label">เน้น<input type="color" data-c="1"></label><label class="tool-label">ตัวอักษร<input type="color" data-c="2"></label><button type="button" class="link-btn" data-swap>สลับสี</button><button type="button" class="link-btn" data-brand-colors>สีแบรนด์</button></div>
@@ -86,7 +86,7 @@ window.createMockup = (onPage) => {
   const canvas = $('[data-canvas]');
   const files = {};
   const typed = new Set(); // ช่องที่ผู้ใช้พิมพ์เอง AI จะไม่เขียนทับ
-  let variations = [], sel = 0, brief = null, briefOf = '', refs = [], refLook = '', items = [], drag = null, working = false, theme = null, otherBrand = false, askTheme = true, themeNote = '';
+  let variations = [], sel = 0, brief = null, briefOf = '', refs = [], refLook = '', items = [], drag = null, working = false, works = [], theme = null, otherBrand = false, askTheme = true, themeNote = '';
   const cur = () => variations[sel];
   const loadImg = (src) => window.Refs.decode(src);
 
@@ -227,7 +227,7 @@ window.createMockup = (onPage) => {
   // โลโก้จากคลังแบรนด์ติดไปกับแต่ละแบบ ต้องเปิดภาพให้พร้อมก่อนวาด
   const marks = new Map();
   const getReady = (list) => Promise.all(list.flatMap((v) => [C.loadFont(v.font), v.logo && !marks.has(v.logo) ? loadImg(v.logo).then((im) => marks.set(v.logo, im), () => {}) : null]));
-  const spec = (v, layout = v.layout, ratio = f('ratio')) => ({ layout, ratio, font: v.font, colors: v.colors, copy: { ...v.copy, points: v.copy.points.split('\n').map((s) => s.trim()).filter(Boolean) }, photo: v.photo, logo: (v.logo && marks.get(v.logo)) || (v.noLogo ? null : files.logo?.[0]), products: productMode() === 'cut' ? files.product : [] });
+  const spec = (v, layout = v.layout, ratio = f('ratio')) => ({ layout, ratio, font: v.font, colors: v.colors, copy: { ...v.copy, points: v.copy.points.split('\n').map((s) => s.trim()).filter(Boolean) }, photo: v.photo, note: v.ai && v.photo && v.photo !== files.bg?.[0] ? window.Creator.LABEL : '', logo: (v.logo && marks.get(v.logo)) || (v.noLogo ? null : files.logo?.[0]), products: productMode() === 'cut' ? files.product : [] });
   // ชิ้นที่อยู่กลุ่มเดียวกันย้ายพร้อมกัน จำระยะที่ลากไว้ แม้แก้ข้อความแล้ววางใหม่
   const moveKey = (list, it) => (it.g ? list.find((x) => x.g === it.g && x.key)?.key : it.key) || '';
   const compose = (v, ratio) => { const list = C.build(spec(v, v.layout, ratio)); list.forEach((it) => { const m = !it.fixed && v.moves[moveKey(list, it)]; if (m) { it.x += m[0]; it.y += m[1]; } }); return list; };
@@ -288,10 +288,21 @@ window.createMockup = (onPage) => {
     });
   }
 
+  // แผน แคปชัน คำถามลูกค้า และตัวอย่างงานที่ใช้
+  const Kit = window.CreatorKit;
+  const source = () => [f('content'), f('need'), f('campaignInternal'), brandName(), ...['product', 'headline', 'sub', 'price', 'benefits', 'cta'].filter((n) => typed.has(n)).map(f)].join('\n');
+  function drawPlan() {
+    $('[data-plan]').innerHTML = brief ? `${Kit.tags(brief)}${Kit.block('แคปชันพร้อมโพสต์', brief.caption)}${Kit.block('คำถามที่ลูกค้าน่าจะถาม', Kit.faqText(brief.faq))}${Kit.works(works)}` : '';
+  }
+  const drawCheck = () => { const v = cur(); $('[data-check]').innerHTML = v && brief ? Kit.checks(Kit.review({ kind: 'image', brief, variations: [v] }, source())) : ''; };
+  $('[data-ai-label]').onchange = (e) => { variations.forEach((v) => { if ('ai' in v) v.ai = e.target.checked; }); if (variations.length) { drawGrid(); refresh(); } };
+
   async function design(edit = '') {
-    const b = window.Brands.active(), lock = $('[data-lock]').checked, own = lock && b.colors?.length === 3 ? null : theme;
+    const b = window.Brands.active(), about = [f('content'), f('product'), f('need')].join(' '), lock = $('[data-lock]').checked, own = lock && b.colors?.length === 3 ? null : theme;
+    works = Kit.pick(about, { stage: brief?.stage });
+    drawPlan();
     const d = await window.studioAI({
-      step: 'art_director', ...brandBody(), headline: f('headline') || f('product'), sub: f('sub'), need: [f('content').slice(0, 1500), f('need')].filter(Boolean).join('\n'), benefits: f('benefits'), price: f('price'), audience: f('customer'), goal: f('goal'), mood: brief?.mood, insight: brief?.insight,
+      step: 'art_director', examples: works.map((w) => w.id), ...brandBody(), headline: f('headline') || f('product'), sub: f('sub'), need: [f('content').slice(0, 1500), f('need')].filter(Boolean).join('\n'), benefits: f('benefits'), price: f('price'), audience: f('customer'), goal: f('goal'), mood: brief?.mood, insight: brief?.insight,
       concept: f('concept'), ratio: f('ratio'), count: Number(f('varCount')), brandColors: (own || b).colors?.join(' ') || '', lockColors: lock || Boolean(own), look: refLook, edit: [f('extra'), edit].filter(Boolean).join(' / '), recentHistory: readJson(window.brandKey(HISTORY_KEY), []),
       refs: refs.map((r) => r.data.split(',')[1])
     });
@@ -304,7 +315,7 @@ window.createMockup = (onPage) => {
       used.add(layout);
       const plain = ['#16324f', '#f2b035', '#ffffff'], nth = used.size - 1;
       return {
-        ...v, layout, moves: {}, photo: null, busy: true, error: '',
+        ...v, layout, moves: {}, photo: null, ai: $('[data-ai-label]').checked, busy: true, error: '',
         noLogo: otherBrand, logo: theme?.logo || '', font: own && C.FONTS[own.font] ? own.font : lock && C.FONTS[b.fontFace] ? b.fontFace : C.FONTS[v.font] ? v.font : 'Prompt',
         colors: own ? window.Themes.palette(own.colors, nth) : lock && b.colors?.length === 3 ? [...b.colors] : [v.bg, v.accent, v.ink].map((c, i) => ok(c, i, plain)),
         copy: { head: typed.has('headline') && f('headline') ? f('headline') : v.headline || f('headline') || f('product'), sub: typed.has('sub') ? f('sub') : v.sub, points: el('benefits').value, number: f('price'), cta: f('cta'), brand: brandName() }
@@ -390,6 +401,7 @@ window.createMockup = (onPage) => {
     const shown = new Set(items.map((x) => x.key));
     const lost = [[v.copy.points.trim() && !shown.has('point0'), 'จุดเด่น'], [v.copy.cta && !shown.has('cta'), 'ปุ่ม'], [v.copy.number && !shown.has('number') && !v.copy.head.includes(v.copy.number), 'ตัวเลขเด่น'], [v.copy.sub && !shown.has('sub'), 'คำโปรย']].filter(([x]) => x).map(([, n]) => n);
     $('[data-missing]').textContent = lost.length ? `การจัดวางนี้มีที่ไม่พอสำหรับ${lost.join(' และ')} เลือกแบบอื่นถ้าต้องการให้แสดง` : '';
+    drawCheck();
     preview();
   }
   box.querySelectorAll('[data-copy]').forEach((t) => { t.oninput = () => { cur().copy[t.dataset.copy] = t.value; refresh(); }; });
@@ -455,7 +467,7 @@ window.createMockup = (onPage) => {
     if ($('[data-fb-box]').open && cur()) {
       const name = brandName() || 'ชื่อแบรนด์';
       $('[data-fb-name]').textContent = name; $('[data-fb-avatar]').textContent = name.slice(0, 2);
-      $('[data-fb-cap]').textContent = f('content') || f('product'); $('[data-fb-img]').src = canvas.toDataURL('image/jpeg', 0.85);
+      $('[data-fb-cap]').textContent = brief?.caption || f('content') || f('product'); $('[data-fb-img]').src = canvas.toDataURL('image/jpeg', 0.85);
     }
     if ($('[data-canva-box]').open) $('[data-claude-preview]').value = buildClaudePrompt();
   }
@@ -539,7 +551,7 @@ window.createMockup = (onPage) => {
     el('goal').value = val(c.objective);
     askTheme = !('theme' in c); themeNote = ''; theme = c.theme || null; otherBrand = Boolean(c.brand) && !window.Themes.isActive(c.brand);
     el('customer').value = otherBrand ? '' : window.Brands.active().audience || '';
-    variations = []; brief = null; briefOf = ''; refs = []; refLook = ''; sel = 0;
+    variations = []; brief = null; briefOf = ''; refs = []; refLook = ''; works = []; sel = 0;
     linked = c.calId ? { id: c.calId, title: c.title } : null;
     linkedDate = c.date || ''; linkedFormat = c.format || 'Static'; calLabel();
     $('[data-brief]').hidden = true; $('[data-grid]').innerHTML = ''; drawTheme(); refresh();
@@ -577,13 +589,13 @@ window.createMockup = (onPage) => {
 
   // ---------- ให้โหมดอัตโนมัติเรียกใช้
   const FIELDS = ['content', 'ratio', 'varCount', 'concept', 'product', 'headline', 'sub', 'price', 'benefits', 'need', 'cta', 'displayBrand', 'customer', 'goal', 'extra', 'campaignInternal', 'canvaUrl'];
-  const snapshot = () => ({ kind: 'image', fields: Object.fromEntries(FIELDS.map((n) => [n, el(n).value])), typed: [...typed], variations, sel, brief, briefOf, refs, refLook, linked, linkedDate, linkedFormat, theme, otherBrand });
+  const snapshot = () => ({ kind: 'image', fields: Object.fromEntries(FIELDS.map((n) => [n, el(n).value])), typed: [...typed], variations, sel, brief, briefOf, refs, refLook, works, linked, linkedDate, linkedFormat, theme, otherBrand });
   return {
-    async auto(c, { ratio, count, lock, board, extra = '' }, tell) {
+    async auto(c, { ratio, count, lock, board, extra = '', label = true }, tell) {
       onSay = tell;
       await brandReady;
       fill(c);
-      el('ratio').value = ratio; el('varCount').value = String(count); $('[data-lock]').checked = lock; el('extra').value = extra;
+      el('ratio').value = ratio; el('varCount').value = String(count); $('[data-lock]').checked = lock; $('[data-ai-label]').checked = label; el('extra').value = extra;
       say('กำลังวิเคราะห์เนื้อหาและกลุ่มลูกค้า');
       await analyse();
       say('กำลังหาภาพอ้างอิง');
@@ -596,11 +608,13 @@ window.createMockup = (onPage) => {
       if (working) { window.goTo('mockup'); return say('กำลังออกแบบงานก่อนหน้าอยู่ รอให้เสร็จก่อน'); }
       FIELDS.forEach((n) => { el(n).value = s.fields[n] || ''; });
       typed.clear(); s.typed.forEach((n) => typed.add(n));
-      ({ variations, brief, briefOf, refs, refLook, linked, linkedDate, linkedFormat, theme = null, otherBrand = false } = s);
+      ({ variations, brief, briefOf, refs, refLook, works = [], linked, linkedDate, linkedFormat, theme = null, otherBrand = false } = s);
       sel = i; s.sel = i;
       calLabel(); syncCanva();
       $('[data-brief]').hidden = false; $('[data-insight]').textContent = brief?.insight || '';
+      $('[data-ai-label]').checked = variations.every((v) => v.ai);
       askTheme = !s.theme; themeNote = '';
+      drawPlan();
       say('');
       drawUsed(); drawTheme();
       window.Brands.toolsTouched = true;

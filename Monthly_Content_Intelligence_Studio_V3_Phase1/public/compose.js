@@ -353,6 +353,23 @@
       const at = items.findIndex((x) => x.type === 'text' || x.g);
       items.splice(at < 0 ? items.length : at, 0, { type: 'img', key: 'product', img, fit: 'contain', shadow: true, x: focus.x + focus.w * (0.5 + (i - (all.length - 1) / 2) * 0.32) - w / 2, y: focus.y + focus.h * 0.14, w, h });
     });
+    // ป้ายบอกว่าภาพสร้างด้วย AI วางที่มุมภาพที่ไม่ทับข้อความ
+    if (spec.note) {
+      const size = isWide ? 20 : 26, pad = 14, gap = 24;
+      pen.font = face('Anuphan', 400, size);
+      const w = Math.ceil(wide(spec.note)) + pad * 2 + 2, h = Math.round(size * 1.5) + 8;
+      const pic = items.find((x) => x.key === 'photo') || { x: 0, y: 0, w: W, h: H };
+      const [l, t, r, b] = [Math.max(0, pic.x), Math.max(0, pic.y), Math.min(W, pic.x + pic.w), Math.min(H, pic.y + pic.h)];
+      const spots = [];
+      for (const [x0, y0, x1, y1] of [[l, t, r, b], [0, 0, W, H]]) for (const y of [y1 - gap - h, y0 + gap, (y0 + y1 - h) / 2]) for (const x of [x1 - gap - w, x0 + gap, (x0 + x1 - w) / 2]) spots.push([x, y]);
+      for (let y = b - gap - h; y > t; y -= 40) spots.push([r - gap - w, y], [l + gap, y]);
+      const busy = items.filter((x) => x.type === 'text' || x.g || x.key === 'product' || (x.fixed && x.key !== 'photo' && x.type === 'rect' && x.w * x.h < W * H * 0.6));
+      if (tall) busy.push({ x: 0, y: 0, w: W, h: H * 0.14 }, { x: 0, y: H * 0.8, w: W, h: H * 0.2 }); // ปุ่มของแอปบังช่วงบนและล่างของสตอรี่
+      const cover = ([x, y]) => busy.reduce((n, i) => n + Math.max(0, Math.min(x + w, i.x + i.w) - Math.max(x, i.x) + 8) * Math.max(0, Math.min(y + h, i.y + i.h) - Math.max(y, i.y) + 8), 0);
+      const [x, y] = spots.find((p) => !cover(p)) || spots.sort((p, q) => cover(p) - cover(q))[0], g = ++group;
+      rect(x, y, w, h, 'rgba(0,0,0,0.55)', { r: 6, g });
+      add({ type: 'text', key: 'note', text: spec.note, font: 'Anuphan', weight: 400, lh: 1.5, align: 'center', color: '#ffffff', x, y: y + 4, w, size, lines: [spec.note], h: size * 1.5, g });
+    }
     return items;
   }
 
