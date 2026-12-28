@@ -320,3 +320,9 @@ dialog::backdrop { background: rgba(22, 36, 74, .5); }
 .ck-text { max-width: 72ch; margin: 6px 0 0; padding: 12px 14px; border-radius: 6px; background: var(--ground); white-space: pre-wrap; overflow-wrap: anywhere; }
 .ck-warn { padding: 10px 14px; border-radius: 6px; background: #FFF1CC; color: #4A3200; }
 .ck-warn ul { margin: 2px 0 0; padding-left: 20px; list-style: disc; }
+
+/* รูปสินค้าจริงของแบรนด์ */
+.ap-goods { margin-top: 8px; }
+.ap-goods button { padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
+.ap-goods button:hover img { border-color: #b42318; }
+.ap-goods img { width: 52px; height: 52px; padding: 4px; }

@@ -108,6 +108,20 @@
     const logo = mark ? { logo: mark.logo, useLogo: true, ownLogo: true } : { logo: t?.logo || '', useLogo: Boolean(t?.logo && t.useLogo) };
     return colors ? { ...logo, colors: colors.colors, font: colors.fontFace || '', from: `จากหน้าแบรนด์ ${colors.name}`, fixed: true } : { ...t, ...logo };
   }
+  // รูปสินค้าจริงที่ตัดพื้นหลังแล้ว ใช้กับทุกงานของแบรนด์
+  const products = (name) => lib[norm(name)]?.products || [];
+  const MAX = 4;
+  async function addProducts(name, files) {
+    const got = [];
+    let bad = 0;
+    for (const file of [...files].slice(0, MAX)) {
+      const url = URL.createObjectURL(file);
+      try { const c = window.Cutout.from(await window.Refs.decode(url)); if (c) got.push(c.toDataURL('image/webp', 0.86)); else bad++; } catch { bad++; } finally { URL.revokeObjectURL(url); }
+    }
+    const full = products(name).length + got.length > MAX;
+    if (got.length) save(name, { products: [...got, ...products(name)].slice(0, MAX) });
+    return [got.length && `เพิ่มรูปสินค้า ${got.length} รูปแล้ว งานของ ${name} จะใช้รูปนี้ทันที`, full && `เก็บได้ ${MAX} รูป จึงเก็บรูปล่าสุดไว้`, bad && `ตัดพื้นหลังไม่ได้ ${bad} รูป ใช้รูปที่พื้นหลังสีเดียวและเห็นสินค้าทั้งชิ้น หรือ PNG พื้นใส`].filter(Boolean).join(' ');
+  }
   // มีสีที่เชื่อได้แล้ว: ตั้งเอง อัปโหลดโลโก้เอง หรือเลือกด้วยวิธีล่าสุด
   const known = (name) => { const t = get(name); return Boolean(t && (t.fixed || t.uploaded || t.from === 'ตั้งเอง' || t.rules === RULES)); };
   const missed = (name) => lib[norm(name)]?.miss || '';
@@ -157,7 +171,8 @@
   // เปลี่ยนสีและโลโก้ให้แบบที่ทำเสร็จแล้ว ยกเว้นแบบที่ผู้ใช้แก้เอง ไม่ต้องสร้างภาพใหม่
   const markOf = (t) => (t?.useLogo ? t.logo : '');
   function apply(variations, before, after) {
-    variations.forEach((v, i) => {
+    variations.forEach((v, n) => {
+      const i = v.slot ?? n;
       // made = สีที่ระบบใส่ให้ตอนออกแบบ รวมงานที่ทำไว้ก่อนรู้สีแบรนด์
       if ([v.made, before && palette(before.colors, i).join()].includes(v.colors.join())) { v.colors = palette(after.colors, i); v.made = v.colors.join(); }
       if ((v.logo || '') === markOf(before)) v.logo = markOf(after);
@@ -172,7 +187,8 @@
     const t = get(name), miss = note || missed(name);
     const text = t ? `${esc(t.from)}${/^https?:/.test(t.url || '') ? ` <a href="${esc(t.url)}" target="_blank" rel="noopener">ดูที่มา</a>` : ''}${t.why ? ` ${esc(t.why)}` : ''}${note ? `<br>หาใหม่ไม่สำเร็จ: ${esc(note)}` : ''}${saveFailed ? '<br>เบราว์เซอร์เก็บข้อมูลเต็ม สีนี้จะหายเมื่อปิดหน้า' : ''}` : miss ? `ยังหาสีไม่ได้: ${esc(miss)} ระบบจะให้ AI เลือกสีตามเนื้อหา` : 'รอหาสี';
     return `<div class="card ap-theme" data-brand="${esc(name)}">${t?.logo ? `<img src="${esc(t.logo)}" alt="โลโก้ของ ${esc(name)}">` : ''}<div><b>${esc(name)}</b><p class="panel-note">${text}</p>
-      <div class="rf-row">${t?.logo && !t.ownLogo ? `<label class="ap-check"><input type="checkbox" data-use ${t.useLogo ? 'checked' : ''}> ใส่โลโก้นี้บนภาพ</label>` : ''}${!t?.ownLogo ? `<label class="link-btn rf-up">${t?.logo ? 'เปลี่ยนโลโก้' : 'อัปโหลดโลโก้'}<input type="file" accept="image/png,image/jpeg,image/webp" data-logo></label>` : ''}</div></div>
+      <div class="rf-row">${t?.logo && !t.ownLogo ? `<label class="ap-check"><input type="checkbox" data-use ${t.useLogo ? 'checked' : ''}> ใส่โลโก้นี้บนภาพ</label>` : ''}${!t?.ownLogo ? `<label class="link-btn rf-up">${t?.logo ? 'เปลี่ยนโลโก้' : 'อัปโหลดโลโก้'}<input type="file" accept="image/png,image/jpeg,image/webp" data-logo></label>` : ''}</div>
+      <div class="rf-row ap-goods">${products(name).map((p, i) => `<button type="button" data-goods="${i}" title="ลบรูปสินค้านี้" aria-label="ลบรูปสินค้า ${i + 1}"><img src="${esc(p)}" alt=""></button>`).join('')}<label class="link-btn rf-up">${products(name).length ? 'เพิ่มรูปสินค้า' : 'ใส่รูปสินค้าจริง ระบบตัดพื้นหลังให้'}<input type="file" multiple accept="image/png,image/jpeg,image/webp" data-add-goods></label></div></div>
       <div class="rf-row">${t ? ['พื้น', 'เน้น', 'ตัวหนังสือ'].map((n, k) => `<label>${n}<input type="color" data-k="${k}" value="${t.colors[k]}" ${t.fixed ? 'disabled' : ''}></label>`).join('') : ''}
       ${t?.fixed ? '<a class="btn-line" href="#brands">แก้ที่หน้าแบรนด์</a>' : `${t ? '' : '<button type="button" class="btn-line" data-own>ตั้งสีเอง</button>'}${canFind ? `<button type="button" class="btn-line" data-find title="ใช้ SerpApi 1 ครั้ง" ${busy ? 'disabled' : ''}>ค้นใหม่</button>` : ''}`}${drop ? '<button type="button" class="link-btn danger" data-drop>ลบ</button>' : ''}</div></div>`;
   }
@@ -181,6 +197,7 @@
     const el = e.target.closest('[data-brand]'), name = el?.dataset.brand;
     if (!name) return '';
     if (e.type === 'change') {
+      if ('addGoods' in e.target.dataset) return await addProducts(name, e.target.files) + (saveFailed ? ' เบราว์เซอร์เก็บข้อมูลเต็ม รูปนี้จะหายเมื่อปิดหน้า' : '');
       if (e.target.dataset.k) { const colors = [...get(name).colors]; colors[e.target.dataset.k] = e.target.value; save(name, { colors, from: 'ตั้งเอง', why: '' }); }
       else if ('use' in e.target.dataset) save(name, { useLogo: e.target.checked });
       else if (e.target.files?.[0]) {
@@ -195,6 +212,8 @@
       }
       return saveFailed ? 'เบราว์เซอร์เก็บข้อมูลเต็ม สีและโลโก้นี้จะหายเมื่อปิดหน้า' : 'บันทึกแล้ว';
     }
+    const goods = e.target.closest('[data-goods]');
+    if (goods && window.confirm('ลบรูปสินค้านี้ออกจากแบรนด์')) save(name, { products: products(name).filter((_, i) => i !== Number(goods.dataset.goods)) });
     if (e.target.closest('[data-own]')) save(name, { colors: ['#16324f', '#f2b035', '#ffffff'], from: 'ตั้งเอง' });
     if (e.target.closest('[data-drop]') && window.confirm(`ลบสีและโลโก้ของ “${name}” ที่จำไว้ ครั้งหน้าระบบจะค้นใหม่และใช้ SerpApi 1 ครั้ง`)) { lib = read(); delete lib[norm(name)]; write(); drawLibrary(); }
     return '';
@@ -205,7 +224,7 @@
   shelf.innerHTML = '<div class="rf-head"><div><h2 class="panel-title">สีและโลโก้ที่จำไว้</h2><p class="panel-note">แบรนด์ในรายการนี้จะไม่ถูกค้นซ้ำ ใช้ร่วมกันทุกพื้นที่ทำงานในเบราว์เซอร์นี้ ถ้าตั้งสีหรือโลโก้ในแบบฟอร์มด้านบน ระบบจะใช้ค่านั้นก่อน</p></div></div><p role="status" class="panel-note"></p><div class="ap-themes"></div>';
   document.getElementById('tab-brands').append(shelf);
   function drawLibrary() {
-    const names = Object.values(lib).filter((t) => t.colors).map((t) => t.name);
+    const names = Object.values(lib).filter((t) => t.colors || t.products?.length).map((t) => t.name);
     shelf.hidden = !names.length;
     shelf.querySelector('.ap-themes').innerHTML = names.map((n) => row(n, { drop: true })).join('');
   }
@@ -218,8 +237,10 @@
   function merge(other) {
     lib = read();
     Object.values(other || {}).forEach((t) => {
+      const pics = (Array.isArray(t?.products) ? t.products : []).filter((p) => /^data:image\/(webp|png);base64,[\w+/=]+$/.test(p)).slice(0, MAX);
+      if (pics.length && typeof t.name === 'string' && !products(t.name).length) lib[norm(t.name)] = { ...lib[norm(t.name)], name: t.name, products: pics };
       const ok = t && typeof t.name === 'string' && Array.isArray(t.colors) && t.colors.length === 3 && t.colors.every((c) => /^#[0-9a-f]{6}$/i.test(c));
-      if (ok && !lib[norm(t.name)]?.colors) lib[norm(t.name)] = { ...t, logo: /^data:image\/(png|jpeg);base64,/.test(t.logo || '') ? t.logo : '' };
+      if (ok && !lib[norm(t.name)]?.colors) lib[norm(t.name)] = { ...t, products: products(t.name), logo: /^data:image\/(png|jpeg);base64,/.test(t.logo || '') ? t.logo : '' };
     });
     write(); drawLibrary();
   }
@@ -230,5 +251,5 @@
     return [[bg, accent, ink], [pale, strong, readable(pale, mix(bg, '#000000', 0.45))], [accent, bg, readable(accent)]][i % 3];
   }
 
-  window.Themes = { get, find, fromFile, palette, isActive, missed, known, nameIn, apply, markOf, row, edit, merge, all: () => lib };
+  window.Themes = { products, get, find, fromFile, palette, isActive, missed, known, nameIn, apply, markOf, row, edit, merge, all: () => lib };
 })();

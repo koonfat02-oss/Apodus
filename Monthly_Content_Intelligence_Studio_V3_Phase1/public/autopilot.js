@@ -42,8 +42,8 @@
   box.innerHTML = `
     <label class="card drop ap-drop"><b>วางไฟล์แผนที่นี่ หรือกดเพื่อเลือกไฟล์</b><span class="panel-note">PowerPoint, PDF, Word, Excel, CSV, ข้อความ หรือรูปถ่ายแผน ระบบแยกงานแล้วทำให้เองทุกงาน</span><input type="file" accept=".pptx,.pdf,.docx,.xlsx,.xls,.csv,.txt,.md,image/png,image/jpeg,image/webp" data-file></label>
     <details class="ap-set"><summary>ตั้งค่า</summary><div class="mk-opts" style="margin-top:8px">
-      <label class="tool-label">ขนาดภาพนิ่ง<select class="field" data-o="ratio"><option value="1:1">จัตุรัส 1:1</option><option value="4:5">ฟีดแนวตั้ง 4:5</option><option value="9:16">สตอรี่ 9:16</option><option value="16:9">แนวนอน 16:9</option></select></label>
-      <label class="tool-label">ภาพนิ่งงานละ<select class="field" data-o="count"><option value="1">1 แบบ</option><option value="2" selected>2 แบบ</option><option value="4">4 แบบ</option></select></label>
+      <label class="tool-label">ขนาดภาพนิ่ง<select class="field" data-o="ratio"><option value="4:5">ฟีดแนวตั้ง 4:5</option><option value="1:1">จัตุรัส 1:1</option><option value="9:16">สตอรี่ 9:16</option><option value="16:9">แนวนอน 16:9</option></select></label>
+      <label class="tool-label">ภาพนิ่งงานละ<select class="field" data-o="count"><option value="1">1 แบบ</option><option value="2">2 แบบ</option><option value="3" selected>3 แบบ</option><option value="4">4 แบบ</option></select></label>
       <label class="tool-label">ความยาวคลิป<select class="field" data-o="duration"><option value="15">15 วินาที</option><option value="30" selected>30 วินาที</option><option value="60">60 วินาที</option></select></label></div>
       <div class="mk-checks" style="margin-top:10px"><label><input type="checkbox" data-o="start" checked> เริ่มทำทุกงานเองหลังอ่านไฟล์</label><label><input type="checkbox" data-o="save" checked> ดาวน์โหลดผลให้เองเมื่อเสร็จทุกงาน</label><label><input type="checkbox" data-o="lock" checked> หาสีของแบรนด์แล้วใช้กับทุกงาน</label><label><input type="checkbox" data-o="board"> ใช้ ref ที่เลือกไว้ในคลังกับทุกงาน แทนการค้นใหม่</label><label><input type="checkbox" data-o="label" checked> ใส่ป้าย "${window.Creator.LABEL}" บนภาพ</label></div></details>
     <p role="status" data-say class="rf-say"></p>
@@ -210,8 +210,8 @@
   window.addEventListener('brandtheme', ({ detail: { name, before, after } }) => {
     if (!run?.opts.lock || !run.brands.some((b) => b.name === name)) return;
     drawThemes();
-    if (!after) return;
     run.items.filter((it) => it.still && it.out && brandOf(it.c) === name).forEach((it) => {
+      if (!after) return paint(it);
       window.Themes.apply(it.out.variations, before, after);
       it.out.theme = { ...it.out.theme, colors: after.colors, logo: window.Themes.markOf(after) };
       saveItem(it); paint(it);

@@ -19,8 +19,8 @@ window.createMockup = (onPage) => {
     <div class="card p-5 mk-auto">
       <label class="tool-label">เนื้อหาโพสต์หรือโจทย์<textarea class="field" data-f="content" rows="4" placeholder="วางแคปชัน บรีฟ หรือพิมพ์สั้น ๆ ว่าอยากได้ภาพอะไร"></textarea></label>
       <div class="mk-opts">
-        <label class="tool-label">ขนาด<select class="field" data-f="ratio"><option value="1:1">จัตุรัส 1:1</option><option value="4:5">ฟีดแนวตั้ง 4:5</option><option value="9:16">สตอรี่ 9:16</option><option value="16:9">แนวนอน 16:9</option></select></label>
-        <label class="tool-label">จำนวนแบบ<select class="field" data-f="varCount"><option>1</option><option>2</option><option>3</option><option selected>4</option><option>6</option></select></label>
+        <label class="tool-label">ขนาด<select class="field" data-f="ratio"><option value="4:5">ฟีดแนวตั้ง 4:5</option><option value="1:1">จัตุรัส 1:1</option><option value="9:16">สตอรี่ 9:16</option><option value="16:9">แนวนอน 16:9</option></select></label>
+        <label class="tool-label">จำนวนแบบ<select class="field" data-f="varCount"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>6</option></select></label>
         <label class="tool-label">แนวภาพ<input class="field" data-f="concept" list="mkLooks" placeholder="เว้นว่างให้ AI เลือกหลายแนว"><datalist id="mkLooks">${LOOKS.map((l) => `<option value="${l}">`).join('')}</datalist></label>
       </div>
       <div class="mk-checks"><label><input type="checkbox" data-web-refs checked> หา ref จากอินเทอร์เน็ตก่อนออกแบบ</label><label><input type="checkbox" data-lock> ใช้สีและฟอนต์ของแบรนด์ทุกแบบ</label><label><input type="checkbox" data-ai-label checked> ใส่ป้าย "${window.Creator.LABEL}" บนภาพ</label></div>
@@ -124,6 +124,7 @@ window.createMockup = (onPage) => {
   box.querySelectorAll('[data-file]').forEach((i) => {
     i.onchange = async () => {
       try {
+        if (i.dataset.file === 'product') files.hero = null;
         files[i.dataset.file] = await Promise.all([...i.files].slice(0, 4).map((x) => new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => loadImg(r.result).then(ok, fail); r.onerror = fail; r.readAsDataURL(x); })));
         if (i.dataset.file === 'logo') variations.forEach((v) => { v.logo = ''; v.noLogo = false; }); // โลโก้ที่อัปโหลดเองมาก่อน
         if (i.dataset.file === 'bg' && files.bg[0]) variations.forEach((v) => { v.photo = files.bg[0]; v.error = ''; });
@@ -185,6 +186,7 @@ window.createMockup = (onPage) => {
   }
 
   const HINT = {
+    life: 'candid real-life moment, one natural person in the lower two thirds with face fully visible, calm plain wall filling the top third, the product clearly visible in their hands',
     cover: 'main subject in the upper half, calm darker lower half', sky: 'main subject in the lower half, large calm empty upper half', side: 'vertical composition, subject centered', slant: 'subject centered slightly above the middle', frame: 'balanced editorial composition with breathing room',
     type: 'single subject centered, fully visible, plain background', arch: 'vertical composition, subject centered, headroom above', card: 'main subject in the upper right, simple lower left', ticket: 'atmospheric background texture, low detail', list: 'wide composition, subject centered', poster: 'dramatic composition, subject in the upper two thirds', bubble: 'single subject centered, fully visible'
   };
@@ -210,6 +212,24 @@ window.createMockup = (onPage) => {
   };
   async function shoot(v) {
     if (files.bg?.[0]) { v.photo = files.bg[0]; return; }
+    const alone = v.layout === 'touch' || v.layout === 'road';
+    if (alone) {
+      // มีรูปสินค้าจริงอยู่แล้ว ไม่ต้องสร้างภาพ
+      const own = heroOf(v);
+      if (own) { v.photo = own; v.cut = true; v.smudge = false; return; }
+      const ask = `${sceneOnly(v.image_prompt)} Studio product photograph of that one single object only, whole object visible with wide margin on every side, centered, three-quarter view, on a seamless pure white background. No hands, no people, no props, plain unmarked surfaces, no writing of any kind.`;
+      let shot = await makeImage(ask);
+      v.smudge = await hasText(shot);
+      if (v.smudge) {
+        const again = await makeImage(`${ask} The object is completely blank, without engraving, label or logo.`).catch(() => null);
+        if (again) { shot = again; v.smudge = await hasText(again); }
+      }
+      const cut = window.Cutout.from(shot);
+      v.photo = cut ? await loadImg(cut.toDataURL('image/webp', 0.9)) : shot;
+      v.cut = Boolean(cut);
+      return;
+    }
+    v.cut = false;
     const scene = productMode() === 'scene';
     const prompt = [
       sceneOnly(v.image_prompt), `Composition: ${HINT[v.layout] || ''}.`,
@@ -227,8 +247,14 @@ window.createMockup = (onPage) => {
 
   // โลโก้จากคลังแบรนด์ติดไปกับแต่ละแบบ ต้องเปิดภาพให้พร้อมก่อนวาด
   const marks = new Map();
-  const getReady = (list) => Promise.all(list.flatMap((v) => [C.loadFont(v.font), v.logo && !marks.has(v.logo) ? loadImg(v.logo).then((im) => marks.set(v.logo, im), () => {}) : null]));
-  const spec = (v, layout = v.layout, ratio = f('ratio')) => ({ layout, ratio, font: v.font, colors: v.colors, copy: { ...v.copy, points: v.copy.points.split('\n').map((s) => s.trim()).filter(Boolean) }, photo: v.photo, note: v.ai && v.photo && v.photo !== files.bg?.[0] ? window.Creator.LABEL : '', logo: (v.logo && marks.get(v.logo)) || (v.noLogo ? null : files.logo?.[0]), products: productMode() === 'cut' ? files.product : [] });
+  const heroOf = (v) => {
+    if (files.product?.length) { files.hero ||= files.product.map((im) => window.Cutout.from(im)).filter(Boolean); if (files.hero[0]) return files.hero[(v.slot2 || 0) % files.hero.length]; }
+    const mine = window.Themes.products(v.who || '');
+    return mine.length ? marks.get(mine[(v.slot2 || 0) % mine.length]) || null : null;
+  };
+  let hand = null;
+  const getReady = (list) => Promise.all(list.flatMap((v) => [C.loadFont(v.font), hand || loadImg('/img/hand.webp').then((im) => { hand = im; }, () => {}), ...window.Themes.products(v.who || '').filter((p) => !marks.has(p)).map((p) => loadImg(p).then((im) => marks.set(p, im), () => {})), v.logo && !marks.has(v.logo) ? loadImg(v.logo).then((im) => marks.set(v.logo, im), () => {}) : null]));
+  const spec = (v, layout = v.layout, ratio = f('ratio')) => ({ layout, ratio, font: v.font, colors: v.colors, hand, cut: Boolean(v.cut), hero: heroOf(v), copy: { ...v.copy, big: v.big, points: v.copy.points.split('\n').map((s) => s.trim()).filter(Boolean) }, photo: v.photo, note: v.ai && v.photo && !(layout === 'road' && heroOf(v)) && v.photo !== files.bg?.[0] ? window.Creator.LABEL : '', logo: (v.logo && marks.get(v.logo)) || (v.noLogo ? null : files.logo?.[0]), products: productMode() === 'cut' ? files.product : [] });
   // ชิ้นที่อยู่กลุ่มเดียวกันย้ายพร้อมกัน จำระยะที่ลากไว้ แม้แก้ข้อความแล้ววางใหม่
   const moveKey = (list, it) => (it.g ? list.find((x) => x.g === it.g && x.key)?.key : it.key) || '';
   const compose = (v, ratio) => { const list = C.build(spec(v, v.layout, ratio)); list.forEach((it) => { const m = !it.fixed && v.moves[moveKey(list, it)]; if (m) { it.x += m[0]; it.y += m[1]; } }); return list; };
@@ -279,7 +305,8 @@ window.createMockup = (onPage) => {
       say(t ? `ใช้สีของ ${brandName()} แล้ว` : `ยังหาสีของ ${brandName()} ไม่ได้ อัปโหลดโลโก้หรือตั้งสีเองได้ในแถบสี`);
     };
     window.addEventListener('brandtheme', async ({ detail: { name, before, after } }) => {
-      if (name !== brandName() || !after) return;
+      if (name !== brandName()) return;
+      if (!after) { drawTheme(); if (variations.length && !working) { await getReady(variations); drawGrid(); refresh(); } return; }
       theme = { colors: after.colors, font: after.font || '', logo: window.Themes.markOf(after) };
       drawTheme();
       if (!variations.length || working) return;
@@ -306,19 +333,19 @@ window.createMockup = (onPage) => {
     drawPlan();
     const d = await window.studioAI({
       step: 'art_director', examples: works.map((w) => w.id), ...brandBody(), headline: f('headline') || f('product'), sub: f('sub'), need: [f('content').slice(0, 1500), f('need')].filter(Boolean).join('\n'), benefits: f('benefits'), price: f('price'), audience: f('customer'), goal: f('goal'), mood: brief?.mood, insight: brief?.insight,
-      concept: f('concept'), ratio: f('ratio'), count: Number(f('varCount')), brandColors: (own || b).colors?.join(' ') || '', lockColors: lock || Boolean(own), look: refLook, edit: [f('extra'), edit].filter(Boolean).join(' / '), recentHistory: readJson(window.brandKey(HISTORY_KEY), []),
+      concept: f('concept'), ratio: f('ratio'), count: Number(f('varCount')), layouts: C.SIGN.slice(0, Number(f('varCount'))), brandColors: (own || b).colors?.join(' ') || '', lockColors: lock || Boolean(own), look: refLook, edit: [f('extra'), edit].filter(Boolean).join(' / '), recentHistory: readJson(window.brandKey(HISTORY_KEY), []),
       refs: refs.map((r) => r.data.split(',')[1])
     });
     usage(1);
     const ok = (c, i, or) => (/^#[0-9a-f]{6}$/i.test(c) ? c : or[i]);
     const used = new Set();
-    variations = d.variations.slice(0, Number(f('varCount'))).map((v) => {
-      // กัน AI เลือกการจัดวางซ้ำ
-      let layout = C.LAYOUTS[v.layout] && !used.has(v.layout) ? v.layout : Object.keys(C.LAYOUTS).find((k) => !used.has(k));
+    variations = d.variations.slice(0, Number(f('varCount'))).map((v, at) => {
+      // สามแนวหลักมีทุกโพสต์ ที่เหลือให้ AI เลือก กันการจัดวางซ้ำ
+      let layout = C.SIGN[at] || (C.LAYOUTS[v.layout] && !used.has(v.layout) ? v.layout : Object.keys(C.LAYOUTS).find((k) => !used.has(k)));
       used.add(layout);
-      const plain = ['#16324f', '#f2b035', '#ffffff'], nth = used.size - 1;
+      const plain = ['#16324f', '#f2b035', '#ffffff'], nth = C.SIGN[at] ? 0 : used.size - 1;
       return {
-        ...v, layout, moves: {}, photo: null, ai: $('[data-ai-label]').checked, busy: true, error: '',
+        ...v, layout, slot: nth, slot2: at, who: brandName(), cut: false, moves: {}, photo: null, ai: $('[data-ai-label]').checked, busy: true, error: '',
         noLogo: otherBrand, logo: theme?.logo || '', font: own && C.FONTS[own.font] ? own.font : lock && C.FONTS[b.fontFace] ? b.fontFace : C.FONTS[v.font] ? v.font : 'Prompt',
         colors: own ? window.Themes.palette(own.colors, nth) : lock && b.colors?.length === 3 ? [...b.colors] : [v.bg, v.accent, v.ink].map((c, i) => ok(c, i, plain)),
         copy: { head: typed.has('headline') && f('headline') ? f('headline') : v.headline || f('headline') || f('product'), sub: typed.has('sub') ? f('sub') : v.sub, points: el('benefits').value, number: f('price'), cta: f('cta'), brand: brandName() }
